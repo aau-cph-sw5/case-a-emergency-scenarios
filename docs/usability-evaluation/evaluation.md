@@ -145,6 +145,33 @@ The scenarios were simulated and the working environment sometimes interrupted t
 
 Our follow-up meeting produced possible solutions and a shortlist for the current sprint. Neither the ideas nor the shortlist constitute validated requirements. The proposed changes have not been retested.
 
+## How we use the feedback in further development
+
+The usability test gave us a better understanding of how the stewards and operator would use our application during their work.
+
+Several parts of the existing workflow were understood quickly, and the participants generally responded positively to the solution. We therefore want to retain the simple interactions that worked well rather than redesign the entire application.
+
+At the same time, the test showed us that some information needs to be easier to find and that the different roles have different expectations of the application.
+
+In particular, we identified the importance of:
+
+- Making scenario changes noticeable without requiring the stewards to keep their phones out.
+- Making staffing information accurate and preventing unintended duplicate assignments.
+- Helping stewards understand and prepare for their assignments before arrival.
+- Making communication easier to access and reducing unnecessary navigation.
+- Providing relevant operational information without hiding disruptions elsewhere on the Metro network.
+- Balancing the operator's need for information with the steward's need to minimise phone interaction.
+
+Following the usability test and integration discussions, we selected a number of improvements to register in the backlog.
+
+These changes are documented in [sprint-follow-up.md](sprint-follow-up.md), and the corresponding GitHub issues are linked in [findings.md](findings.md).
+
+The remaining suggestions have been grouped into larger candidate PBIs in [suggested-pbis.md](suggested-pbis.md), including the feedback behind them and the questions that need further clarification with Metro.
+
+The stakeholder analysis in [stakeholder-analysis.md](stakeholder-analysis.md) explains why some requests require additional discussion before implementation.
+
+The proposed improvements are based on the usability feedback, but the revised functionality has not itself been evaluated with the participants. We therefore cannot conclude from this test that the proposed changes will resolve all the identified usability problems.
+
 ## Conclusion
 
 The test supports the general direction of our proposed solution. The participants understood several core interactions, liked the status reporting and graphical information, and saw meaningful uses for chat. We also learned where our design needs to better reflect their working conditions and responsibilities.
