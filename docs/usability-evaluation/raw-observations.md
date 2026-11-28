@@ -61,13 +61,12 @@ All times are in seconds.
 
 | Task | S1 | S2 | S3 |
 | --- | --- | --- | --- |
-| Find station | N/A | N/A | ~10, including en route |
+| Find station | N/A | N/A | Under 10 (supplementary notes); approx. 10 (original notes), including en route |
 | En route | N/A | N/A | Included above |
 | Confirm arrival | N/A | N/A | ~1 |
 | Understand coverage | N/A | N/A | 20+ |
-| Scenario change | N/A | N/A | ~16 |
-| Find chat | N/A | N/A | N/A |
-| Send message | N/A | N/A | N/A |
+| Scenario change and selection of a new station | N/A | N/A | 16 |
+| Find chat and write message | N/A | N/A | 20+ (combined) |
 | Checkout | N/A | N/A | ~6 |
 
 N/A means that a reliable timing was not recorded.
@@ -82,7 +81,7 @@ completion time was not recorded.
 The notes also contain a total session duration of
 approximately 15 minutes. This is not a task completion time.
 
-Source: S3, `forsøg.txt`.
+Sources: S3, `forsøg.txt`; supplementary S3 observer notes, p. 3. The latter describes the first two tasks as under 10 seconds, while the original notes say 10 seconds. These are approximate observations from the same session, not two measurements. The 16 seconds includes selecting a new station; the 20+ seconds includes both finding chat and writing. The session duration includes travel.
 
 ### Initial interaction with the application
 
@@ -141,6 +140,18 @@ same conditions.
 | Chat | The participant did not initially notice an incoming message. |
 | Checkout | Approximately 6 seconds. |
 
+Additional S3 observations from the supplementary observer notes (p. 2):
+
+| Interaction | What happened |
+| --- | --- |
+| Map | Tried to drag it to view other stations; the interaction was not available. |
+| Notification banner | Repeatedly swiped upwards and needed help to discover the sideways gesture. |
+| Station selection | The grey confirmation slider was confusing before a station was selected. |
+| Coverage | The selected station remained red despite the staffing requirement being fulfilled. |
+| Chat | Messages from other stewards looked like his own messages. |
+
+The observer notes describe S3 as very positively surprised by the app overall. These are additional notes from the same participant, not another test.
+
 ### Operator
 
 | Task | Recorded time | Observation |
@@ -195,6 +206,8 @@ separately from the repository in our OneDrive.
 Some recordings contain background noise and automatically
 generated transcripts contain recognition errors. Unclear
 sections have not been used as definitive evidence.
+
+Additional sources used for the follow-up documentation: `Usability Test results (sofus & luna).pdf` (anonymised in the repository as S3 supplementary observer notes) and usability team meeting notes. The meeting notes are recollections and proposals, not new timed observations.
 
 ## Observation template for future tests
 

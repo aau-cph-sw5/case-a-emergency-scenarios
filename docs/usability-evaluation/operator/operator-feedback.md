@@ -123,16 +123,21 @@ Sources:
 
 ### Scenario suggestions (MET-A-019)
 
-O1 did not find the free-text input particularly relevant to
-his M1/M2 workflow because the control room already discusses
-the scenario before activation.
+O1 did not find the free-text scenario suggestion input particularly relevant to his M1/M2 workflow because the control room usually discusses and identifies the relevant scenario before activating it.
 
-He suggested structured inputs and thought the feature might be
-more useful on M3/M4, where there are more scenarios.
+During the discussion, he initially appeared to understand the incident search as a way of communicating information to the stewards so they would know what to do.
 
-This is feedback on relevance and input design, not model accuracy.
+He suggested using more structured operational information, for example selecting a stopped train and its Destination ID, rather than relying on a free-text description.
 
-Source: Operator after-interview, question 5.
+This suggests that the purpose of the feature and the way information is entered could be made clearer.
+
+O1 also thought that scenario suggestions might be more useful to M3/M4 operators because they work with a larger number of scenarios.
+
+This should be investigated with the relevant operators before drawing conclusions about its usefulness.
+
+The usability test provides feedback about the relevance and presentation of the feature, not the accuracy of the underlying scenario suggestion model.
+
+Source: Operator after-interview, question 5, and following usability team discussion.
 
 ## Design proposals
 
@@ -252,6 +257,47 @@ proposals and questions for refinement are maintained in
 | OP-T04 | Scenario alarms | I-01 |
 | OP-T05 | Task information and progress | I-06, I-20 |
 | OP-T06 | Accessible chat | I-04 |
+
+## Additional clarifications from the usability team meeting
+
+Following the test, we discussed the operator's requests in more detail.
+
+### Communication and the map
+
+The operator wanted to use the map more actively, for example by clicking on a station to open the corresponding chat.
+
+He explained that he would not have time to search through an unordered list of stations during a scenario. We therefore discussed putting staffed stations first and arranging the stations in a consistent order.
+
+The operator also wanted to be able to communicate with several stewards at once. His proposed AllChat was a one-way channel where he could send announcements, for example if a person was missing or if additional assistance was needed at another station.
+
+This should be distinguished from a shared discussion chat where stewards can also send messages.
+
+O1 still wanted the radio to be used for important and urgent operational communication. The responsibilities of the different communication channels therefore need to be clarified with Metro.
+
+### Staffing and coordination
+
+The operator wanted to avoid situations where several stewards select a station that only requires one person.
+
+However, additional staffing may sometimes be necessary. Based on feedback from the stewards and operator, we discussed allowing the operator to adjust the required staffing deliberately.
+
+We also discussed allowing the operator to assign specific stewards outside the affected working zone when additional help is needed. This is a later team proposal building on O1's request for individual redirection, rather than a separate request made during the test.
+
+### Later usability improvement
+
+During our subsequent follow-up, we also identified that the operator should be able to send a chat message by pressing Enter rather than having to click the Send button.
+
+This is a team suggestion, not a request independently attributed to O1.
+
+## Backlog follow-up
+
+The operator's requests have contributed to the following registered issues:
+
+- [MET-A-032 – Operator AllChat (#505)](https://github.com/aau-cph-sw5/case-a-emergency-scenarios/issues/505).
+- [Staffing limits and adjustments (#507)](https://github.com/aau-cph-sw5/case-a-emergency-scenarios/issues/507).
+- [Display train counts per DID (#508)](https://github.com/aau-cph-sw5/case-a-emergency-scenarios/issues/508).
+- [Sort operator station chats (#509)](https://github.com/aau-cph-sw5/case-a-emergency-scenarios/issues/509).
+
+The larger suggestions concerning the operator dashboard, communication and task reporting are described in [suggested-pbis.md](../suggested-pbis.md).
 
 ## Source material
 
