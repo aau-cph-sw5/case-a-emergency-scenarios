@@ -226,18 +226,31 @@ describe("ScenarioMap routes and closures (MET-A-031, #466)", () => {
     expect(circleByTestId("station-dot-KGN")?.props.fill).toBe(
       coverageColors.partial.fill,
     );
+    expect(circleByTestId("station-dot-KGN")?.props.r).toBe(16);
+    expect(circleByTestId("station-dot-KGN")?.props.strokeWidth).toBe(1.5);
     expect(circleByTestId("own-station-gap-KGN")?.props.stroke).toBe(
       colors.background,
     );
+    expect(circleByTestId("own-station-gap-KGN")?.props.strokeWidth).toBe(2);
     expect(circleByTestId("own-station-ring-KGN")?.props.stroke).toBe(
       colors.text,
     );
+    expect(circleByTestId("own-station-ring-KGN")?.props.strokeWidth).toBe(2);
+    expect(svgTextByTestId("station-staffing-KGN")?.props.fontSize).toBe(21);
     expect(svgTextByTestId("station-label-KGN")?.props.fill).toBe(colors.text);
+    expect(svgTextByTestId("station-label-KGN")?.props.fontSize).toBe(20);
+
+    // Plain pass-through stations use the smaller mobile dot and 1.5-unit border.
+    expect(circleByTestId("station-dot-FOR")?.props.r).toBe(11);
+    expect(circleByTestId("station-dot-FOR")?.props.strokeWidth).toBe(1.5);
+    expect(svgTextByTestId("station-label-FOR")?.props.fontSize).toBe(18);
 
     // Other required stations keep coverage fill without an outer ring.
     expect(circleByTestId("station-dot-ISB")?.props.fill).toBe(
       coverageColors.gap.fill,
     );
+    expect(circleByTestId("station-dot-ISB")?.props.r).toBe(16);
+    expect(circleByTestId("station-dot-ISB")?.props.strokeWidth).toBe(1.5);
     expect(circleByTestId("own-station-gap-ISB")).toBeUndefined();
     expect(circleByTestId("own-station-ring-ISB")).toBeUndefined();
 

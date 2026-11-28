@@ -549,6 +549,7 @@ const MapCard = memo(
           required.map((row) => [row.station, row.minimumStaffing]),
         )}
         stationCoverage={levels}
+        stationSize="mobile"
       />
     );
   },
