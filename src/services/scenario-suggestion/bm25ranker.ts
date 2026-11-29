@@ -84,7 +84,7 @@ export class BM25Ranker implements ScenarioRanker {
   }
 }
 
-function byScoreThenId(a: RankedCandidate, b: RankedCandidate): number {
+export function byScoreThenId(a: RankedCandidate, b: RankedCandidate): number {
   if (a.score !== b.score) {
     return b.score - a.score;
   }
