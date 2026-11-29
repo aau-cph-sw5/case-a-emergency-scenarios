@@ -5,38 +5,16 @@
 // again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { BM25Ranker } from "../../src/services/scenario-suggestion/bm25ranker.ts";
 import { suggestScenarios } from "../../src/services/scenario-suggestion/confidence.ts";
 import { createDanishTokenize } from "../../src/services/scenario-suggestion/danish-tokenize.ts";
-import { toDocument } from "../../src/services/scenario-suggestion/to-document.ts";
+import {
+  calibrationCatalogue,
+  stations,
+} from "../../scripts/lib/scenario-suggestion-evaluation.ts";
 
-const stations = JSON.parse(
-  readFileSync(
-    new URL("../../docs/scenario-state/stations.json", import.meta.url),
-  ),
-);
 const ranker = new BM25Ranker(createDanishTokenize(stations));
-const name = new Map(stations.map((s) => [s.code, s.name]));
-const lines = [
-  "VAN FL LIT SOT FB FOR KN KGN KHC AMB LGP ØSV AMS FEØ KSA CPH",
-  "KHC ISB UNI KHS BC ØRE VEA",
-].map((line) => line.split(" "));
-const docs = lines.flatMap((line) =>
-  line.slice(1).flatMap((b, i) => {
-    const a = line[i];
-    return [1, 2].map((trackNumber) =>
-      toDocument(
-        {
-          scenarioId: `${a}-${b}-${trackNumber}`,
-          name: `Enkeltsporsdrift ${name.get(a)} - ${name.get(b)}`,
-          covers: [{ stationA: a, stationB: b, trackNumber }],
-        },
-        [name.get(a), name.get(b)],
-      ),
-    );
-  }),
-);
+const docs = calibrationCatalogue();
 
 // [description, the scenario the shortlist must start with, or null for
 // the full list]
