@@ -16,6 +16,7 @@ The code is in `src/services/scenario-suggestion/`:
 | `bm25ranker.ts`      | `BM25Ranker`: ranks the texts against a description               |
 | `shortlist.ts`       | `shortlist`: keeps the best five of a ranked list                 |
 | `danish-tokenize.ts` | `createDanishTokenize`: splits Danish text into words (#354) |
+| `station-filter-ranker.ts` | `StationFilterRanker`: ranks by stations only, the baseline for the evaluation (#421) |
 
 ## The interface
 
@@ -180,8 +181,8 @@ than falling back to the full list. The tokenizer removes filler words such as
 - **Neighbouring segments share stations.** A description that names one
   station matches every scenario that covers it, with similar scores.
 - **IDF is weak with few scenarios.** With a few scenarios, most words are in
-  one or all of them. How well the ranking works can't be judged before it is
-  measured on more scenarios, which the evaluation (#421) will do.
+  one or all of them. The evaluation below uses an invented catalogue of 42, so
+  how well the ranking works on Metro's full catalogue is still not measured.
 - **Scores are relative to the description.** They compare candidates for one
   description. They are not probabilities, and a score for one description
   can't be compared with a score for another.
@@ -209,9 +210,70 @@ far:
   unmatched words can fall just below the threshold, while a single vague word
   that matches can score 1.
 
+## Evaluation
+
+Testing on the converted scenarios showed that the search mostly matches place
+and track, so #421 asks whether BM25 does better than matching stations alone.
+`StationFilterRanker` is that baseline: a scenario scores the share of the
+stations named in the description that it covers, and every other word, the
+track included, is ignored.
+
+```bash
+npm run eval:suggestion
+```
+
+The command runs both rankers on the invented catalogue from the threshold
+calibration (one scenario per M1/M2 segment and track, 42 in all) and the 17
+descriptions it was chosen on. The code is in
+`scripts/lib/scenario-suggestion-evaluation.ts`.
+
+- Each description is labelled with the scenarios that are a right first
+  suggestion, or with none when it is too vague. When it doesn't say the
+  track, or names one station between two segments, every scenario it fits is
+  right.
+- **Top-one** and **top-three** count descriptions with a right answer where
+  that answer is shown first, or among the first three. A wrong scenario with
+  the same score counts as ahead of it, so a tie is never won by the order of
+  the ids.
+- **Correct "none"** counts vague descriptions where the operator gets the full
+  list. BM25 uses the threshold of 0.15. The station filter has no threshold
+  of its own: it answers none when its top score is 0, that is, when the
+  description names no station that a scenario covers.
+
+|                | Top-one     | Top-three    | Correct "none" |
+| -------------- | ----------- | ------------ | -------------- |
+| BM25           | 9/12 (75 %) | 9/12 (75 %)  | 3/5 (60 %)     |
+| Station filter | 1/12 (8 %)  | 11/12 (92 %) | 4/5 (80 %)     |
+
+What it shows:
+
+- **BM25 adds the track.** It put the right scenario first for every
+  description that named a place and a track. The station filter ties both
+  tracks of a segment, so it puts the right scenario second.
+- **BM25 gives up on long descriptions.** For "Nødbremse aktiveret på Forum…"
+  and the long message about Christianshavn and Amagerbro, words that match
+  nothing pull the score below the threshold, and the operator gets the full
+  list. The station filter still finds the place.
+- **Neither tells the kind of incident apart.** Both suggest a track scenario
+  for "Elevatoren på Nørreport er i stykker", and both miss lowercase codes.
+  BM25 also suggests one of 21 tied scenarios for "Spor 1".
+
+Limitations:
+
+- The catalogue and the descriptions are invented, and they are the same ones
+  the threshold was chosen on, which favours BM25.
+- Every invented scenario covers two stations. With real scenarios that cover
+  several segments, the station filter would tie a long scenario with the
+  short ones it overlaps.
+- 17 descriptions are few: one description is 8 percentage points of top-one.
+- Only M1/M2.
+
 ## Open questions
 
 - Whether scenarios should record what kind of problem they cover, either in a
   consistent name or in a field of their own. Without it, the search can't
   tell apart scenarios on the same stretch.
 - Whether M3/M4 scenarios can be converted with more information, such as what kind of problem they cover. If they can, the search can match on it, and the findings above should be checked again.
+- Whether a station and track filter in the scenario list would serve
+  operators as well as free text. The evaluation shows that the place and the
+  track decide most of the ranking, but it doesn't test what operators prefer.
