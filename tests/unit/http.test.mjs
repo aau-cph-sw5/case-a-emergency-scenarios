@@ -62,6 +62,11 @@ test("apiUrl joins the base URL and an API path", () => {
   );
 });
 
+test("apiUrl keeps the path relative without a base URL", () => {
+  assert.equal(apiUrl("", "/api/v1/scenario-state"), "/api/v1/scenario-state");
+  assert.throws(() => apiUrl("", "/api/v1/scenarios/.."), /refusing/);
+});
+
 for (const path of [
   "/api/v1/scenarios/..?activationId=1",
   "/api/v1/scenarios/.",
