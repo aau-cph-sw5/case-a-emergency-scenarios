@@ -537,4 +537,79 @@ describe("MapRender", () => {
     expect(circleByTestId("own-station-gap-KN")).toBeUndefined();
     expect(circleByTestId("own-station-ring-KN")).toBeUndefined();
   });
+
+  it("renders bold mobile station sizing with 1.5-unit borders, concentric own ring, and edge-aware labels", () => {
+    render(
+      <MapRender
+        lines={[
+          {
+            name: "M1",
+            tracks: [1, 2],
+            connections: [
+              ["FOR", "KN"],
+              ["KN", "ISB"],
+              ["ISB", "GLS"],
+              ["GLS", "NØ"],
+            ],
+          },
+        ]}
+        colors={{ M1: palette.metroLineOne }}
+        positions={{
+          FOR: [100, 200],
+          KN: [200, 200],
+          ISB: [300, 200],
+          GLS: [400, 200],
+          NØ: [500, 200],
+        }}
+        ringStations={[]}
+        crossovers={[]}
+        stationSize="mobile"
+        highlightStation="KN"
+        markedStations={["KN", "ISB", "GLS"]}
+        requiredStaffing={{ KN: 2, ISB: 1, GLS: 3 }}
+        stationCoverage={{ KN: "partial", ISB: "gap", GLS: "covered" }}
+      />,
+    );
+
+    const plainDot = circleByTestId("station-dot-FOR")!;
+    const ownDot = circleByTestId("station-dot-KN")!;
+    const ownGap = circleByTestId("own-station-gap-KN")!;
+    const ownRing = circleByTestId("own-station-ring-KN")!;
+    const markedDot = circleByTestId("station-dot-ISB")!;
+
+    expect(plainDot.props.r).toBe(11);
+    expect(plainDot.props.strokeWidth).toBe(1.5);
+    expect(ownDot.props.r).toBe(16);
+    expect(ownDot.props.strokeWidth).toBe(1.5);
+    expect(markedDot.props.r).toBe(16);
+    expect(markedDot.props.strokeWidth).toBe(1.5);
+
+    expect(ownGap.props.strokeWidth).toBe(2);
+    expect(ownRing.props.strokeWidth).toBe(2);
+    const dotOuterEdge = ownDot.props.r + ownDot.props.strokeWidth / 2;
+    const gapInnerEdge = ownGap.props.r - ownGap.props.strokeWidth / 2;
+    const gapOuterEdge = ownGap.props.r + ownGap.props.strokeWidth / 2;
+    const ringInnerEdge = ownRing.props.r - ownRing.props.strokeWidth / 2;
+    const ringOuterEdge = ownRing.props.r + ownRing.props.strokeWidth / 2;
+    expect(gapInnerEdge).toBeGreaterThanOrEqual(dotOuterEdge);
+    expect(ringInnerEdge).toBeGreaterThanOrEqual(gapOuterEdge);
+
+    expect(svgTextByTestId("station-staffing-KN")?.props.fontSize).toBe(21);
+    expect(svgTextByTestId("station-staffing-KN")?.props.y).toBe(207);
+
+    const plainLabel = svgTextByTestId("station-label-FOR")!;
+    const ownLabel = svgTextByTestId("station-label-KN")!;
+    const horizLabel = svgTextByTestId("station-label-ISB")!;
+    const belowLabel = svgTextByTestId("station-label-GLS")!;
+    const mirroredLabel = svgTextByTestId("station-label-NØ")!;
+
+    expect(plainLabel.props.fontSize).toBe(18);
+    expect(ownLabel.props.fontSize).toBe(20);
+    expect(ownLabel.props.x).toBeGreaterThan(ownDot.props.cx + ringOuterEdge);
+    expect(horizLabel.props.x).toBeGreaterThan(
+      markedDot.props.cx + markedDot.props.r + markedDot.props.strokeWidth / 2,
+    );
+    expect(belowLabel.props.y).toBeGreaterThan(220);
+    expect(mirroredLabel.props.x).toBeLessThan(500 - 11);
+  });
 });
