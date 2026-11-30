@@ -341,8 +341,9 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
     );
     const response = await fetch(
       `${baseUrl}/api/v1/scenarios/CREATE-TEST-TURNBACK`,
-      { headers: { Authorization: `Bearer ${adminToken}` } },
+      { headers: { Authorization: `Bearer ${operatorToken}` } },
     );
+    assert.equal(response.status, 200);
     const scenario = await response.json();
     assert.deepEqual(
       scenario.versions[0].operatingPlan.patterns[0].route.map(
