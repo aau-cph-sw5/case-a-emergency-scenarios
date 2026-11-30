@@ -279,6 +279,18 @@ describe("scenario editor state", () => {
     await act(async () => state.addLine(submit()));
     expect(state.routes[0].stops).toEqual(["MOP", "EBR"]);
     expect(state.mapTurnbackExtensions).toHaveLength(2);
+    for (const [a, b] of [
+      ["NEL", "MOP"],
+      ["EBR", "HOL"],
+    ]) {
+      expect(
+        state.mapCrossovers.find(
+          (crossover) =>
+            [a, b].includes(crossover.stationA) &&
+            [a, b].includes(crossover.stationB),
+        )?.color,
+      ).toBe(state.routes[0].color);
+    }
     const network = jest.mocked(useNetwork).mock.results[0].value.network!;
     const reserved = network.segments
       .filter((segment) =>
