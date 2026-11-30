@@ -37,6 +37,8 @@ export function apiUrl(apiBaseUrl: string, path: string): string {
   ) {
     throw new Error(`refusing to request the unsafe path ${path}`);
   }
+  // Without a base URL the path stays relative, on the page's own origin.
+  if (apiBaseUrl === "") return path;
   const url = new URL(`${apiBaseUrl}${path}`);
   if (url.origin !== new URL(apiBaseUrl).origin) {
     throw new Error(`refusing to request ${path} outside ${apiBaseUrl}`);
