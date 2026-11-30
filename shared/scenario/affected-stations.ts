@@ -42,8 +42,8 @@ export function coversAsMapLine(
 }
 
 // Turns a scenario's covered segments into a map line for pairs where both
-// stations have map positions. Keeps both tracks so callers pairing this with
-// networkWithoutStretch continue drawing the full affected stretch.
+// stations have map positions. Keeps both tracks so the map draws the full
+// affected stretch.
 export function affectedStretchAsMapLine(
   scenario: { name: string; covers?: readonly CoveredSegment[] },
   position: (station: string) => [number, number] | undefined = getStation,
@@ -102,20 +102,6 @@ export function areaAroundStations(
 // FOR-KN and KN-FOR are the same piece of track.
 export function samePiece([a, b]: StationPair, [c, d]: StationPair) {
   return (a === c && b === d) || (a === d && b === c);
-}
-
-// Luna's network without the pieces that are in the affected stretch,
-// so those pieces belong only to the stretch and are drawn fully in its colour.
-export function networkWithoutStretch<
-  Line extends { name: string; connections: StationPair[] },
->(networkLines: Line[], stretchPieces: StationPair[]) {
-  return networkLines.map((line) => ({
-    ...line,
-    connections: line.connections.filter(
-      (piece) =>
-        !stretchPieces.some((stretchPiece) => samePiece(piece, stretchPiece)),
-    ),
-  }));
 }
 
 // The lines that run through at least one of the pieces. A piece shared by
