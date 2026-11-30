@@ -214,16 +214,51 @@ const LABEL_BELOW_RIGHT = ["GLS", "HOL", "EBR", "SLU", "MOP", "NEL"];
 const LABEL_BELOW_LEFT = ["FBA", "EHP"];
 const LABEL_HORIZONTAL_RIGHT = ["ISB", "UNI", "KHS", "BC", "ØRE", "VEA"];
 
-const BASE_STATION_RADIUS = 10;
-const DOT_STROKE_WIDTH = 5;
-const RING_GAP_WIDTH = 3;
-const OUTER_RING_WIDTH = 3;
+export type StationSize = "default" | "mobile";
+
+type StationMetrics = {
+  plainRadius: number;
+  markedRadius: number;
+  strokeWidth: number;
+  ringGapWidth: number;
+  outerRingWidth: number;
+  staffingFontSize: number;
+  staffingDy: number;
+  labelFontSize: number;
+  markedLabelFontSize: number;
+  edgeAwareLabels: boolean;
+};
+
 const LABEL_GAP = 6;
-const BASE_OUTER_RING_EDGE =
-  BASE_STATION_RADIUS +
-  DOT_STROKE_WIDTH / 2 +
-  RING_GAP_WIDTH +
-  OUTER_RING_WIDTH;
+
+const STATION_METRICS: Record<StationSize, StationMetrics> = {
+  default: {
+    plainRadius: 10,
+    markedRadius: 10,
+    strokeWidth: 5,
+    ringGapWidth: 3,
+    outerRingWidth: 3,
+    staffingFontSize: 14,
+    staffingDy: 5,
+    labelFontSize: 16,
+    markedLabelFontSize: 16,
+    edgeAwareLabels: false,
+  },
+  // Bold mobile sizing keeps required stations, staffing digits, and labels
+  // legible in the 21:9 steward preview without colliding at 38-unit spacing.
+  mobile: {
+    plainRadius: 11,
+    markedRadius: 16,
+    strokeWidth: 1.5,
+    ringGapWidth: 2,
+    outerRingWidth: 2,
+    staffingFontSize: 21,
+    staffingDy: 7,
+    labelFontSize: 18,
+    markedLabelFontSize: 20,
+    edgeAwareLabels: true,
+  },
+};
 
 type StationAppearance =
   | { kind: "plain" }
@@ -238,6 +273,7 @@ function Station({
   requiredStaffing,
   isStop = false,
   ringOnly = false,
+  stationSize = "default",
   onPress,
 }: {
   name: string;
@@ -247,14 +283,28 @@ function Station({
   requiredStaffing?: number;
   isStop?: boolean;
   ringOnly?: boolean;
+  stationSize?: StationSize;
   onPress?: (station: string) => void;
 }) {
   const [hover, setHover] = useState(false);
+  const metrics = STATION_METRICS[stationSize];
+  const isMarked = appearance.kind !== "plain";
   const ownStationRing = appearance.kind === "coverage" && appearance.own;
-  const dotRadius = hover ? BASE_STATION_RADIUS + 3 : BASE_STATION_RADIUS;
-  const ringGapRadius = dotRadius + DOT_STROKE_WIDTH / 2 + RING_GAP_WIDTH / 2;
+  const baseRadius = isMarked ? metrics.markedRadius : metrics.plainRadius;
+  const dotRadius = hover ? baseRadius + 3 : baseRadius;
+  const dotOuterEdge = baseRadius + metrics.strokeWidth / 2;
+  const baseOuterRingEdge =
+    dotOuterEdge + metrics.ringGapWidth + metrics.outerRingWidth;
+  const ringGapRadius =
+    dotRadius + metrics.strokeWidth / 2 + metrics.ringGapWidth / 2;
   const outerRingRadius =
-    dotRadius + DOT_STROKE_WIDTH / 2 + RING_GAP_WIDTH + OUTER_RING_WIDTH / 2;
+    dotRadius +
+    metrics.strokeWidth / 2 +
+    metrics.ringGapWidth +
+    metrics.outerRingWidth / 2;
+  const labelFontSize = isMarked
+    ? metrics.markedLabelFontSize
+    : metrics.labelFontSize;
   const dotFill =
     appearance.kind === "coverage"
       ? appearance.colors.fill
@@ -275,18 +325,31 @@ function Station({
   const belowRight =
     LABEL_BELOW_RIGHT.includes(name) || (ringOnly && name === "RHP");
   const belowLeft = LABEL_BELOW_LEFT.includes(name);
-  const labelOffset =
-    (ownStationRing ? BASE_OUTER_RING_EDGE : BASE_STATION_RADIUS) + LABEL_GAP;
+  const isHorizontalLabel = insideRing || outsideRight || horizontalRight;
+  const visualEdge = ownStationRing ? baseOuterRingEdge : dotOuterEdge;
+  const diagEdge = Math.round(visualEdge * 0.72);
+  const labelOffset = metrics.edgeAwareLabels
+    ? (isHorizontalLabel ? visualEdge : diagEdge) + LABEL_GAP
+    : (ownStationRing ? baseOuterRingEdge : baseRadius) + LABEL_GAP;
   const labelX =
     mirrored || insideRing || belowLeft
       ? x - labelOffset - (ringOnly && name === "FB" ? 7 : 0)
       : x + labelOffset;
-  const labelY =
-    insideRing || outsideRight || horizontalRight
-      ? y + 5
-      : belowRight || belowLeft
-        ? y + 20
-        : y - BASE_STATION_RADIUS - 2 - (name === "NØ" ? 5 : 0);
+  const horizontalY = metrics.edgeAwareLabels
+    ? y + Math.round(labelFontSize * 0.34)
+    : y + 5;
+  const belowY = metrics.edgeAwareLabels
+    ? y + diagEdge + Math.round(labelFontSize * 0.75)
+    : y + 20;
+  const aboveY =
+    (metrics.edgeAwareLabels ? y - diagEdge : y - baseRadius) -
+    2 -
+    (name === "NØ" ? 5 : 0);
+  const labelY = isHorizontalLabel
+    ? horizontalY
+    : belowRight || belowLeft
+      ? belowY
+      : aboveY;
   return (
     <G>
       {ownStationRing && (
@@ -298,7 +361,7 @@ function Station({
             r={ringGapRadius}
             fill="none"
             stroke={theme.background}
-            strokeWidth={RING_GAP_WIDTH}
+            strokeWidth={metrics.ringGapWidth}
             pointerEvents="none"
           />
           <Circle
@@ -308,7 +371,7 @@ function Station({
             r={outerRingRadius}
             fill="none"
             stroke={theme.text}
-            strokeWidth={OUTER_RING_WIDTH}
+            strokeWidth={metrics.outerRingWidth}
             pointerEvents="none"
           />
         </>
@@ -320,7 +383,7 @@ function Station({
         r={dotRadius}
         fill={dotFill}
         stroke={theme.text}
-        strokeWidth={DOT_STROKE_WIDTH}
+        strokeWidth={metrics.strokeWidth}
         onPress={onPress ? () => onPress(name) : undefined}
         accessibilityLabel={onPress ? `Vælg station ${name}` : undefined}
         {...({
@@ -335,9 +398,9 @@ function Station({
         <Text
           testID={`station-staffing-${name}`}
           x={x}
-          y={y + 5}
+          y={y + metrics.staffingDy}
           textAnchor="middle"
-          fontSize={14}
+          fontSize={metrics.staffingFontSize}
           fontWeight="bold"
           fill={staffingFill}
         >
@@ -347,12 +410,12 @@ function Station({
       <Text
         {...text.mapLabel}
         testID={`station-label-${name}`}
-        fontSize={16}
+        fontSize={labelFontSize}
         fontWeight="700"
         x={labelX}
         y={labelY}
         textAnchor={mirrored || insideRing || belowLeft ? "end" : "start"}
-        transform={`rotate(${insideRing || outsideRight || horizontalRight ? 0 : mirrored || belowRight ? 45 : -45} ${labelX} ${labelY})`}
+        transform={`rotate(${isHorizontalLabel ? 0 : mirrored || belowRight ? 45 : -45} ${labelX} ${labelY})`}
         onPress={onPress ? () => onPress(name) : undefined}
         fill={labelFill}
       >
@@ -598,6 +661,7 @@ export default function MapRender({
   ringStations = defaultRingStations,
   availableSegments,
   crossovers,
+  stationSize = "default",
   onStationPress,
 }: {
   lines: MapLine[];
@@ -632,6 +696,8 @@ export default function MapRender({
   stationPositions?: Readonly<Record<string, [number, number]>>;
   ringStations?: string[];
   crossovers?: readonly MapCrossover[];
+  // Optional: larger station dots and slimmer borders for the mobile steward map.
+  stationSize?: StationSize;
   onStationPress?: (station: string) => void;
   availableSegments?: readonly {
     trackNumber: number;
@@ -849,6 +915,7 @@ export default function MapRender({
               }
               isStop={stopStations.includes(station)}
               ringOnly={ringOnly}
+              stationSize={stationSize}
               onPress={onStationPress}
             />
           );
