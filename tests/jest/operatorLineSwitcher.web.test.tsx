@@ -7,7 +7,9 @@ jest.mock("../../web/src/local-settings", () => ({
   mockStewardPositions: false,
   notificationTestShortcuts: true,
 }));
-let mockActivations: { lineGroup: string | null }[] = [{ lineGroup: "M1_M2" }];
+let mockActivations: { lineGroup: string | null; activationId?: number }[] = [
+  { lineGroup: "M1_M2" },
+];
 jest.mock("../../web/src/data/liveData", () => ({
   useLiveData: () => ({ activations: mockActivations }),
 }));
@@ -163,5 +165,23 @@ it("offers Beskeder only on the operator's own line group", async () => {
   // Status follows the selected line group; the messages API is scoped to the
   // token's own group, so Beskeder stays hidden.
   expect(view.popups()).toBe("status");
+  await view.unmount();
+});
+
+it("clears the Beskeder sessionStorage when the own scenario stands down", async () => {
+  mockActivations = [{ lineGroup: "M1_M2", activationId: 7 }];
+  const token = `h.${btoa(JSON.stringify({ lineGroup: "M1_M2", userId: 1 }))}.s`;
+  const view = await renderDashboard(token);
+  sessionStorage.setItem("metro-station-messages:1:7", "{}");
+  // Switching to the other line group hides Beskeder but keeps the session.
+  const [, m3m4] = view.container.querySelectorAll<HTMLButtonElement>(
+    ".operator-line-switcher button",
+  );
+  await act(async () => m3m4.click());
+  expect(sessionStorage.getItem("metro-station-messages:1:7")).not.toBeNull();
+  mockActivations = [];
+  await view.render();
+  expect(view.popups()).toBe("none");
+  expect(sessionStorage.getItem("metro-station-messages:1:7")).toBeNull();
   await view.unmount();
 });

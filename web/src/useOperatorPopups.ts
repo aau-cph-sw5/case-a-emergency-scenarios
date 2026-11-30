@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LINE_GROUP_LABELS,
   lineGroupFromLabel,
   type LineGroupLabel,
 } from "../../shared/auth/line-groups";
-import { lineGroupFromToken } from "../../shared/auth/login";
+import { lineGroupFromToken, userIdFromToken } from "../../shared/auth/login";
+import { clearMessageSession, messageSessionKey } from "./auth/message-session";
 import { mockStewardPositions } from "./local-settings";
 import { useLiveData } from "./data/liveData";
 
@@ -27,6 +28,23 @@ export function useOperatorPopups(token: string) {
   // The messages API is scoped to the line group in the operator's token (it
   // takes no line group), so Beskeder is only offered on the own line group.
   const showMessages = showStatus && ownLineGroup === selectedGroup;
+  // Beskeder is not drawn once the scenario stands down, so the panel unmounts
+  // before it can clear its own sessionStorage. Clear it here instead, when the
+  // own line group's activation ends or is replaced.
+  const userId = userIdFromToken(token);
+  const ownActivationId = activations.find(
+    (activation) => activation.lineGroup === ownLineGroup,
+  )?.activationId;
+  const lastSessionRef = useRef<string | null>(null);
+  useEffect(() => {
+    const key =
+      userId && ownActivationId !== undefined
+        ? messageSessionKey(userId, ownActivationId)
+        : null;
+    if (lastSessionRef.current !== null && lastSessionRef.current !== key)
+      clearMessageSession(lastSessionRef.current);
+    lastSessionRef.current = key;
+  }, [userId, ownActivationId]);
   // Only one pop-up (Status or Beskeder) is open at a time.
   const [openPopup, setOpenPopup] = useState<"status" | "messages" | null>(
     mockStewardPositions ? "status" : null,

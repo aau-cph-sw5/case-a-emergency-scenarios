@@ -20,6 +20,7 @@ import {
 } from "../../../shared/station-messages/validate";
 import {
   clearMessageSession,
+  messageSessionKey,
   loadMessageSession,
   saveMessageSession,
 } from "../auth/message-session";
@@ -72,7 +73,7 @@ export function OperatorMessagePanel({
   const userId = userIdFromToken(token);
   const storageKey =
     userId && activation
-      ? `metro-station-messages:${encodeURIComponent(userId)}:${activation.activationId}`
+      ? messageSessionKey(userId, activation.activationId)
       : null;
 
   // Keep panel open state in the outer shell so stand-down never slams an open
