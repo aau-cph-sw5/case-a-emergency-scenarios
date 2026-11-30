@@ -1,17 +1,41 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { AppState } from "react-native";
 import activeState from "../../fixtures/v1/scenario-state.json";
 import scenario from "../../fixtures/v1/scenarios/DEMO-001.json";
 import {
-  RETRY_DELAYS_MS,
   StewardView,
   supersededMessage,
 } from "../../mobile/src/screens/StewardView";
+import { RETRY_DELAYS_MS } from "../../mobile/src/offline/queue-delivery";
 import { queuePositionReport } from "../../mobile/src/offline/queue-position-report";
 import { positionReportDelivery } from "../../mobile/src/offline/position-report-delivery-instance";
+import {
+  lastReadMessageId,
+  markStationChatRead,
+} from "../../mobile/src/offline/station-chat-read";
+import {
+  notifyStationMessagesChanged,
+  stationMessageDelivery,
+  stationMessageQueueStore,
+} from "../../mobile/src/offline/station-message-store";
 import { buildSnapshot } from "../../shared/offline/scenario-snapshot";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state";
+
+// Choosing a station is a tap on its row and the yellow BEKRÆFT slide (#376).
+// Each step is its own act, so the screen has the new state before the next.
+async function chooseStation(station: string) {
+  await act(async () => {
+    fireEvent.press(screen.getByLabelText(`Vælg ${station}`));
+  });
+  await act(async () => {
+    fireEvent(screen.getByTestId("slide-to-confirm"), "accessibilityAction", {
+      nativeEvent: { actionName: "activate" },
+    });
+  });
+}
 
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
@@ -29,6 +53,24 @@ jest.mock("../../shared/socket/useSocketState", () => ({
 jest.mock("../../mobile/src/offline/position-report-delivery-instance", () => ({
   positionReportDelivery: { flush: jest.fn() },
 }));
+const mockMessageListeners = new Set<(result: unknown) => void>();
+jest.mock("../../mobile/src/offline/station-message-store", () => ({
+  stationMessageDelivery: { flush: jest.fn() },
+  stationMessageQueueStore: {
+    discardEndedRejections: jest.fn(),
+    getPending: jest.fn(async () => []),
+    getRejected: jest.fn(async () => []),
+  },
+  onStationMessagesChanged: (listener: (result: unknown) => void) => {
+    mockMessageListeners.add(listener);
+    return () => {
+      mockMessageListeners.delete(listener);
+    };
+  },
+  notifyStationMessagesChanged: jest.fn((result: unknown = null) => {
+    for (const listener of mockMessageListeners) listener(result);
+  }),
+}));
 jest.mock("../../mobile/src/offline/queue-position-report", () => ({
   queuePositionReport: jest.fn(),
 }));
@@ -40,6 +82,16 @@ const { useActiveScenario } = jest.requireMock(
   "../../shared/offline/use-active-scenario",
 ) as { useActiveScenario: jest.Mock };
 const flush = jest.mocked(positionReportDelivery.flush);
+const flushMessages = jest.mocked(stationMessageDelivery.flush);
+const discardEnded = jest.mocked(
+  stationMessageQueueStore.discardEndedRejections,
+);
+const noMessagesSent = {
+  delivered: [],
+  rejected: 0,
+  pending: 0,
+  blocked: false,
+};
 const queue = jest.mocked(queuePositionReport);
 const nothingSent = {
   acknowledged: 0,
@@ -57,19 +109,21 @@ const queued = {
   activationId: 1,
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
   jest.clearAllMocks();
+  mockMessageListeners.clear();
   flush.mockResolvedValue(nothingSent);
+  flushMessages.mockResolvedValue(noMessagesSent);
+  discardEnded.mockResolvedValue(undefined);
 });
 
 // Shows the live view and reports going on the way to Station B.
 async function reportStationB() {
-  showView({ status: "live", snapshot: noStatus });
+  showView({ status: "live", notices: [], snapshot: noStatus });
   render(stewardView(true));
   await act(async () => {});
-  await act(async () => {
-    fireEvent.press(screen.getByLabelText("Meld dig på vej til Station B"));
-  });
+  await chooseStation("Station B");
 }
 
 const snapshot = buildSnapshot(
@@ -120,6 +174,164 @@ function stewardView(online: boolean) {
   );
 }
 
+describe("StewardView station messages written offline (MET-A-029)", () => {
+  it("sends the queued station messages when the phone is back online", async () => {
+    showView({ status: "copy", reason: "offline", snapshot });
+    const { rerender } = render(stewardView(false));
+    expect(flushMessages).not.toHaveBeenCalled();
+
+    showView({ status: "live", notices: [], snapshot });
+    rerender(stewardView(true));
+    await act(async () => {});
+
+    expect(flushMessages).toHaveBeenCalledWith("7", token);
+  });
+
+  it("still shows how the reports went when sending the messages fails", async () => {
+    // A report that went through says nothing since #376, so the answer that
+    // must still show is a refused one.
+    flush.mockResolvedValue({ ...nothingSent, rejected: 1 });
+    flushMessages.mockRejectedValue(new Error("storage failed"));
+    showView({ status: "copy", reason: "offline", snapshot });
+    const { rerender } = render(stewardView(false));
+
+    showView({ status: "live", notices: [], snapshot });
+    rerender(stewardView(true));
+
+    expect(
+      await screen.findByText("Positionen blev ikke modtaget."),
+    ).toBeTruthy();
+  });
+
+  it("forgets refused messages of other activations while a scenario is live", async () => {
+    showView({ status: "live", notices: [], snapshot });
+    render(stewardView(true));
+    await act(async () => {});
+
+    expect(discardEnded).toHaveBeenCalledWith(
+      "7",
+      (activeState as ScenarioState).activationId,
+    );
+  });
+
+  it("forgets all refused messages once no scenario is live", async () => {
+    showView({ status: "none" });
+    render(stewardView(true));
+    await act(async () => {});
+
+    expect(discardEnded).toHaveBeenCalledWith("7", null);
+  });
+
+  it("keeps refused messages while offline, since it cannot tell what ended", async () => {
+    showView({ status: "copy", reason: "offline", snapshot });
+    render(stewardView(false));
+    await act(async () => {});
+
+    expect(discardEnded).not.toHaveBeenCalled();
+  });
+
+  it("forgets chat read markers on stand-down and activation change, but keeps them while offline (#446)", async () => {
+    const liveId = (activeState as ScenarioState).activationId;
+    await markStationChatRead("7", liveId, "Station B", 4);
+
+    // Offline copy keeps the marker.
+    showView({ status: "copy", reason: "offline", snapshot });
+    const { rerender } = render(stewardView(false));
+    await act(async () => {});
+    expect(await lastReadMessageId("7", liveId, "Station B")).toBe(4);
+
+    // Live activation keeps its own marker.
+    showView({ status: "live", notices: [], snapshot });
+    rerender(stewardView(true));
+    await act(async () => {});
+    expect(await lastReadMessageId("7", liveId, "Station B")).toBe(4);
+
+    // Stand-down forgets the marker.
+    showView({ status: "stood-down", scenarioName: "Demo" });
+    rerender(stewardView(true));
+    await act(async () => {});
+    expect(await lastReadMessageId("7", liveId, "Station B")).toBeNull();
+  });
+
+  it("tries again later while messages are waiting for the connection", async () => {
+    jest.useFakeTimers();
+    try {
+      const blocked = {
+        ...noMessagesSent,
+        pending: 1,
+        blocked: true,
+        blockedBy: { status: "retry" as const },
+      };
+      flushMessages.mockImplementation(async () => {
+        notifyStationMessagesChanged(blocked);
+        return blocked;
+      });
+      showView({ status: "live", notices: [], snapshot });
+      render(stewardView(true));
+      await act(async () => {});
+      const sends = flushMessages.mock.calls.length;
+
+      await act(async () => {
+        jest.advanceTimersByTime(RETRY_DELAYS_MS[0]);
+      });
+
+      expect(flushMessages.mock.calls.length).toBeGreaterThan(sends);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("pauses retries while the app is in the background and resumes when active (MET-A-029, #445)", async () => {
+    jest.useFakeTimers();
+    // The preset's AppState.addEventListener is a mock already, so its
+    // listeners are read from its calls instead of replacing it.
+    const handlers = () =>
+      jest
+        .mocked(AppState.addEventListener)
+        .mock.calls.map(([, listener]) => listener);
+    try {
+      const blockedMsg = {
+        ...noMessagesSent,
+        pending: 1,
+        blocked: true,
+        blockedBy: { status: "retry" as const },
+      };
+      flushMessages.mockImplementation(async () => {
+        notifyStationMessagesChanged(blockedMsg);
+        return blockedMsg;
+      });
+      flush.mockResolvedValue({
+        ...nothingSent,
+        pending: 1,
+        blockedBy: { status: "retry" },
+      });
+      showView({ status: "live", notices: [], snapshot });
+      render(stewardView(true));
+      await act(async () => {});
+      const messageSends = flushMessages.mock.calls.length;
+      const reportSends = flush.mock.calls.length;
+
+      act(() => {
+        for (const handler of handlers()) handler("background");
+      });
+      await act(async () => {
+        jest.advanceTimersByTime(60_000);
+      });
+      expect(flushMessages.mock.calls.length).toBe(messageSends);
+      expect(flush.mock.calls.length).toBe(reportSends);
+
+      act(() => {
+        for (const handler of handlers()) handler("active");
+      });
+      await act(async () => {});
+      expect(flushMessages.mock.calls.length).toBeGreaterThan(messageSends);
+      expect(flush.mock.calls.length).toBeGreaterThan(reportSends);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
 describe("StewardView superseded reports", () => {
   it("tells the steward on reconnect, without user action, why a queued report was rejected", async () => {
     flush.mockResolvedValue({
@@ -132,7 +344,7 @@ describe("StewardView superseded reports", () => {
     const { rerender } = render(stewardView(false));
     expect(flush).not.toHaveBeenCalled();
 
-    showView({ status: "live", snapshot });
+    showView({ status: "live", notices: [], snapshot });
     rerender(stewardView(true));
 
     expect(
@@ -148,10 +360,12 @@ describe("StewardView superseded reports", () => {
     showView({ status: "copy", reason: "offline", snapshot });
     const { rerender } = render(stewardView(false));
 
-    showView({ status: "live", snapshot });
+    showView({ status: "live", notices: [], snapshot });
     rerender(stewardView(true));
 
-    expect(await screen.findByText("Position sendt.")).toBeTruthy();
+    // A delivered report says nothing (#376); the copy is fetched again.
+    await act(async () => {});
+    expect(screen.queryByText("Position sendt.")).toBeNull();
     const { results } = useActiveScenario.mock;
     const { refresh } = results[results.length - 1].value as {
       refresh: jest.Mock;
@@ -196,7 +410,8 @@ describe("StewardView superseded reports", () => {
       activationId: noStatus.state.activationId,
       event: "EN_ROUTE",
     });
-    expect(screen.getByText("Position sendt.")).toBeTruthy();
+    expect(flush).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Position sendt.")).toBeNull();
   });
 
   it("says a refused report was not received and others are waiting", async () => {
@@ -206,11 +421,7 @@ describe("StewardView superseded reports", () => {
 
     await reportStationB();
 
-    expect(
-      screen.getByText(
-        "Positionen blev ikke modtaget.\nPosition gemt. Afventer levering.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("Positionen blev ikke modtaget.")).toBeTruthy();
   });
 
   it("fetches the server's status when a report was refused", async () => {
@@ -275,7 +486,7 @@ describe("StewardView superseded reports", () => {
       flush.mockResolvedValueOnce(blocked);
       flush.mockResolvedValueOnce(blocked);
       flush.mockResolvedValueOnce({ ...nothingSent, acknowledged: 1 });
-      showView({ status: "live", snapshot });
+      showView({ status: "live", notices: [], snapshot });
       render(stewardView(true));
       await act(async () => {});
       expect(flush).toHaveBeenCalledTimes(1);
@@ -294,7 +505,12 @@ describe("StewardView superseded reports", () => {
         jest.advanceTimersByTime(RETRY_DELAYS_MS[1] - RETRY_DELAYS_MS[0]);
       });
       expect(flush).toHaveBeenCalledTimes(3);
-      expect(screen.getByText("Position sendt.")).toBeTruthy();
+      // Delivered at last: the earlier warning goes, and nothing replaces it.
+      expect(
+        screen.queryByText(
+          "Position gemt på telefonen, men kunne ikke sendes endnu.",
+        ),
+      ).toBeNull();
     } finally {
       jest.useRealTimers();
     }
@@ -314,7 +530,12 @@ describe("StewardView superseded reports", () => {
         jest.advanceTimersByTime(RETRY_DELAYS_MS[0]);
       });
       expect(flush).toHaveBeenCalledTimes(3);
-      expect(screen.getByText("Position sendt.")).toBeTruthy();
+      // Delivered at last: the earlier warning goes, and nothing replaces it.
+      expect(
+        screen.queryByText(
+          "Position gemt på telefonen, men kunne ikke sendes endnu.",
+        ),
+      ).toBeNull();
     } finally {
       jest.useRealTimers();
     }

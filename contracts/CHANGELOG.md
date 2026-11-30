@@ -1,11 +1,87 @@
 # Scenario State Contract Changelog
 
-## 8.5.0 - 2026-11-13
+## 8.14.0 - 2026-11-30
 
 Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).
 
 - `role` in `login-response.schema.json` and `me.schema.json` can now be `ANALYST`.
+- `role` in `user.schema.json`, `user-create.schema.json` and `user-update.schema.json` can now be `ANALYST`.
 - Like the other users, an analyst belongs to one line group and only sees that line group's data.
+- `info.version` in `openapi.yaml` is now 8.14.0.
+
+## 8.13.0 - 2026-11-24
+
+Additive. Steward phones register for push notifications (MET-A-018, ADR 0014).
+
+- New `PUT /api/v1/me/push-token` with `push-token-request.schema.json` (`pushToken`), for the STEWARD role. Stores the phone's Firebase Cloud Messaging token on the current login session and answers 204. Other roles get 403 `E0002`. Logging out or logging in again removes the token, and a token another account still holds is moved to this one.
+- `info.version` in `openapi.yaml` is now 8.13.0.
+
+## 8.12.1 - 2026-11-24
+
+No change to the shape. Clarifies `POST /api/v1/station-threads/{station}/messages` (MET-A-029): an idempotent `clientMessageId` repeat requires matching sender role and line group in addition to station, `activationId`, `text`, and `writtenAt` (`409 E0007` otherwise).
+
+## 8.12.0 - 2026-11-23
+
+Additive. Admins can disable and delete user accounts, and an edit signs the user out (MET-A-030, #426).
+
+- After an admin edits a user with `PATCH /api/v1/users/{userId}`, the user's sessions are ended and their sockets disconnected, so they sign in again with the new values.
+- `user.schema.json` has a required `disabled` field, and `user-update.schema.json` accepts `disabled`. A disabled account cannot sign in until an admin enables it again, and it is still in the list.
+- New `DELETE /api/v1/users/{userId}` soft-deletes an account: it cannot sign in and is left out of the list, but stays in the database so activations and log events keep their user. It returns 204, 404 for an unknown or already deleted account, and 409 when admins try to delete themselves.
+- Admins cannot disable or delete their own account.
+
+## 8.11.1 - 2026-11-22
+
+No change to the shape. `POST /api/v1/scenario-suggestions` is no longer a draft: the server serves it (#371).
+
+## 8.11.0 - 2026-11-21
+
+Additive. Station inbox summaries expose unread-message metadata (MET-A-029, #337).
+
+- Add optional `stationMessageIds` to `station-thread.schema.json`. The server includes this array of received station-message IDs in HTTP summaries and details, without message text in summaries.
+- Operators count unread IDs against their local read state. A failed history request therefore cannot clear the inbox badge.
+- The operator inbox orders conversations by `lastMessageAt`, newest first, and fetches message history when a conversation is opened.
+- Existing socket event producers may omit the new field.
+
+## 8.10.0 - 2026-11-18
+
+Additive. Scenario suggestions from a free-text incident description (MET-A-019, #357). A draft: the owners of #355 and #356 still have to approve it, and the server does not serve the endpoint yet (#371).
+
+- New `scenario-suggestion.schema.json`: the request `description` (1 to 2000 characters) and the response. `status` is `CONFIDENT` with one to five `candidates` (`scenarioId` and a `score` from 0 to 1, best first), or `NO_CONFIDENT_CANDIDATE` without candidates.
+- New `POST /api/v1/scenario-suggestions`. Only `OPERATOR` may use it; other roles get 403 `E0002`. A missing, empty or too long `description` gets 400 `E0006`, and a missing or expired token gets 401 `E0001`.
+- It only suggests. Activating a scenario still goes through the activation endpoint and its confirmation.
+
+## 8.9.0 - 2026-11-18
+
+Additive. Normal network patterns include their stored display color.
+
+## 8.8.0 - 2026-11-18
+
+Additive. Admins can create a scenario and its first version with operating patterns, staffing, tasks and covered track segments.
+
+- New `POST /api/v1/scenarios` validates the request and saves it atomically.
+- New `create-scenario-request.schema.json` describes the request; non-admins receive 403 and duplicate scenario IDs receive 409.
+- The server emits `scenarios-changed` to operators in the scenario's line group.
+
+## 8.7.0 - 2026-11-18
+
+Additive. Operating patterns store a required display colour, and scenario responses include it. Clients accept responses from older servers without a colour.
+
+## 8.6.0 - 2026-11-16
+
+Additive. Admins create and edit user accounts (MET-A-030).
+
+- New `user.schema.json`: `userId`, `username`, `role` and `lineGroup`.
+- New `GET /api/v1/users`: every account, ordered by username.
+- New `POST /api/v1/users` with `user-create.schema.json` (`username`, `password` of at least 12 characters including a digit, `role`, `lineGroup`). Answers 201 with the account, and 409 `E0007` when the username is taken, regardless of casing.
+- New `PATCH /api/v1/users/{userId}` with `user-update.schema.json`: changes `password` (same rule as on create), `role` and/or `lineGroup`, at least one of them. The username cannot be changed. Answers 200 with the account, and 404 `E0004` for an unknown id. An admin changing their own role gets 409 `E0007`.
+- Only `ADMIN` may use the three endpoints. Other roles get 403 `E0002`.
+
+## 8.5.0 - 2026-11-16
+
+Additive. The shared metro network is available to authenticated clients (#381).
+
+- New `GET /api/v1/network` returns stations and schematic positions, track segments, and normal-service patterns with their stops in sequence. Station positions can be null when not configured.
+- New `network.schema.json` describes the response. Empty network collections are returned as arrays. Crossovers are not included.
 - `info.version` in `openapi.yaml` is now 8.5.0.
 
 ## 8.4.0 - 2026-11-13

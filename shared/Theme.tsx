@@ -6,12 +6,18 @@ import type { ScenarioState } from "./types/v1/scenario-state";
 export const palette = {
   metroBlack: "#1E1E1E",
   metroDeepRed: "#940024",
-  metroLineOne: "#007D55",
-  metroLineTwo: "#FFC82D",
-  metroLineThree: "#E6140F",
-  metroLineFour: "#00A0BE",
+  metroLineOne: "#008D40",
+  metroLineTwo: "#FFC600",
+  metroLineThree: "#FF080B",
+  metroLineFour: "#019CD3",
   metroSummerRed: "#E40037",
   metroWhite: "#FFFFFF",
+  scenarioPurple: "#6A1B9A",
+  scenarioPink: "#EC6BB5",
+  scenarioLime: "#A5C42F",
+  scenarioTurquoise: "#00BDB5",
+  scenarioOrange: "#D65A00",
+  scenarioLavender: "#C39BEF",
   DIDLineOne: "#1F4E79",
   DIDLineTwo: "#A61E75",
   DIDLineThree: "#6B3FA0",
@@ -28,8 +34,39 @@ export const palette = {
   lineOrange: "#e67e22",
   signalOrange: "#FF6A00",
   darkYellow: "#8A6A00", // yellow dark enough to read as text on white
+  darkRed: "#7F1916",
   lightGrey: "#d9dde0",
   networkGrey: "#B0B0B0",
+  // Operator web view (#357). Grey text and outlines that pass WCAG on white:
+  // mutedGrey 5.5:1 for small text, optionGrey only for decorative card edges.
+  mutedGrey: "#686868",
+  optionGrey: "#e0e0e0",
+  wellGrey: "#f4f4f4",
+  // Darker shade of M4 blue for focus rings: 5.0:1 on white, where M4 blue
+  // itself (2.9:1) fails the 3:1 that WCAG 2.4.13 asks of a focus indicator.
+  focusTeal: "#00758C",
+
+  // The steward app's look from the approved prototype (#375). Its status
+  // colours are the metro colours above; these are the greys around them.
+  // Only the steward app uses these; the web keeps the colours above.
+  stewardLabelGrey: "#C9CCD0",
+  stewardInputBorder: "#9AA0A6",
+  stewardLine: "#D9DCDF",
+  stewardStrip: "#F6F7F8",
+  stewardMuted: "#5B6168",
+  stewardLocked: "#C9CDD2",
+  stewardLockedText: "#3D4249",
+  // Labels on the yellow and the green status card, and the connection dot,
+  // bright enough to show on every card colour.
+  stewardLabelOnYellow: "rgba(30, 30, 30, 0.62)",
+  stewardLabelOnGreen: "rgba(255, 255, 255, 0.78)",
+  stewardOnline: "#3FBF7F",
+  // Shades for the staffing bar on a card of the same colour (#376): a pale
+  // yellow on the yellow card and a light green on the green card (3.1:1), so
+  // the segment still shows. The pale yellow was chosen by eye on the phone
+  // over a darker one, which read as brown; it stands out less from the card
+  // (1.3:1) than the 3:1 that WCAG 1.4.11 asks of graphics.
+  stewardYellowOnYellow: "#FFEAA6",
 };
 
 export const colors = {
@@ -43,11 +80,23 @@ export const colors = {
   statusGreen: palette.metroLineOne,
   statusYellow: palette.metroLineTwo,
   statusRed: palette.metroLineThree,
+  statusRedBorder: palette.darkRed,
   statusYellowText: palette.darkYellow,
+  statusRedText: palette.metroDeepRed, // 9.2:1 on white, so legible as small text
   subtleBorder: palette.lightGrey, // card outlines that should not compete with the status colour
   requiredStation: palette.signalOrange, // a station the scenario needs staff at; no line on the map uses it
   blockedTrack: palette.metroDeepRed, // darker than M3's red, and drawn dashed to tell them apart
 };
+
+// The three status words, written once: a steward who has arrived, one on the
+// way and a spot still missing. Anything that names them uses these.
+export const statusLabels = {
+  arrived: "Ankommet",
+  onTheWay: "På vej",
+  missing: "Mangler",
+} as const;
+
+export const messageSymbols = { pin: "📌" } as const;
 
 // How a steward's status looks, in the control room and the steward app. The
 // word carries the meaning; the symbol and colour only help. Yellow text
@@ -59,8 +108,12 @@ export const stewardStatus: Partial<
     { label: string; symbol?: string; color: string }
   >
 > = {
-  PENDING: { label: "På vej", color: colors.statusYellowText },
-  MANNED: { label: "Ankommet", symbol: "✓", color: colors.statusGreen },
+  PENDING: { label: statusLabels.onTheWay, color: colors.statusYellowText },
+  MANNED: {
+    label: statusLabels.arrived,
+    symbol: "✓",
+    color: colors.statusGreen,
+  },
   TASK_DONE: {
     label: "Opgave udført",
     symbol: "✓✓",
@@ -90,6 +143,12 @@ export const DIDLineColors = [
   palette.DIDLineEight,
 ];
 
+// The two corner sizes of the operator and admin web pages (design guide: outer
+// = inner x 3): 4 for things you press or type in, 12 for things that hold
+// content. Circles use 50%.
+export const controlRadius = 4;
+export const containerRadius = 12;
+
 // Controls the corner rounding of every element (the app currently has none).
 export const radius = 0;
 // Cards in the operator view follow the wireframe's rounded corners, without
@@ -99,13 +158,15 @@ export const cardRadius = 6;
 // which is rounder than the operator cards.
 export const panelRadius = 12;
 
+export const weightBold = "700" as const;
+
 export const text = {
   body: {},
   title: { fontSize: 18, fontWeight: "600" as const },
   small: { fontSize: 12, color: colors.text },
   // A CSS font list only works on web; Android and iOS use the system font.
   header: {
-    fontFamily: Platform.select({ web: "Arial, sans-serif" }),
+    fontFamily: Platform.select({ web: '"Metro", Arial, sans-serif' }),
     fontSize: 16,
   },
   button: {
@@ -114,6 +175,20 @@ export const text = {
     fontWeight: "600" as const,
   },
   mapLabel: { fontSize: "18", fontWeight: "bold" as const }, // SVG <Text> props
+  // Operator view sizes: body text is 13 or more (Operator Design Guide,
+  // Typography); 12 of text.small is for a time stamp only.
+  operatorBody: { fontSize: 13 }, // detail lines, legend labels
+  operatorCompactName: { fontSize: 14, fontWeight: "600" as const },
+  operatorName: { fontSize: 15 }, // a station name in the operator list
+  operatorLabel: { fontSize: 16 }, // a label next to a figure
+  operatorMarkerCount: { fontSize: 17, fontWeight: weightBold },
+  // The big covered count.
+  operatorFigureLarge: {
+    fontSize: 56,
+    lineHeight: 60,
+    letterSpacing: -2,
+    fontWeight: weightBold,
+  },
   // A small heading above a figure, e.g. "STATIONS COVERED".
   label: { fontSize: 11, fontWeight: "700" as const, letterSpacing: 1 },
   // The big number in a figure, e.g. the 8 in "8 af 15".
@@ -123,7 +198,50 @@ export const spacing = {
   small: 4,
   medium: 12,
   large: 16,
+  // The other values the operator station components repeat, by pixel size.
+  s3: 3,
+  s5: 5,
+  s6: 6,
+  s8: 8,
+  s9: 9,
+  s14: 14,
+  s18: 18,
 };
+
+// Row density in the operator station list: padding and name size.
+export const rowDensity = {
+  roomy: { paddingVertical: spacing.s14, nameSize: 19 },
+  snug: {
+    paddingVertical: spacing.s9,
+    nameSize: text.operatorLabel.fontSize,
+  },
+  tight: {
+    paddingVertical: spacing.small,
+    nameSize: text.operatorBody.fontSize,
+  },
+} as const;
+
+// A station that is not in focus is drawn at this opacity (map, list).
+export const mutedOpacity = 0.35;
+
+// Side of the colour square in a legend.
+export const legendSquare = 12;
+
+// Thick edge that marks a card's status colour.
+export const accentBorderWidth = 4;
+// A heavy rule under a heading or beside a notice.
+export const ruleWidth = 3;
+
+// One steward cell in a station row (kept small so it reads as a person, not a
+// station).
+export const stewardCell = { flex: 1, maxWidth: 16, height: 14 } as const;
+
+// A station's cell in the coverage overview: fills its row (no max width), 4 px
+// corners like anything pressed or marked (Operator Design Guide).
+export const coverageCell = {
+  height: 36,
+  borderRadius: controlRadius,
+} as const;
 
 export const surface = {
   backgroundColor: colors.background,
@@ -165,6 +283,129 @@ export const page = {
   flex: 1,
 };
 
+// The operator web view styles itself in web/src/components/OperatorSections.css.
+// These custom properties hand it the theme, so the colours it shares with the
+// rest of the app are defined once, here. OperatorDashboard sets them on its
+// root element.
+export const operatorCssVars = {
+  "--operator-red": palette.metroLineThree,
+  "--operator-yellow": palette.metroLineTwo,
+  "--operator-green": palette.metroLineOne,
+  "--operator-blue": palette.metroLineFour,
+  "--operator-ink": palette.metroBlack,
+  "--operator-muted": palette.mutedGrey,
+  "--operator-option-border": palette.optionGrey,
+  "--operator-well": palette.wellGrey,
+  "--operator-focus": palette.focusTeal,
+  // Two corner sizes only (design guide: outer = inner x 3): 4px for things you
+  // press or type in, 12px for things that hold content. Circles use 50%.
+  "--operator-radius-control": "4px",
+  "--operator-radius-card": "12px",
+  // Pressed toggles are a light tint of ink, not yellow: yellow read as an
+  // alarm next to the map's warning colours (design review, #357).
+  "--operator-pressed": `${palette.metroBlack}1a`,
+  "--operator-pressed-border": `${palette.metroBlack}59`,
+} as const;
+// The steward app's colours and sizes (#375). The status colours match the
+// slide that leads to the status: yellow on the way, green arrived, red
+// checked out. They are the exact line colours from Metro's brand guide (M2
+// yellow, M1 green, M3 red), and the neutral colour is Metro Black. M4 blue is
+// not used: as a neutral colour it would read as the M4 line. A station row
+// uses two colours only: red when nobody is assigned and black otherwise, with
+// a check mark when it is fully staffed. Red text is Metro Deep Red, the
+// darker brand red, which stays legible on white at small sizes.
+export const steward = {
+  yellow: palette.metroLineTwo,
+  green: palette.metroLineOne,
+  red: palette.metroLineThree,
+  black: palette.metroBlack,
+  line: palette.stewardLine,
+  strip: palette.stewardStrip,
+  muted: palette.stewardMuted,
+  nobody: palette.metroDeepRed,
+  // A slide that cannot be used right now, for example without a connection.
+  locked: palette.stewardLocked,
+  lockedText: palette.stewardLockedText,
+  online: palette.stewardOnline,
+  yellowOnYellow: palette.stewardYellowOnYellow,
+  // The same green as the connection dot beside the scenario name.
+  greenOnGreen: palette.stewardOnline,
+  // The station's chat (MET-A-029, #335). Metro Deep Red is the control
+  // room's voice: its messages are filled with it and its name is written in
+  // it (9.2:1 against white). The station's own messages stay black, and the
+  // tab stays black, so no red reads as an alarm on the status card.
+  chat: {
+    controlRoom: palette.metroDeepRed,
+    onControlRoom: palette.metroWhite,
+    // A colleague at the same station writes as the station too; their
+    // messages are light grey, so the steward's own stay the black ones.
+    colleague: palette.stewardLine,
+    onColleague: palette.metroBlack,
+    // The outline of the box the steward writes in, and its selection.
+    inputBorder: palette.stewardInputBorder,
+  },
+  // The status card takes the colour of the status (#376): black without a
+  // station, yellow on the way, green once arrived. text is the station name,
+  // label the small labels and the line under the name.
+  card: {
+    none: {
+      background: palette.metroBlack,
+      text: palette.metroWhite,
+      label: palette.stewardLabelGrey,
+    },
+    onTheWay: {
+      background: palette.metroLineTwo,
+      text: palette.metroBlack,
+      label: palette.stewardLabelOnYellow,
+    },
+    arrived: {
+      background: palette.metroLineOne,
+      text: palette.metroWhite,
+      label: palette.stewardLabelOnGreen,
+    },
+    // The scenario was stood down: the card turns red and shows only the
+    // message (NoticeCard).
+    stoodDown: {
+      background: palette.metroDeepRed,
+      text: palette.metroWhite,
+      label: palette.metroWhite,
+    },
+  },
+  ownRowHeight: 64,
+  slideHeight: 56,
+};
+
+// How things move in the steward app (#375). Every block that opens or closes
+// uses the same duration and an ease-in-out curve (animateNextLayout).
+// Replacing one thing by another (Swap) is a shared-axis change, or the status
+// card turned over for a new status.
+export const motion = {
+  layoutMs: 380,
+  // A row that changes place in a column (a station going to the top of the
+  // list) moves slowly enough to follow with the eye.
+  rowMoveMs: 700,
+  // The sheen over a text: one cycle, and the share of it spent sweeping (the
+  // rest is rest, so the eye is not tired by a loop that never stops).
+  shineMs: 3000,
+  shineSweepShare: 0.6,
+  // The turn of the status card, 180 degrees like a playing card turned
+  // over. A turn is a bigger change than a fade, so it is a little slower,
+  // eased in and out: it starts softly, turns through the edge and lands
+  // softly.
+  flipMs: 400,
+  // Shared axis: how one thing replaces another in the same place (the slide
+  // taking its next action, a control replacing another). The old moves a
+  // little up while fading out, then the new moves up into place from a
+  // little below while fading in. Material moves 30 dp; the slide is only 56
+  // high, so this moves less.
+  axisDistance: 16,
+  axisOutMs: 100,
+  axisInMs: 220,
+  // How long the note about a new message from the control room stays at the
+  // top of the steward's screen, unless it is tapped first (MET-A-029, #336).
+  messageNoticeMs: 6000,
+};
+
 // A required station on the map by its live coverage (MET-A-011, #310): the
 // same green, yellow and red as the coverage cards. text is the colour of the
 // staffing number drawn on it.
@@ -172,4 +413,16 @@ export const coverageColors = {
   covered: { fill: colors.statusGreen, text: colors.textInverse },
   partial: { fill: colors.statusYellow, text: colors.text },
   gap: { fill: colors.statusRed, text: colors.textInverse },
+} as const;
+
+// One colour per staffing status, for a steward's station (MANNED, PENDING,
+// UNMANNED) and for a station's coverage (covered, partial, gap). Both sets use
+// the same green, yellow and red.
+export const statusColors = {
+  MANNED: colors.statusGreen,
+  PENDING: colors.statusYellow,
+  UNMANNED: colors.statusRed,
+  covered: coverageColors.covered.fill,
+  partial: coverageColors.partial.fill,
+  gap: coverageColors.gap.fill,
 } as const;

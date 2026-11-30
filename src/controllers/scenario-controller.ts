@@ -2,12 +2,14 @@ import type { Server } from "socket.io";
 import type { Request, Response } from "express";
 import { ERROR_CODES, errorBody } from "../../shared/error-codes.js";
 import { roleRoom } from "../realtime/socket-server.js";
+import { emitThreadsClosed } from "../realtime/station-messages.js";
 
 import {
   ACTIVATION_STATUSES,
   findActiveScenarioVersion,
   type ActivationStatus,
   findActiveActivation,
+  findActivation,
   listActivations,
   type StoredActivation,
 } from "../repositories/activation-repository.js";
@@ -21,6 +23,7 @@ import {
   standDownAndLog,
   switchAndLog,
 } from "../services/activation-service.js";
+import { notifyScenarioChange } from "../services/push-service.js";
 import type { ActivateRequest } from "../../shared/types/v1/activate-request.js";
 
 // Users only see their own line group's scenarios
@@ -197,12 +200,18 @@ export async function activate(
     if (!io) {
       console.warn("Socket.IO not attached; scenario-activated not sent");
     }
+    if (io && replaces !== undefined) {
+      const replaced = await findActivation(replaces);
+      if (replaced) emitThreadsClosed(io, replaced);
+    }
     io?.to(roleRoom("STEWARD", lineGroup)).emit("scenario-activated", {
       scenario,
       sentAt: new Date().toISOString(),
       sequence: result.sequence,
     });
     io?.to(roleRoom("OPERATOR", lineGroup)).emit("activations-changed");
+    // Phones where the app is closed or in the background (ADR 0014)
+    void notifyScenarioChange(lineGroup, "started", scenario.scenarioId);
     console.log("Scenario activated:", result.activation);
     response.status(201).json(result.activation);
   }
@@ -256,11 +265,14 @@ export async function standDown(
   }
 
   const io = request.app.locals.io as Server | undefined;
-  // Stewards refetch the scenario state, operators their activations, in the
-  // stood-down activation's line group only.
+
   const { lineGroup } = result.activation;
   io?.to(roleRoom("STEWARD", lineGroup)).emit("scenario-stood-down");
   io?.to(roleRoom("OPERATOR", lineGroup)).emit("activations-changed");
+  if (io) {
+    emitThreadsClosed(io, result.activation);
+  }
+  void notifyScenarioChange(lineGroup, "ended", result.activation.scenarioId);
 
   response.json(result.activation);
 }

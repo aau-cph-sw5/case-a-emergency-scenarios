@@ -1,20 +1,60 @@
 import { getStation } from "../../mockData/data";
+import { connectionKey } from "../network/network";
 import type { SnapshotScenario } from "../offline/scenario-snapshot";
+import type { TrackSegment } from "../types/v1/scenario";
 
-//helper function as map draws "lines" made of station pairs
-//turns the affected stations (covers) into the maps "lines"
-//filter keeps only pairs where both stations have a position
-export function affectedStretchAsMapLine(scenario: SnapshotScenario) {
+export type StationPair = [string, string];
+
+export type CoveredSegment = Pick<
+  TrackSegment,
+  "trackNumber" | "stationA" | "stationB"
+>;
+
+// One connection per station pair, with the tracks covered on each pair.
+export function coversAsMapLine(
+  name: string,
+  covers: readonly CoveredSegment[] | undefined,
+) {
+  const connections: StationPair[] = [];
+  const connectionTracks: Record<string, number[]> = {};
+  const tracks = new Set<number>();
+
+  for (const segment of covers ?? []) {
+    const key = connectionKey(segment.stationA, segment.stationB);
+    let segmentTracks = connectionTracks[key];
+    if (!segmentTracks) {
+      segmentTracks = [];
+      connectionTracks[key] = segmentTracks;
+      connections.push([segment.stationA, segment.stationB]);
+    }
+    if (!segmentTracks.includes(segment.trackNumber)) {
+      segmentTracks.push(segment.trackNumber);
+    }
+    tracks.add(segment.trackNumber);
+  }
+
+  return {
+    name,
+    tracks: [...tracks],
+    connections,
+    connectionTracks,
+  };
+}
+
+// Turns a scenario's covered segments into a map line for pairs where both
+// stations have map positions. Keeps both tracks so the map draws the full
+// affected stretch.
+export function affectedStretchAsMapLine(
+  scenario: { name: string; covers?: readonly CoveredSegment[] },
+  position: (station: string) => [number, number] | undefined = getStation,
+) {
+  const positioned = (scenario.covers ?? []).filter(
+    (segment) => position(segment.stationA) && position(segment.stationB),
+  );
   return {
     name: scenario.name,
     tracks: [1, 2],
-    connections: (scenario.covers ?? [])
-      .map(
-        (segment) => [segment.stationA, segment.stationB] as [string, string],
-      )
-      .filter(
-        ([stationA, stationB]) => getStation(stationA) && getStation(stationB),
-      ),
+    connections: coversAsMapLine(scenario.name, positioned).connections,
   };
 }
 
@@ -33,10 +73,14 @@ export function affectedStations(scenario: SnapshotScenario) {
   ];
 }
 
-export function areaAroundStations(stations: string[], margin = MAP_MARGIN) {
+export function areaAroundStations(
+  stations: string[],
+  margin = MAP_MARGIN,
+  position: (station: string) => [number, number] | undefined = getStation,
+) {
   //positions from the stations from the map
   const positions = stations
-    .map((station) => getStation(station))
+    .map((station) => position(station))
     .filter((position) => position !== undefined);
 
   //none stations on view? then shows the whole canvas
@@ -55,26 +99,9 @@ export function areaAroundStations(stations: string[], margin = MAP_MARGIN) {
   return `${left} ${top} ${right - left} ${bottom - top}`;
 }
 
-type StationPair = [string, string];
-
-// FOR–KN and KN–FOR are the same piece of track.
-function samePiece([a, b]: StationPair, [c, d]: StationPair) {
+// FOR-KN and KN-FOR are the same piece of track.
+export function samePiece([a, b]: StationPair, [c, d]: StationPair) {
   return (a === c && b === d) || (a === d && b === c);
-}
-
-// Luna's network without the pieces that are in the affected stretch,
-// so those pieces belong only to the stretch and are drawn fully in its colour.
-export function networkWithoutStretch(
-  networkLines: { name: string; connections: StationPair[] }[],
-  stretchPieces: StationPair[],
-) {
-  return networkLines.map((line) => ({
-    ...line,
-    connections: line.connections.filter(
-      (piece) =>
-        !stretchPieces.some((stretchPiece) => samePiece(piece, stretchPiece)),
-    ),
-  }));
 }
 
 // The lines that run through at least one of the pieces. A piece shared by

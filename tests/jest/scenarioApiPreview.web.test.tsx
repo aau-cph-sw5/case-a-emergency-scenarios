@@ -163,7 +163,7 @@ describe("API-backed scenario preview", () => {
     const columns = container.querySelectorAll(".operator-sections > section");
     expect(columns[0].textContent).toContain("Aktiveret af operator-test");
     expect(columns[0].textContent).toContain(summaries[0].name);
-    expect(columns[2].textContent).toContain("0/7");
+    expect(columns[2].textContent).toContain("af 1 stationer dækket");
     expect(container.querySelector(".scenario-preview")?.textContent).toContain(
       "API-STATION-221",
     );
@@ -188,7 +188,8 @@ describe("API-backed scenario preview", () => {
     expect(detailRequests()[0][1]?.headers).toEqual({
       Authorization: "Bearer operator-token",
     });
-    expect(container.querySelector("svg")).toBeNull();
+    // Decorative icons (aria-hidden) are fine; no map markers may be drawn.
+    expect(container.querySelector('svg:not([aria-hidden="true"])')).toBeNull();
     expect(container.textContent).not.toContain("ID-123");
 
     await searchAndSelect(239);
@@ -218,7 +219,7 @@ describe("API-backed scenario preview", () => {
       container.querySelector(".scenario-preview")!.textContent,
     ).not.toContain("Minimum");
     const activate = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Aktivér valgt scenarie",
+      (button) => button.textContent === "START scenarie",
     )!;
     expect(activate.disabled).toBe(true);
   });

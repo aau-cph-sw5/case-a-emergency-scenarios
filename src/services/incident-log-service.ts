@@ -15,7 +15,7 @@ export type NewIncidentEvent = {
   subject: { type: string; id: string };
   activationId?: string;
   line?: string;
-  payload?: EventPayload; // ids and fixed codes only, never names or free text
+  payload?: EventPayload; // Data for this event, as allowed by its contract.
   clientTime?: Date; // the device's own time, e.g. for queued steward reports
 };
 
@@ -46,4 +46,25 @@ export function listIncidentEvents(
   activationId: string,
 ): Promise<IncidentEvent[]> {
   return listEventsForActivation(db, activationId);
+}
+
+// Writes a system-attributed event when no individual user actor should be recorded.
+export async function appendSystemEvent(
+  db: Db,
+  actorId: string,
+  event: NewIncidentEvent,
+): Promise<IncidentEvent> {
+  return insertEvent(db, {
+    type: event.type,
+    schemaVersion: event.schemaVersion,
+    actorType: "SYSTEM",
+    actorId,
+    actorRole: null,
+    subjectType: event.subject.type,
+    subjectId: event.subject.id,
+    activationId: event.activationId ?? null,
+    line: event.line ?? null,
+    payload: event.payload ?? {},
+    clientTime: event.clientTime ?? null,
+  });
 }

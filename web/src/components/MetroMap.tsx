@@ -1,76 +1,117 @@
-﻿import { useState } from "react";
+﻿import { use, useState } from "react";
+import { createPortal } from "react-dom";
 import { Pressable, Text, View } from "react-native";
 import MapRender from "../../../shared/MapRenderer";
 import {
   colors as theme,
   DIDLineColors,
-  lineColors,
   palette,
   radius,
   text,
 } from "../../../shared/Theme";
-import { getLines } from "../../../mockData/data";
+import {
+  LINE_GROUP_LABELS,
+  LINE_GROUP_LINES,
+  LINE_GROUPS,
+} from "../../../shared/auth/line-groups";
 import {
   affectedStretchAsMapLine,
   areaAroundStations,
   linesThrough,
   requiredStations,
 } from "../../../shared/scenario/affected-stations";
-import { routeConnections } from "../../../shared/scenario/route-connections";
+import {
+  CLOSED_LINE,
+  routeColor,
+  scenarioLines,
+} from "../../../shared/scenario/map-lines";
 import {
   stationCoverage,
   type ActiveDeployments,
 } from "../../../shared/components/stationState";
 import type { Scenario } from "../../../shared/types/v1/scenario";
 import { useScenario } from "../data/useScenario";
+import { useNetwork } from "../data/useNetwork";
+import { ColourSlotContext } from "./colour-slot";
+import type { MapNetwork } from "../../../shared/network/network";
 
-// The whole metro network, each line in its own colour (M1 to M4). The colour
-// belongs to the line, so M2 keeps its colour when it is shown alone.
-const network = getLines().map((line) => ({ ...line, tracks: [1, 2] }));
-const lineGroups = [
-  ["M1", "M2"],
-  ["M3", "M4"],
-] as const;
-const lineColor = Object.fromEntries(
-  network.map((line, index) => [line.name, lineColors[index]]),
-);
+// What a scenario's routes are coloured by: the Metro line each runs on, or
+// one colour per destination ID, which tells two routes on one line apart.
+type ColourBy = "line" | "did";
+const COLOUR_MODES: { id: ColourBy; label: string }[] = [
+  { id: "line", label: "Metrolinje" },
+  { id: "did", label: "Destination ID" },
+];
 
-function scenarioLines(scenario: Scenario, groupLines: typeof network) {
-  const expectedLines =
-    scenario.lineGroup === "M1_M2" ? ["M1", "M2"] : ["M3", "M4"];
-  if (!groupLines.some((line) => expectedLines.includes(line.name))) {
-    return { lines: [], missingRoutes: false };
-  }
+type MapLines = {
+  runningLines: MapNetwork["lines"];
+  closedLine: MapNetwork["lines"][number] | null;
+  missingScenarioRoutes: boolean;
+  routeColors: Record<string, string>;
+};
 
-  const current = scenario.versions.find(
-    (version) => version.version === scenario.currentVersion,
-  );
+// Without a scenario, the map draws the line group's network in line colours.
+function networkLines(groupNetwork: MapNetwork["lines"]): MapLines {
+  return {
+    runningLines: groupNetwork,
+    closedLine: null,
+    missingScenarioRoutes: false,
+    routeColors: Object.fromEntries(
+      groupNetwork.map((line) => [
+        line.name,
+        line.color ?? palette.networkGrey,
+      ]),
+    ),
+  };
+}
 
-  const routes =
-    current?.operatingPlan.patterns
-      .filter((pattern) => pattern.did.trim() !== "")
-      .sort((a, b) => a.did.localeCompare(b.did, undefined, { numeric: true }))
-      .map((pattern) => ({
-        name: pattern.did,
-        tracks: pattern.trackNumber === 12 ? [1, 2] : [pattern.trackNumber],
-        connections: routeConnections(pattern.route),
-      })) ?? [];
-
-  return routes.length > 0
-    ? { lines: routes, missingRoutes: false }
-    : { lines: [], missingRoutes: true };
+// With a scenario, the map draws its routes once the scenario has loaded.
+function scenarioMapLines(
+  scenario: Scenario | null,
+  groupNetwork: MapNetwork["lines"],
+  segments: MapNetwork["segments"],
+  colourBy: ColourBy,
+): MapLines {
+  const result = scenario
+    ? scenarioLines(scenario, groupNetwork, segments)
+    : null;
+  const runningLines = result?.lines ?? [];
+  return {
+    runningLines,
+    // The operating plan only holds the routes that still run, so the stretch
+    // the scenario closes is on no route and would not be drawn at all,
+    // leaving its staffed stations floating. It is drawn as its own line,
+    // dashed by blockedTracks.
+    closedLine: result?.closedLine ?? null,
+    missingScenarioRoutes: result?.missingRoutes ?? false,
+    routeColors: {
+      ...Object.fromEntries(
+        runningLines.map((route, index) => [
+          route.name,
+          colourBy === "did"
+            ? (route.color ?? DIDLineColors[index % DIDLineColors.length])
+            : routeColor(route, groupNetwork, theme.text),
+        ]),
+      ),
+      [CLOSED_LINE]: theme.blockedTrack,
+    },
+  };
 }
 
 // Scenario data determines staffing markers and the optional close-up view.
 // The operator chooses the visible line group separately in the header.
 export function mapView(
   scenario: Scenario | null,
-  deployments: ActiveDeployments | null = null,
+  deployments: ActiveDeployments | null,
+  network: MapNetwork["lines"],
+  position?: (station: string) => [number, number] | undefined,
 ) {
   const stretch =
-    scenario === null ? [] : affectedStretchAsMapLine(scenario).connections;
+    scenario === null
+      ? []
+      : affectedStretchAsMapLine(scenario, position).connections;
   const covered = linesThrough(network, stretch);
-  const enabledLines: readonly string[] = lineGroups
+  const enabledLines: readonly string[] = Object.values(LINE_GROUP_LINES)
     .filter((group) =>
       group.some((name) => covered.some((line) => line.name === name)),
     )
@@ -101,16 +142,20 @@ export function mapView(
       deployments === null ? {} : stationCoverage(requirements, deployments),
     // Undefined without an affected stretch, which keeps the map's own view.
     viewBox:
-      covered.length > 0 ? areaAroundStations(stretch.flat(), 160) : undefined,
+      covered.length > 0
+        ? areaAroundStations(stretch.flat(), 160, position)
+        : undefined,
   };
 }
 
 export function MetroMap({
+  token,
   scenarioId,
   scenario: previewScenario,
   lineGroup = "M1/M2",
   deployments = null,
 }: {
+  token: string;
   scenarioId: string | null;
   scenario?: Scenario | null;
   lineGroup?: "M1/M2" | "M3/M4";
@@ -128,41 +173,70 @@ export function MetroMap({
 
   // Each scenario starts with its whole line group in view.
   const [zoomedInto, setZoomedInto] = useState<string | null>(null);
-  const view = mapView(scenario, deployments);
+  const [colourBy, setColourBy] = useState<ColourBy>("line");
+  const colourSlot = use(ColourSlotContext);
+  const { network: mapNetwork, error: networkError, retry } = useNetwork(token);
+  if (networkError)
+    return (
+      <View>
+        <Text role="alert">{networkError}</Text>
+        <Pressable onPress={retry}>
+          <Text>Prøv igen</Text>
+        </Pressable>
+      </View>
+    );
+  if (!mapNetwork) return <Text>Indlæser metronetværk…</Text>;
+  const network = mapNetwork.lines;
+  const position = (station: string) => mapNetwork.positions[station];
+  const view = mapView(scenario, deployments, network, position);
+  const groupLineNames = LINE_GROUPS.filter(
+    (group) => LINE_GROUP_LABELS[group] === lineGroup,
+  ).flatMap((group) => LINE_GROUP_LINES[group]);
   const groupNetwork = network.filter((line) =>
-    lineGroup.split("/").includes(line.name),
+    groupLineNames.includes(line.name),
   );
-  const scenarioLineResult =
-    scenarioId === null || scenario === null
-      ? null
-      : scenarioLines(scenario, groupNetwork);
-  const groupLines =
+  const { runningLines, closedLine, missingScenarioRoutes, routeColors } =
     scenarioId === null
-      ? groupNetwork
-      : scenario === null
-        ? []
-        : (scenarioLineResult?.lines ?? []);
-  const missingScenarioRoutes = scenarioLineResult?.missingRoutes ?? false;
-  const routeColors =
-    scenarioId === null
-      ? lineColor
-      : Object.fromEntries(
-          groupLines.map((line, index) => [
-            line.name,
-            DIDLineColors[index % DIDLineColors.length],
-          ]),
-        );
+      ? networkLines(groupNetwork)
+      : scenarioMapLines(scenario, groupNetwork, mapNetwork.segments, colourBy);
+  const groupLines = closedLine ? [...runningLines, closedLine] : runningLines;
   const groupStations = new Set([
     ...groupNetwork.flatMap((line) => line.connections.flat()),
     ...groupLines.flatMap((line) => line.connections.flat()),
   ]);
-  const groupViewBox = areaAroundStations([...groupStations], 90);
+  const groupViewBox = areaAroundStations([...groupStations], 90, position);
   const groupHasScenario = groupLines.some(
     (line) => !view.initiallyHidden.includes(line.name),
   );
   const canZoom = view.viewBox !== undefined && groupHasScenario;
   const zoomKey = `${scenarioId}-${lineGroup}`;
   const zoomedIn = canZoom && zoomedInto === zoomKey;
+
+  // Same segmented switch as M1 / M2 in the header and the mode tabs in the
+  // scenario picker (.operator-line-switcher), so the three switches look and
+  // behave alike: the pressed option is the white one. It is drawn in the
+  // legend row above the map when the dashboard offers that slot.
+  const colourSwitch = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Text style={text.small}>Farver efter:</Text>
+      <div
+        className="operator-line-switcher"
+        role="group"
+        aria-label="Farver efter"
+      >
+        {COLOUR_MODES.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={colourBy === id}
+            onClick={() => setColourBy(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </View>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -217,6 +291,9 @@ export function MetroMap({
           key={`${scenario?.scenarioId ?? "none"}-${lineGroup}`}
           lines={groupLines}
           colors={routeColors}
+          positions={mapNetwork.positions}
+          ringStations={mapNetwork.ringStations}
+          availableSegments={mapNetwork.segments}
           showLineButtons={false}
           viewBox={zoomedIn ? view.viewBox : groupViewBox}
           markedStations={view.markedStations.filter((station) =>
@@ -229,21 +306,26 @@ export function MetroMap({
         />
       </div>
 
+      {mapNetwork.incomplete && (
+        <Text role="alert" style={text.small}>
+          Metronetværket er ufuldstændigt.
+        </Text>
+      )}
       {missingScenarioRoutes && (
         <Text role="alert" style={text.small}>
-          Kunne ikke vise destinations-ID&apos;er: scenariet mangler
-          destinationsruter.
+          En eller flere ruter kan ikke vises på kortet.
         </Text>
       )}
 
-      {scenarioId !== null && groupLines.length > 0 && (
+      {scenarioId !== null && runningLines.length > 0 && (
         <View
           accessibilityLabel="Destination IDs"
           style={{ marginLeft: 8, flexDirection: "column", gap: 6 }}
         >
+          {colourSlot ? createPortal(colourSwitch, colourSlot) : colourSwitch}
           <Text style={text.small}>Destination IDs:</Text>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-            {groupLines.map((line) => (
+            {runningLines.map((line) => (
               <View
                 key={line.name}
                 style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
