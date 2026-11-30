@@ -118,7 +118,8 @@ export function LiveDataProvider({
     }
     socket.on("connect", load);
     socket.on("activations-changed", load);
-    load();
+    // load catches its own errors, so the promise never rejects.
+    void load();
     return () => {
       controller.abort();
       socket.off("connect", load);
