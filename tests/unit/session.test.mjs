@@ -106,10 +106,16 @@ test("isRenewalDue is true only during the final seven days", () => {
   assert.equal(isRenewalDue(session("2026-10-20T12:00:00.000Z"), now), false);
 });
 
-test("logout accepts successful and already-invalid sessions", async () => {
-  await logout(API, TOKEN, mockFetch(204).fetchImpl);
-  await logout(API, TOKEN, mockFetch(401).fetchImpl);
-});
+for (const status of [204, 401]) {
+  test(`logout accepts a ${status} answer`, async () => {
+    const { fetchImpl, calls } = mockFetch(status);
+
+    await assert.doesNotReject(logout(API, TOKEN, fetchImpl));
+    assert.equal(calls[0].url, `${API}/api/v1/auth/logout`);
+    assert.equal(calls[0].init.method, "POST");
+    assert.equal(calls[0].init.headers.Authorization, `Bearer ${TOKEN}`);
+  });
+}
 
 test("logout rejects unexpected server failures", async () => {
   await assert.rejects(logout(API, TOKEN, mockFetch(500).fetchImpl), /500/);

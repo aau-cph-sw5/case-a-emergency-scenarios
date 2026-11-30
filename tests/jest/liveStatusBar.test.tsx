@@ -70,13 +70,13 @@ describe("LiveStatusBar", () => {
   it("shows the scenario name when a scenario is active", async () => {
     renderWith([activation()], async () => scenario);
 
-    await screen.findByText("DEMO-001 Demo scenario");
+    expect(await screen.findByText("DEMO-001 Demo scenario")).toBeTruthy();
   });
 
   it("says it is loading while the scenario has not arrived", () => {
     renderWith([activation()], () => new Promise(() => {}));
 
-    screen.getByText("Henter scenarie...");
+    expect(screen.getByText("Henter scenarie...")).toBeTruthy();
   });
 
   it("shows an error when the scenario cannot be loaded", async () => {
@@ -84,7 +84,9 @@ describe("LiveStatusBar", () => {
       throw new Error("network down");
     });
 
-    await screen.findByText("Ingen forbindelse til serveren. Prøv igen.");
+    expect(
+      await screen.findByText("Ingen forbindelse til serveren. Prøv igen."),
+    ).toBeTruthy();
   });
 
   it("says when the current version is missing instead of showing 0 af 0", async () => {
@@ -93,16 +95,20 @@ describe("LiveStatusBar", () => {
       currentVersion: "2",
     }));
 
-    await screen.findByText("Scenariets aktuelle version blev ikke fundet.");
+    expect(
+      await screen.findByText("Scenariets aktuelle version blev ikke fundet."),
+    ).toBeTruthy();
     expect(screen.queryByText(/af 0/)).toBeNull();
   });
 
   it("says when the connection is lost", async () => {
     renderWith([activation()], async () => scenario, false);
 
-    await screen.findByText(
-      "⚠ Forbindelsen er afbrudt · informationen kan være forældet",
-    );
+    expect(
+      await screen.findByText(
+        "⚠ Forbindelsen er afbrudt · informationen kan være forældet",
+      ),
+    ).toBeTruthy();
   });
 
   it("shows the most recently activated scenario", async () => {
@@ -116,7 +122,7 @@ describe("LiveStatusBar", () => {
       },
     );
 
-    await screen.findByText("DEMO-001 Demo scenario");
+    expect(await screen.findByText("DEMO-001 Demo scenario")).toBeTruthy();
     expect(asked).toEqual(["DEMO-001"]);
   });
 });
