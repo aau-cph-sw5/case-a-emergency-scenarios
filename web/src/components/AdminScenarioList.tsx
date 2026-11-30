@@ -8,10 +8,14 @@ import { userMessage } from "../get-json";
 
 export function AdminScenarioList({
   token,
+  onEdit,
   onCreate,
+  loadingEdit,
 }: {
   token: string;
+  onEdit: (scenarioId: string, versionId?: number) => void;
   onCreate: () => void;
+  loadingEdit: boolean;
 }) {
   const [items, setItems] = useState<ScenarioSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +124,7 @@ export function AdminScenarioList({
           <button
             type="button"
             aria-pressed={!showDeleted}
-            disabled={removing !== null}
+            disabled={removing !== null || loadingEdit}
             onClick={() => changeView(false)}
           >
             Scenarier
@@ -128,7 +132,7 @@ export function AdminScenarioList({
           <button
             type="button"
             aria-pressed={showDeleted}
-            disabled={removing !== null}
+            disabled={removing !== null || loadingEdit}
             onClick={() => changeView(true)}
           >
             Slettede scenarier
@@ -202,8 +206,17 @@ export function AdminScenarioList({
                     <>
                       <button
                         type="button"
+                        className="admin-scenario-edit"
+                        disabled={loadingEdit || removing !== null}
+                        onClick={() => onEdit(scenario.scenarioId)}
+                        aria-label={`Rediger scenarie ${scenario.name}`}
+                      >
+                        Rediger
+                      </button>
+                      <button
+                        type="button"
                         className="admin-scenario-delete"
-                        disabled={removing !== null}
+                        disabled={loadingEdit || removing !== null}
                         onClick={() =>
                           void remove(scenario.scenarioId, scenario.name)
                         }

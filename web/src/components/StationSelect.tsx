@@ -3,12 +3,14 @@ import "./StationSelect.css";
 
 export function StationSelect({
   label,
+  disabled,
   value,
   stations,
   stationNames,
   onChange,
 }: {
   label: string;
+  disabled?: boolean;
   value: string;
   stations: string[];
   stationNames?: Readonly<Record<string, string>>;
@@ -52,6 +54,7 @@ export function StationSelect({
       <span className="admin-station-label">{label}</span>
       <button
         ref={triggerRef}
+        disabled={disabled}
         type="button"
         className="admin-station-trigger"
         aria-label={label}

@@ -10,6 +10,7 @@ type Route = {
   maximumTrains: number;
   stations: string[];
   stops?: string[];
+  displayIncomplete?: boolean;
 };
 type StationStaffing = {
   station: string;
@@ -21,11 +22,24 @@ type StationStaffing = {
     dayPattern: string;
     startTime: string;
     endTime: string;
+    originalDayPattern?: string;
   }[];
 };
 
 export type ScenarioDraft = {
   lineGroup: LineGroup;
+  edit?: {
+    scenarioId: string;
+    expectedVersion: string;
+    sourceVersionId?: number;
+    sourceVersion?: string;
+    baseline?: string;
+    coveredSegments?: {
+      stationA: string;
+      stationB: string;
+      trackNumber: number;
+    }[];
+  };
   view: "editor" | "staffing";
   editingLine: boolean;
   editingRouteId?: number | null;
@@ -73,6 +87,41 @@ function validDraft(value: unknown): value is ScenarioDraft {
   return (
     (draft.lineGroup === "M1/M2" || draft.lineGroup === "M3/M4") &&
     (draft.view === "editor" || draft.view === "staffing") &&
+    (draft.edit === undefined ||
+      (typeof draft.edit === "object" &&
+        draft.edit !== null &&
+        typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>).scenarioId ===
+          "string" &&
+        typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>)
+          .expectedVersion === "string" &&
+        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).sourceVersionId ===
+          undefined ||
+          (Number.isSafeInteger(
+            (draft.edit as NonNullable<ScenarioDraft["edit"]>).sourceVersionId,
+          ) &&
+            (draft.edit as NonNullable<ScenarioDraft["edit"]>)
+              .sourceVersionId! > 0)) &&
+        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).sourceVersion ===
+          undefined ||
+          typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>)
+            .sourceVersion === "string") &&
+        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).baseline ===
+          undefined ||
+          typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>).baseline ===
+            "string") &&
+        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).coveredSegments ===
+          undefined ||
+          (Array.isArray(
+            (draft.edit as NonNullable<ScenarioDraft["edit"]>).coveredSegments,
+          ) &&
+            (
+              draft.edit as NonNullable<ScenarioDraft["edit"]>
+            ).coveredSegments!.every(
+              (segment) =>
+                typeof segment.stationA === "string" &&
+                typeof segment.stationB === "string" &&
+                (segment.trackNumber === 1 || segment.trackNumber === 2),
+            ))))) &&
     typeof draft.editingLine === "boolean" &&
     (draft.editingRouteId === undefined ||
       draft.editingRouteId === null ||
@@ -113,6 +162,8 @@ function validDraft(value: unknown): value is ScenarioDraft {
         /^#[0-9A-Fa-f]{6}$/.test(route.color) &&
         Number.isSafeInteger(route.maximumTrains) &&
         route.maximumTrains >= 0 &&
+        (route.displayIncomplete === undefined ||
+          typeof route.displayIncomplete === "boolean") &&
         (route.stops === undefined ||
           (Array.isArray(route.stops) &&
             route.stops.every(
@@ -128,7 +179,7 @@ function validDraft(value: unknown): value is ScenarioDraft {
         typeof item.station === "string" &&
         typeof item.placement === "string" &&
         Number.isSafeInteger(item.minimumStaffing) &&
-        item.minimumStaffing >= 1 &&
+        item.minimumStaffing >= (draft.edit ? 0 : 1) &&
         (item.windows === undefined ||
           (Array.isArray(item.windows) &&
             item.windows.every(

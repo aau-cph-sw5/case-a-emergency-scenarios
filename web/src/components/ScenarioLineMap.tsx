@@ -3,6 +3,8 @@ import type { LineGroup } from "../admin-routes";
 type MapProps = Parameters<typeof MapRender>[0];
 type Props = {
   lineGroup: LineGroup;
+  unshownRoutes?: number[];
+  editingScenario?: boolean;
   editingLine: boolean;
   from: string;
   to: string;
@@ -27,6 +29,8 @@ type Props = {
 };
 export function ScenarioLineMap({
   lineGroup,
+  unshownRoutes = [],
+  editingScenario,
   editingLine,
   from,
   to,
@@ -53,14 +57,32 @@ export function ScenarioLineMap({
     <section className="admin-map-panel" aria-label="Kort">
       <h2>Oversigt</h2>
       <p className="admin-map-instruction" aria-live="polite">
-        {!editingLine
-          ? "Klik på en station for at starte en linje."
-          : !from
-            ? "Vælg linjens startstation på kortet."
-            : !to
-              ? `Start: ${from}. Klik på næste station, hvor toget skal standse.`
-              : `Valgt: ${selectedStops.join(" → ")}. Klik på en station for at vælge eller fjerne den.`}
+        {editingScenario
+          ? "Ruten kan ikke ændres under redigering."
+          : !editingLine
+            ? "Klik på en station for at starte en linje."
+            : !from
+              ? "Vælg linjens startstation på kortet."
+              : !to
+                ? `Start: ${from}. Klik på næste station, hvor toget skal standse.`
+                : `Valgt: ${selectedStops.join(" → ")}. Klik på en station for at vælge eller fjerne den.`}
       </p>
+      {mapTurnbackExtensions && mapTurnbackExtensions.length > 0 && (
+        <p className="admin-map-instruction">
+          Vending efter endestationen:{" "}
+          {mapTurnbackExtensions
+            .map((turn) => `${turn.from} mod ${turn.toward}`)
+            .join(", ")}
+          . Vendingen sker før næste station, som ikke tilføjes som stop.
+          Kontrollér, at sporskiftet kan benyttes.
+        </p>
+      )}
+      {unshownRoutes.length > 0 && (
+        <p className="admin-notice" role="status">
+          Linje {unshownRoutes.join(", ")} kan kun vises delvist eller slet ikke
+          på kortet. Den gemte rute forbliver uændret, når du gemmer.
+        </p>
+      )}
       <div className="admin-map" aria-label={`Metrokort ${lineGroup}`}>
         <p className="admin-map-legend">
           <span aria-hidden="true">●</span>{" "}
@@ -68,23 +90,26 @@ export function ScenarioLineMap({
         </p>
         {editingLine && selectedStops.length > 0 && (
           <div className="admin-selected-stops">
-            {path?.some((station) => !selectedStops.includes(station)) && (
-              <button type="button" onClick={onSelectAll}>
-                Vælg alle
-              </button>
-            )}
+            {!editingScenario &&
+              path?.some((station) => !selectedStops.includes(station)) && (
+                <button type="button" onClick={onSelectAll}>
+                  Vælg alle
+                </button>
+              )}
             <details>
               <summary>{new Set(selectedStops).size} stationer valgt</summary>
               <p>{selectedStops.join(" → ")}</p>
             </details>
-            {canCloseRing && (
+            {!editingScenario && canCloseRing && (
               <button type="button" onClick={onCloseRing}>
                 Luk M3-ringen
               </button>
             )}
-            <button type="button" onClick={onClear}>
-              Ryd valg
-            </button>
+            {!editingScenario && (
+              <button type="button" onClick={onClear}>
+                Ryd valg
+              </button>
+            )}
           </div>
         )}
         <div className="admin-map-background" aria-hidden="true">
@@ -115,7 +140,7 @@ export function ScenarioLineMap({
             markedStations={editingLine ? selectedStops : []}
             stopStations={mapStops}
             highlightColor="#b42420"
-            onStationPress={selectStation}
+            onStationPress={editingScenario ? undefined : selectStation}
           />
         </div>
       </div>
