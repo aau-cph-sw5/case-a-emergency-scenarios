@@ -22,6 +22,28 @@ export class FormatError extends Error {
   }
 }
 
+// A "." or ".." path segment, also percent-encoded. encodeURIComponent leaves
+// both unchanged, so an id from a server answer could otherwise climb out of
+// the endpoint it was put into.
+const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:[/?#]|$)/i;
+
+// The request URL for an API path. Throws for a path that would leave the API
+// origin or contains a dot segment, so the token only goes to the API.
+export function apiUrl(apiBaseUrl: string, path: string): string {
+  if (
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    DOT_SEGMENT.test(path)
+  ) {
+    throw new Error(`refusing to request the unsafe path ${path}`);
+  }
+  const url = new URL(`${apiBaseUrl}${path}`);
+  if (url.origin !== new URL(apiBaseUrl).origin) {
+    throw new Error(`refusing to request ${path} outside ${apiBaseUrl}`);
+  }
+  return url.href;
+}
+
 // GET an endpoint with the bearer token and check the answer against the
 // contract. A failed or timed-out request rejects with fetch's own error.
 export async function getJson<T>(
@@ -31,7 +53,7 @@ export async function getJson<T>(
   isValid: (data: unknown) => data is T,
   fetchImpl: typeof fetch = fetch,
 ): Promise<T> {
-  const response = await fetchImpl(`${apiBaseUrl}${path}`, {
+  const response = await fetchImpl(apiUrl(apiBaseUrl, path), {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });

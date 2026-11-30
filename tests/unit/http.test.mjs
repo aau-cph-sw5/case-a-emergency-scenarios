@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FormatError, HttpError, getJson } from "../../shared/api/http.ts";
+import {
+  FormatError,
+  HttpError,
+  apiUrl,
+  getJson,
+} from "../../shared/api/http.ts";
 
 const API = "http://localhost:4010";
 const isList = (data) => Array.isArray(data);
@@ -48,4 +53,33 @@ test("getJson throws a FormatError for an answer that fails the check", async ()
     getJson(API, "/api/v1/scenarios", "abc", isList, fetchImpl),
     FormatError,
   );
+});
+
+test("apiUrl joins the base URL and an API path", () => {
+  assert.equal(
+    apiUrl(API, "/api/v1/scenarios/DEMO-001?activationId=3"),
+    `${API}/api/v1/scenarios/DEMO-001?activationId=3`,
+  );
+});
+
+for (const path of [
+  "/api/v1/scenarios/..?activationId=1",
+  "/api/v1/scenarios/.",
+  "/api/v1/scenarios/%2E%2e/users",
+  "//evil.example/api",
+  "@evil.example/api",
+]) {
+  test(`apiUrl refuses the path ${path}`, () => {
+    assert.throws(() => apiUrl(API, path), /refusing to request/);
+  });
+}
+
+test("getJson does not send the token to a path with a dot segment", async () => {
+  const { fetchImpl, calls } = mockFetch(200, []);
+
+  await assert.rejects(
+    getJson(API, "/api/v1/scenarios/../users", "abc", isList, fetchImpl),
+    /refusing to request/,
+  );
+  assert.equal(calls.length, 0);
 });

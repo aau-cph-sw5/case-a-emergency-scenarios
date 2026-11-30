@@ -6,7 +6,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { ApiError, userMessage } from "./get-json";
+import { ApiError, logError, userMessage } from "./get-json";
 import type { ScenarioSummary } from "./scenarios";
 import { matchedStations, routeLabel } from "./suggestion-reasons";
 import { fetchSuggestions, type Suggestions } from "./suggestions";
@@ -152,7 +152,7 @@ export function ScenarioSuggestions({
       setState({ status: "done", result });
     } catch (error) {
       if (controller.signal.aborted) return;
-      console.error(error);
+      logError(error);
       setState({
         status: "error",
         message: `${unavailable(error) ? "Forslag er ikke tilgængelige endnu." : userMessage(error)} Prøv igen, eller vælg selv i listen nedenfor.`,
