@@ -83,10 +83,19 @@ export const colors = {
   statusRed: palette.metroLineThree,
   statusRedBorder: palette.darkRed,
   statusYellowText: palette.darkYellow,
+  statusRedText: palette.metroDeepRed, // 9.2:1 on white, so legible as small text
   subtleBorder: palette.lightGrey, // card outlines that should not compete with the status colour
   requiredStation: palette.signalOrange, // a station the scenario needs staff at; no line on the map uses it
   blockedTrack: palette.metroDeepRed, // darker than M3's red, and drawn dashed to tell them apart
 };
+
+// The three status words, written once: a steward who has arrived, one on the
+// way and a spot still missing. Anything that names them uses these.
+export const statusLabels = {
+  arrived: "Ankommet",
+  onTheWay: "På vej",
+  missing: "Mangler",
+} as const;
 
 export const messageSymbols = { pin: "📌" } as const;
 
@@ -100,8 +109,12 @@ export const stewardStatus: Partial<
     { label: string; symbol?: string; color: string }
   >
 > = {
-  PENDING: { label: "På vej", color: colors.statusYellowText },
-  MANNED: { label: "Ankommet", symbol: "✓", color: colors.statusGreen },
+  PENDING: { label: statusLabels.onTheWay, color: colors.statusYellowText },
+  MANNED: {
+    label: statusLabels.arrived,
+    symbol: "✓",
+    color: colors.statusGreen,
+  },
   TASK_DONE: {
     label: "Opgave udført",
     symbol: "✓✓",
@@ -187,14 +200,54 @@ export const spacing = {
   small: 4,
   medium: 12,
   large: 16,
+  // The other values the operator station components repeat, by pixel size.
+  s3: 3,
+  s5: 5,
+  s6: 6,
+  s8: 8,
+  s9: 9,
+  s14: 14,
+  s18: 18,
 };
 
+// Row density in the operator station list: padding and name size.
+export const rowDensity = {
+  roomy: { paddingVertical: spacing.s14, nameSize: 19 },
+  snug: {
+    paddingVertical: spacing.s9,
+    nameSize: text.operatorLabel.fontSize,
+  },
+  tight: {
+    paddingVertical: spacing.small,
+    nameSize: text.operatorBody.fontSize,
+  },
+} as const;
+
+// A station that is not in focus is drawn at this opacity (map, list).
+export const mutedOpacity = 0.35;
+
+// Side of the colour square in a legend.
+export const legendSquare = 12;
+
+// Thick edge that marks a card's status colour.
+export const accentBorderWidth = 4;
 // A heavy rule under a heading or beside a notice, and the focus ring.
 export const ruleWidth = 3;
 export const focusWidth = ruleWidth;
 
 // Opacity of a control that cannot be used.
 export const disabledOpacity = 0.45;
+
+// One steward cell in a station row (kept small so it reads as a person, not a
+// station).
+export const stewardCell = { flex: 1, maxWidth: 16, height: 14 } as const;
+
+// A station's cell in the coverage overview: fills its row (no max width), 4 px
+// corners like anything pressed or marked (Operator Design Guide).
+export const coverageCell = {
+  height: 36,
+  borderRadius: controlRadius,
+} as const;
 
 export const surface = {
   backgroundColor: colors.background,
@@ -406,4 +459,16 @@ export const coverageColors = {
   covered: { fill: colors.statusGreen, text: colors.textInverse },
   partial: { fill: colors.statusYellow, text: colors.text },
   gap: { fill: colors.statusRed, text: colors.textInverse },
+} as const;
+
+// One colour per staffing status, for a steward's station (MANNED, PENDING,
+// UNMANNED) and for a station's coverage (covered, partial, gap). Both sets use
+// the same green, yellow and red.
+export const statusColors = {
+  MANNED: colors.statusGreen,
+  PENDING: colors.statusYellow,
+  UNMANNED: colors.statusRed,
+  covered: coverageColors.covered.fill,
+  partial: coverageColors.partial.fill,
+  gap: coverageColors.gap.fill,
 } as const;
