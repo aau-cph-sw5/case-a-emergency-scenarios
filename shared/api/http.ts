@@ -27,6 +27,8 @@ export class FormatError extends Error {
 // the endpoint it was put into.
 const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:[/?#]|$)/i;
 
+const RELATIVE_BASE = "http://relative.invalid";
+
 // The request URL for an API path. Throws for a path that would leave the API
 // origin or contains a dot segment, so the token only goes to the API.
 export function apiUrl(apiBaseUrl: string, path: string): string {
@@ -37,13 +39,14 @@ export function apiUrl(apiBaseUrl: string, path: string): string {
   ) {
     throw new Error(`refusing to request the unsafe path ${path}`);
   }
-  // Without a base URL the path stays relative, on the page's own origin.
-  if (apiBaseUrl === "") return path;
-  const url = new URL(`${apiBaseUrl}${path}`);
-  if (url.origin !== new URL(apiBaseUrl).origin) {
+  // Without a base URL the request stays relative, on the page's own origin.
+  // A placeholder origin lets the same check run on it.
+  const base = apiBaseUrl || RELATIVE_BASE;
+  const url = new URL(`${base}${path}`);
+  if (url.origin !== new URL(base).origin) {
     throw new Error(`refusing to request ${path} outside ${apiBaseUrl}`);
   }
-  return url.href;
+  return apiBaseUrl ? url.href : `${url.pathname}${url.search}`;
 }
 
 // GET an endpoint with the bearer token and check the answer against the
