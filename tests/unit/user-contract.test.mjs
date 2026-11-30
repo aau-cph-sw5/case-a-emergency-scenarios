@@ -45,7 +45,7 @@ test("rejects a password without a digit, wherever the digit is", () => {
 });
 
 test("accepts every role and line group, and nothing else", () => {
-  for (const role of ["STEWARD", "OPERATOR", "ADMIN"]) {
+  for (const role of ["STEWARD", "OPERATOR", "ADMIN", "ANALYST"]) {
     assert.deepEqual(checkCreate({ ...create, role }), [], role);
   }
   for (const lineGroup of ["M1_M2", "M3_M4"]) {

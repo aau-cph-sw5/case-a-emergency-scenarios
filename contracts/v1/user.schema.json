@@ -7,7 +7,7 @@
   "properties": {
     "userId": { "type": "integer" },
     "username": { "type": "string" },
-    "role": { "enum": ["STEWARD", "OPERATOR", "ADMIN"] },
+    "role": { "enum": ["STEWARD", "OPERATOR", "ADMIN", "ANALYST"] },
     "lineGroup": { "enum": ["M1_M2", "M3_M4"] },
     "disabled": {
       "type": "boolean",
