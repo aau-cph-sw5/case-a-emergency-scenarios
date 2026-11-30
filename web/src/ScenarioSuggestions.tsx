@@ -65,6 +65,14 @@ function hasWord(text: string, word: string) {
   return wordPattern(word, "iu").test(text);
 }
 
+// The text without the spaces and tabs at its end. Line breaks stay. A regex
+// such as /[ \t]+$/ restarts at every space, which is slow on long runs.
+function trimSpacesEnd(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
+  return text.slice(0, end);
+}
+
 // Adds the word, or removes it again when it is already in the text. Removing
 // takes out only the word and the ", " or the spaces next to it, so line
 // breaks and the rest of the operator's text stay as typed.
@@ -74,13 +82,13 @@ function toggleWord(text: string, word: string): string {
     for (let m = wordPattern(word, "iu").exec(out); m;) {
       const head = out.slice(0, m.index);
       const tail = out.slice(m.index + m[0].length);
-      const comma = /,[ \t]*$/.test(head);
-      out = comma
-        ? head.replace(/,[ \t]*$/, "") + tail
+      const headWithoutSpaces = trimSpacesEnd(head);
+      out = headWithoutSpaces.endsWith(",")
+        ? headWithoutSpaces.slice(0, -1) + tail
         : head + tail.replace(/^[ \t]+/, "");
       m = wordPattern(word, "iu").exec(out);
     }
-    return out.replace(/[ \t]+$/, "");
+    return trimSpacesEnd(out);
   }
   const trimmed = text.trim();
   return trimmed ? `${trimmed}, ${word.toLowerCase()}` : word.toLowerCase();

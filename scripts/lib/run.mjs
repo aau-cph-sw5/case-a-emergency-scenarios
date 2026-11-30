@@ -2,6 +2,7 @@
 // Uses only Node built-ins so it can run before `npm ci`.
 
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -36,4 +37,22 @@ export function npm(args) {
   return process.env.npm_execpath
     ? run(process.execPath, [process.env.npm_execpath, ...args])
     : run("npm", args);
+}
+
+// Where git is installed on the CI runners and on developer machines. Taking
+// git from a fixed path stops a writable folder early in PATH from running
+// another program in its place.
+const GIT_PATHS = [
+  "/usr/bin/git",
+  "/opt/homebrew/bin/git",
+  "/usr/local/bin/git",
+  String.raw`C:\Program Files\Git\cmd\git.exe`,
+];
+
+export function gitPath() {
+  const found = GIT_PATHS.find((candidate) => existsSync(candidate));
+  if (!found) {
+    throw new Error(`git was not found in ${GIT_PATHS.join(", ")}`);
+  }
+  return found;
 }

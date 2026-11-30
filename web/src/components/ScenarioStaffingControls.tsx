@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import "./ScenarioStaffingControls.css";
 
 const taskSuggestions = [
@@ -169,32 +169,34 @@ export function WeekdaySelect({
     triggerRef.current?.focus();
   }
 
+  // On the trigger and the options, which are the elements that take focus.
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    if (!open) {
+      setOpen(true);
+      return;
+    }
+    const options = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+    );
+    const current = options.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    options[(current + step + options.length) % options.length]?.focus();
+  }
+
   return (
     <div
       className="admin-station-select admin-weekday-select"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.preventDefault();
-          close();
-          return;
-        }
-        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-        event.preventDefault();
-        if (!open) {
-          setOpen(true);
-          return;
-        }
-        const options = Array.from(
-          menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-        );
-        const current = options.indexOf(
-          document.activeElement as HTMLButtonElement,
-        );
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        options[(current + step + options.length) % options.length]?.focus();
       }}
     >
       <span className="admin-station-label">{fieldLabel}</span>
@@ -207,6 +209,7 @@ export function WeekdaySelect({
         aria-controls={menuId}
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
+        onKeyDown={handleKeyDown}
       >
         <span
           className={
@@ -235,6 +238,7 @@ export function WeekdaySelect({
                 onChange(day);
                 close();
               }}
+              onKeyDown={handleKeyDown}
             >
               {name}
               {day === value && (
