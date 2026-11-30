@@ -8,6 +8,7 @@ import {
 } from "react";
 import { areaAroundStations } from "../../shared/scenario/affected-stations";
 import {
+  connectionKey,
   resolveSelectedStops,
   resolveSimpleStops,
   resolveStops,
@@ -425,10 +426,7 @@ export function useScenarioBuilder(token: string) {
     );
     for (const turn of [selected.start, selected.end]) {
       if (!turn) continue;
-      turnbackColors.set(
-        JSON.stringify([...turn.crossover.between].sort()),
-        color,
-      );
+      turnbackColors.set(connectionKey(...turn.crossover.between), color);
       if (
         turn.extension &&
         !mapTurnbackExtensions.some(
@@ -452,9 +450,7 @@ export function useScenarioBuilder(token: string) {
   const mapCrossovers = groupCrossovers(lineGroup).map((crossover) => ({
     stationA: crossover.between[0],
     stationB: crossover.between[1],
-    color:
-      turnbackColors.get(JSON.stringify([...crossover.between].sort())) ??
-      "#252a2c",
+    color: turnbackColors.get(connectionKey(...crossover.between)) ?? "#252a2c",
   }));
 
   function navigate(nextView: AdminView, group?: LineGroup, editing = false) {
