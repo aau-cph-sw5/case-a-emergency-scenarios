@@ -125,3 +125,72 @@ Your phone and your PC must be on the **same network**.
    the emulator, then opens the app.
 
 Saving a file in `mobile/` updates the emulator straight away.
+
+
+
+## Testing push notifications (development build)
+
+Push notifications **do not work in Expo Go**. Expo Go
+cannot receive push notifications on Android, and the app skips push
+registration when it runs in Expo Go.
+
+### 1. Get the Firebase files
+
+1. Download the two Firebase files from the shared OneDrive:
+   - the **service account key** (used by the server to send notifications)
+   - **google-services.json** (built into the app so it can receive them)
+2. Save them in a folder **outside** the repository, for example `~/firebase/`.
+   The service account key is a secret: never commit it.
+3. Add both paths to `.env` in the repository root:
+
+   ```bash
+   GOOGLE_APPLICATION_CREDENTIALS=/Users/you/firebase/<service-account-file>.json
+   GOOGLE_SERVICES_JSON=/Users/you/firebase/google-services.json
+   ```
+
+### 2. Use a phone with Google Play
+
+Firebase delivers notifications through Google Play services.
+
+- **Emulator:** create the virtual phone as in Option 2, step 4, but pick a
+  system image with the **Google Play** icon.
+
+
+The build needs about 10–15 GB of free disk space.
+
+### 3. Build and run the app
+
+1. Start the API and the web app:
+
+   ```bash
+   npm run dev:web
+   ```
+
+2. In a second terminal, build and install the app:
+
+   ```bash
+   cd mobile
+   API_URL=http://10.0.2.2:3000 npx expo run:android
+   ```
+10.0.2.2` is how the emulator reaches your computer. On a real phone, use
+   your computer's IP address instead, for example `http://192.168.1.20:3000`.
+   The first build takes several minutes. After that, code changes reload
+   without a rebuild.
+
+3. The build rewrites the `android` and `ios` scripts in `mobile/package.json`.
+   Undo that before you commit:
+
+   ```bash
+   git checkout mobile/package.json
+   ```
+
+### 4. Log in and test
+
+1. Log in as a steward **after** the build is installed. The app registers for
+   notifications when you log in.
+2. Check that both **Scenarier** and **Stationsbeskeder** are listed under
+   Settings → Apps → (the app) → Notifications.
+3. Test from the control room web at `http://localhost:5173`:
+   - activate or stand down a scenario for a scenario notification
+   - send a message to the station the steward is checked in at for a chat
+     notification
