@@ -5,6 +5,7 @@ import {
   markScenarioDeleted,
   restoreDeletedScenario,
   hasActiveScenario,
+  selectScenarioVersion,
 } from "../repositories/scenario-edit-repository.js";
 import { lockActivationLifecycle } from "../repositories/activation-repository.js";
 
@@ -13,6 +14,16 @@ export async function editScenario(
   input: UpdateScenarioRequest,
 ): Promise<string> {
   return getDatabase().begin(async (tx) => createEditedVersion(tx, id, input));
+}
+
+export async function selectCurrentScenarioVersion(
+  id: string,
+  versionId: number,
+  expectedVersion: string,
+) {
+  return getDatabase().begin(async (tx) =>
+    selectScenarioVersion(tx, id, versionId, expectedVersion),
+  );
 }
 
 export async function restoreScenario(id: string) {

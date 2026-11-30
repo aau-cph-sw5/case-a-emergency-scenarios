@@ -3,6 +3,8 @@ import type { UpdateScenarioRequest } from "../../shared/types/v1/update-scenari
 
 export class ScenarioEditConflict extends Error {}
 export class InvalidScenarioEdit extends Error {}
+export class ScenarioVersionNotFound extends Error {}
+export class ScenarioVersionRouteMismatch extends Error {}
 
 async function nextVersion(db: Db, scenarioId: string): Promise<string> {
   const versions = await db<
@@ -143,6 +145,28 @@ export async function markScenarioDeleted(
   const rows =
     await db`UPDATE scenarios SET deleted_at = clock_timestamp() WHERE scenario_id = ${scenarioId} AND deleted_at IS NULL RETURNING scenario_id`;
   return rows.length > 0;
+}
+
+export async function selectScenarioVersion(
+  db: Db,
+  scenarioId: string,
+  sourceId: number,
+  expectedVersion: string,
+): Promise<string> {
+  const [current] = await db<{ id: number; version: string }[]>`
+    SELECT v.id, v.version FROM scenarios s JOIN scenario_versions v ON v.id = s.current_version_id
+    WHERE s.scenario_id = ${scenarioId} AND s.deleted_at IS NULL FOR UPDATE OF s
+  `;
+  if (!current) throw new ScenarioVersionNotFound();
+  if (current.version !== expectedVersion) throw new ScenarioEditConflict();
+  const [source] = await db<{ id: number; version: string }[]>`
+    SELECT id, version FROM scenario_versions WHERE scenario_id = ${scenarioId} AND id = ${sourceId}
+  `;
+  if (!source) throw new ScenarioVersionNotFound();
+  if (!(await sameTopology(db, source.id, current.id)))
+    throw new ScenarioVersionRouteMismatch();
+  await db`UPDATE scenarios SET current_version_id = ${source.id} WHERE scenario_id = ${scenarioId}`;
+  return source.version;
 }
 
 export async function restoreDeletedScenario(

@@ -634,6 +634,116 @@ test("editing changes only permitted fields and deletion retains version history
       (item: { scenarioId: string }) => item.scenarioId === id,
     ),
   );
+  const historyUrl = `${url}/versions`;
+  assert.equal(
+    (
+      await fetch(historyUrl, {
+        headers: { Authorization: `Bearer ${operatorToken}` },
+      })
+    ).status,
+    403,
+  );
+  const history = await (await fetch(historyUrl, { headers })).json();
+  assert.equal(history.length, 3);
+  assert.equal(history[0].version, "3");
+  assert.equal(history[0].isCurrent, true);
+  const first = history.find(
+    (item: { version: string }) => item.version === "1.0",
+  );
+  const preview = await (
+    await fetch(`${historyUrl}/${first.id}`, { headers })
+  ).json();
+  assert.equal(preview.versions[0].operatingPlan.patterns[0].did, "TEST-DID");
+  assert.equal(preview.versions[0].stationRequirements[0].minimumStaffing, 2);
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        expectedVersion: "3",
+        sourceVersionId: first.id,
+        patterns: [{ ...changes.patterns[0], did: "FROM-OLD" }],
+      })
+    ).status,
+    201,
+  );
+  const editedFromOld = await (await fetch(url, { headers })).json();
+  assert.equal(editedFromOld.currentVersion, "4");
+  assert.equal(
+    editedFromOld.versions[0].operatingPlan.patterns[0].did,
+    "FROM-OLD",
+  );
+  const versionSelect = `${historyUrl}/${first.id}/select`;
+  const selectVersion = (token: string, expectedVersion: string) =>
+    fetch(versionSelect, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ expectedVersion }),
+    });
+  assert.equal((await selectVersion(operatorToken, "4")).status, 403);
+  assert.equal((await selectVersion(adminToken, "3")).status, 409);
+  const [liveActivation] = await owner<{ id: number }[]>`
+    INSERT INTO incident_activations (scenario_id, scenario_version_id, line_group, activated_by, activated_at)
+    SELECT s.scenario_id, s.current_version_id, s.line_group, (SELECT id FROM users WHERE username = 'create-operator'), clock_timestamp()
+    FROM scenarios s WHERE s.scenario_id = ${id} RETURNING id
+  `;
+  const selectedVersion = await selectVersion(adminToken, "4");
+  assert.equal(selectedVersion.status, 200);
+  assert.equal((await selectedVersion.json()).version, "1.0");
+  const selectedDetails = await (await fetch(url, { headers })).json();
+  assert.equal(selectedDetails.currentVersion, "1.0");
+  assert.equal(selectedDetails.name, "Renamed scenario");
+  assert.deepEqual(selectedDetails.covers, scenario.covers);
+  assert.equal(
+    selectedDetails.versions[0].operatingPlan.patterns[0].did,
+    "TEST-DID",
+  );
+  assert.equal(
+    selectedDetails.versions[0].stationRequirements[0].minimumStaffing,
+    2,
+  );
+  const activeVersion = await (
+    await fetch(`${url}?activationId=${liveActivation.id}`, { headers })
+  ).json();
+  assert.equal(activeVersion.currentVersion, "4");
+  assert.equal(
+    activeVersion.versions[0].operatingPlan.patterns[0].did,
+    "FROM-OLD",
+  );
+  await owner`DELETE FROM incident_activations WHERE id = ${liveActivation.id}`;
+  const selectedHistory = await (await fetch(historyUrl, { headers })).json();
+  assert.equal(selectedHistory.length, 4);
+  assert.equal(
+    selectedHistory.find((item: { isCurrent: boolean }) => item.isCurrent)
+      .version,
+    "1.0",
+  );
+  const second = history.find(
+    (item: { version: string }) => item.version === "2",
+  );
+  await owner`UPDATE operating_patterns SET track_number = 2 WHERE scenario_version_id = ${second.id}`;
+  assert.equal(
+    (
+      await fetch(`${historyUrl}/${second.id}/select`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ expectedVersion: "1.0" }),
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        expectedVersion: "1.0",
+        sourceVersionId: second.id,
+      })
+    ).status,
+    400,
+  );
 });
 
 test("deleted scenarios are hidden from operators and can be restored by admins", async () => {
@@ -709,4 +819,59 @@ test("scenario edits create a new version and reject stale writes", async () => 
   assert.equal(current.name, "Updated");
   assert.equal(current.currentVersion, "2");
   assert.equal(current.versions[0].operatingPlan.patterns[0].did, "UPDATED");
+});
+test("edits a decimal version using whole numbers and keeps incrementing after switching back", async () => {
+  const id = "CREATE-TEST-DECIMAL";
+  assert.equal(
+    (await post({ ...request(id), version: "1.1" }, adminToken)).status,
+    201,
+  );
+  const url = `${baseUrl}/api/v1/scenarios/${id}`;
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${adminToken}`,
+  };
+  const changes = {
+    name: "Updated",
+    patterns: [{ index: 0, did: "D", color: "#008D40", maximumTrains: 2 }],
+    stationRequirements: [
+      {
+        station: "CREATE-B",
+        placement: "Near stairs",
+        minimumStaffing: 2,
+        activeDuring: [],
+        actions: [],
+      },
+    ],
+  };
+  const save = (expectedVersion: string) =>
+    fetch(`${url}/versions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ ...changes, expectedVersion }),
+    });
+  const firstEdit = await save("1.1");
+  assert.equal(firstEdit.status, 201);
+  assert.deepEqual(await firstEdit.json(), { scenarioId: id, version: "2" });
+  const versions = await (await fetch(`${url}/versions`, { headers })).json();
+  const original = versions.find(
+    (item: { version: string }) => item.version === "1.1",
+  );
+  assert.ok(original);
+  const select = await fetch(`${url}/versions/${original.id}/select`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ expectedVersion: "2" }),
+  });
+  assert.equal(select.status, 200);
+  const secondEdit = await save("1.1");
+  assert.equal(secondEdit.status, 201);
+  assert.deepEqual(await secondEdit.json(), { scenarioId: id, version: "3" });
+  const updated = await (await fetch(url, { headers })).json();
+  assert.equal(updated.currentVersion, "3");
+  const after = await (await fetch(`${url}/versions`, { headers })).json();
+  assert.deepEqual(
+    after.map((item: { version: string }) => item.version),
+    ["3", "2", "1.1"],
+  );
 });

@@ -334,6 +334,52 @@ describe("scenario editor state", () => {
       false,
     );
   });
+  it("edits a selected historical version against the current version", async () => {
+    const historical = {
+      scenarioId: "HISTORY",
+      name: "History",
+      lineGroup: "M1_M2",
+      currentVersion: "1",
+      covers: [],
+      versions: [
+        {
+          version: "1",
+          operatingPlan: {
+            patterns: [
+              {
+                operationType: "PENDULUM",
+                trackNumber: 1,
+                routeCode: "VAN-LIT",
+                maximumTrains: 2,
+                did: "OLD",
+                color: "#008D40",
+                route: [
+                  { sequence: 1, station: "VAN" },
+                  { sequence: 2, station: "LIT" },
+                ],
+              },
+            ],
+          },
+          stationRequirements: [],
+        },
+      ],
+    } as Scenario;
+    jest
+      .mocked(fetchScenario)
+      .mockResolvedValue({ ...historical, currentVersion: "2" });
+    jest.mocked(fetchScenarioVersion).mockResolvedValue(historical);
+    jest.mocked(postJson).mockResolvedValue({ scenarioId: "HISTORY" });
+    await act(async () => state.beginEdit("HISTORY", 42));
+    expect(window.location.pathname).toBe("/admin/scenarios/editor/M1_M2");
+    expect(state.routes[0].did).toBe("OLD");
+    await act(async () => state.saveScenario());
+    expect(postJson).toHaveBeenCalledWith(
+      "/api/v1/scenarios/HISTORY/versions",
+      token,
+      expect.any(Function),
+      expect.objectContaining({ expectedVersion: "2", sourceVersionId: 42 }),
+    );
+  });
   it("shows useful guidance when an edit is rejected", async () => {
     await createLine();
     jest.mocked(postJson).mockRejectedValue(new ApiError("invalid", 400));

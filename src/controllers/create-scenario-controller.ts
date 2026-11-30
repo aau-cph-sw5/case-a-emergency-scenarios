@@ -11,13 +11,125 @@ import {
 import {
   ScenarioEditConflict,
   InvalidScenarioEdit,
+  ScenarioVersionNotFound,
+  ScenarioVersionRouteMismatch,
 } from "../repositories/scenario-edit-repository.js";
 import {
   editScenario,
   deleteScenario,
   restoreScenario,
+  selectCurrentScenarioVersion,
 } from "../services/scenario-edit-service.js";
-import { findScenario } from "../repositories/scenario-repository.js";
+import {
+  findScenario,
+  getScenarioVersions,
+} from "../repositories/scenario-repository.js";
+
+type VersionParams = { scenarioId: string; versionId: string };
+
+export async function listScenarioVersionsHandler(
+  request: Request<{ scenarioId: string }>,
+  response: Response,
+) {
+  const versions = await getScenarioVersions(request.params.scenarioId);
+  if (!versions.length) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario not found."));
+    return;
+  }
+  response.json(versions);
+}
+
+export async function getScenarioVersionHandler(
+  request: Request<VersionParams>,
+  response: Response,
+) {
+  const id = Number(request.params.versionId);
+  if (
+    !Number.isSafeInteger(id) ||
+    id < 1 ||
+    !(await findScenario(request.params.scenarioId))
+  ) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario version not found."));
+    return;
+  }
+  const version = await findScenario(request.params.scenarioId, id);
+  if (!version) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario version not found."));
+    return;
+  }
+  response.json(version);
+}
+
+export async function selectScenarioVersionHandler(
+  request: Request<VersionParams>,
+  response: Response,
+) {
+  const id = Number(request.params.versionId);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario version not found."));
+    return;
+  }
+  const current = await findScenario(request.params.scenarioId);
+  if (!current) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario not found."));
+    return;
+  }
+  try {
+    const version = await selectCurrentScenarioVersion(
+      request.params.scenarioId,
+      id,
+      (request.body as { expectedVersion: string }).expectedVersion,
+    );
+    try {
+      (request.app.locals.io as Server | undefined)
+        ?.to(roleRoom("OPERATOR", current.lineGroup))
+        .emit("scenarios-changed");
+    } catch (error) {
+      console.error("Could not notify operators:", error);
+    }
+    response.json({ scenarioId: request.params.scenarioId, version });
+  } catch (error) {
+    if (error instanceof ScenarioVersionNotFound) {
+      response
+        .status(404)
+        .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario version not found."));
+      return;
+    }
+    if (error instanceof ScenarioVersionRouteMismatch) {
+      response
+        .status(409)
+        .json(
+          errorBody(
+            ERROR_CODES.CONFLICT,
+            "This version has a different route or track.",
+          ),
+        );
+      return;
+    }
+    if (error instanceof ScenarioEditConflict) {
+      response
+        .status(409)
+        .json(
+          errorBody(
+            ERROR_CODES.CONFLICT,
+            "Scenario changed while selecting a version.",
+          ),
+        );
+      return;
+    }
+    throw error;
+  }
+}
 
 export async function createScenarioHandler(
   request: Request,

@@ -4,6 +4,9 @@ import {
   deleteScenarioHandler,
   restoreScenarioHandler,
   updateScenarioHandler,
+  listScenarioVersionsHandler,
+  getScenarioVersionHandler,
+  selectScenarioVersionHandler,
 } from "../controllers/create-scenario-controller.js";
 import {
   activate,
@@ -36,13 +39,6 @@ scenarioRouter.post(
   requireAuth,
   requireRole("ADMIN"),
   restoreScenarioHandler,
-  updateScenarioHandler,
-);
-scenarioRouter.delete(
-  "/api/v1/scenarios/:scenarioId",
-  requireAuth,
-  requireRole("ADMIN"),
-  deleteScenarioHandler,
 );
 scenarioRouter.post(
   "/api/v1/scenarios",
@@ -52,6 +48,31 @@ scenarioRouter.post(
   createScenarioHandler,
 );
 scenarioRouter.get("/api/v1/scenarios/:scenarioId", requireAuth, getScenario);
+scenarioRouter.get(
+  "/api/v1/scenarios/:scenarioId/versions",
+  requireAuth,
+  requireRole("ADMIN"),
+  listScenarioVersionsHandler,
+);
+scenarioRouter.get(
+  "/api/v1/scenarios/:scenarioId/versions/:versionId",
+  requireAuth,
+  requireRole("ADMIN"),
+  getScenarioVersionHandler,
+);
+scenarioRouter.post(
+  "/api/v1/scenarios/:scenarioId/versions/:versionId/select",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateBody("select-scenario-version-request.schema.json"),
+  selectScenarioVersionHandler,
+);
+scenarioRouter.delete(
+  "/api/v1/scenarios/:scenarioId",
+  requireAuth,
+  requireRole("ADMIN"),
+  deleteScenarioHandler,
+);
 scenarioRouter.post(
   "/api/v1/scenarios/:scenarioId/versions",
   requireAuth,
