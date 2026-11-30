@@ -27,7 +27,7 @@ export class FormatError extends Error {
 // the endpoint it was put into.
 const DOT_SEGMENT = /(?:^|\/)(?:\.|%2e){1,2}(?:[/?#]|$)/i;
 
-const RELATIVE_BASE = "http://relative.invalid";
+const RELATIVE_BASE = "https://relative.invalid";
 
 // The request URL for an API path. Throws for a path that would leave the API
 // origin or contains a dot segment, so the token only goes to the API.
