@@ -2,9 +2,9 @@ import { getDatabase } from "../db/client.js";
 import type { Scenario } from "../../shared/types/v1/scenario.js";
 import type { ScenarioList } from "../../shared/types/v1/scenario-list.js";
 import type { LineGroup } from "../../shared/auth/line-groups.js";
-
 export async function getAllScenarios(
   lineGroup?: LineGroup,
+  deleted = false,
 ): Promise<ScenarioList> {
   const sql = getDatabase();
   return sql<ScenarioList>`
@@ -28,7 +28,7 @@ export async function getAllScenarios(
     LEFT JOIN track_segments  t ON t.id = c.track_segment_id
     LEFT JOIN stations a ON a.id = t.station_a_id
     LEFT JOIN stations b ON b.id = t.station_b_id
-    WHERE ${lineGroup ?? null}::text IS NULL OR s.line_group = ${lineGroup ?? null}
+    WHERE (s.deleted_at IS NOT NULL) = ${deleted} AND (${lineGroup ?? null}::text IS NULL OR s.line_group = ${lineGroup ?? null})
     GROUP BY s.scenario_id, s.name, v.version
     ORDER BY s.name
   `;
@@ -47,7 +47,7 @@ export async function findScenario(
     FROM scenarios s
     JOIN scenario_versions v ON v.scenario_id = s.scenario_id
       AND v.id = COALESCE(${versionId ?? null}::integer, s.current_version_id)
-    WHERE s.scenario_id = ${scenarioId}
+    WHERE s.scenario_id = ${scenarioId} AND (s.deleted_at IS NULL OR ${versionId ?? null}::integer IS NOT NULL)
   `;
   if (!row) return undefined;
 

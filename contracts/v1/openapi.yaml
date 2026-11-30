@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.13.0
+  version: 8.14.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -42,10 +42,9 @@ paths:
 
   /api/v1/scenarios:
     get:
-      summary: Get all scenarios of the user's line group
+      summary: Get scenarios available to the signed-in user
       description: >
-        Returns the scenarios in the signed-in user's own line group
-        (M1/M2 or M3/M4). Another line group's scenarios are not listed.
+        Admins see all scenarios. Other users see scenarios in their own line group.
       security:
         - bearerAuth: []
       responses:
@@ -54,9 +53,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "./scenario.schema.json"
+                $ref: "./scenario-list.schema.json"
         "401":
           description: Missing, invalid or expired bearer token
           content:
@@ -73,7 +70,8 @@ paths:
       description: >
         Admins create a scenario and its first version with operating patterns,
         station staffing and confirmed unavailable track segments. The entire
-        scenario is saved atomically.
+        scenario is saved atomically. For tosporsdrift patterns, inferred
+        turnback segments must not be included among unavailable tracks.
       security:
         - bearerAuth: []
       requestBody:
@@ -101,6 +99,54 @@ paths:
           description: The user is not an admin
         "409":
           description: The scenario ID already exists
+
+  /api/v1/deleted-scenarios:
+    get:
+      summary: List deleted scenarios
+      description: Admins can view soft-deleted scenarios from both line groups.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Deleted scenarios
+          content:
+            application/json:
+              schema:
+                $ref: "./scenario-list.schema.json"
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+
+  /api/v1/scenarios/{scenarioId}/restore:
+    post:
+      summary: Restore a deleted scenario
+      description: Admins restore a soft-deleted scenario and its existing versions and coverage. No new version is created.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scenario restored
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId]
+                properties:
+                  scenarioId:
+                    type: string
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Deleted scenario not found
 
   /api/v1/scenarios/{scenarioId}:
     get:
@@ -139,6 +185,37 @@ paths:
                   message: "Invalid or expired token"
         "404":
           description: Scenario not found, or it belongs to another line group
+
+    delete:
+      summary: Soft-delete a scenario
+      description: Admins hide a scenario while retaining its versions and history. Active scenarios cannot be deleted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scenario hidden
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId]
+                properties:
+                  scenarioId:
+                    type: string
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario not found
+        "409":
+          description: Scenario is active
 
   /api/v1/network:
     get:

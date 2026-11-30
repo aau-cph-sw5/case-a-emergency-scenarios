@@ -115,6 +115,9 @@ describe("scenario builder integration", () => {
       retry: jest.fn(),
     });
     jest.mocked(postJson).mockReset();
+    globalThis.fetch = jest
+      .fn<typeof fetch>()
+      .mockResolvedValue({ ok: true, json: async () => [] } as Response);
     onUsers.mockClear();
     onLogout.mockClear();
     container = document.createElement("div");
@@ -124,6 +127,7 @@ describe("scenario builder integration", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     container.remove();
+    jest.restoreAllMocks();
   });
   it("creates and edits a line, adds staffing and saves the scenario", async () => {
     await act(async () =>
@@ -131,6 +135,7 @@ describe("scenario builder integration", () => {
         <ScenarioBuilder token={token} onUsers={onUsers} onLogout={onLogout} />,
       ),
     );
+    await act(async () => button("Scenarier").click());
     await act(async () => button("Opret scenarie").click());
     await act(async () => button("M1 / M2").click());
     await input("Scenarie-ID", "TEST");
@@ -203,6 +208,7 @@ describe("scenario builder integration", () => {
         <ScenarioBuilder token={token} onUsers={onUsers} onLogout={onLogout} />,
       ),
     );
+    await act(async () => button("Scenarier").click());
     await act(async () => button("Opret scenarie").click());
     await act(async () => button("M1 / M2").click());
     expect(container.textContent).toContain("Ingen forbindelse");
@@ -227,6 +233,7 @@ describe("scenario builder integration", () => {
         <ScenarioBuilder token={token} onUsers={onUsers} onLogout={onLogout} />,
       ),
     );
+    await act(async () => button("Scenarier").click());
     await act(async () => button("Opret scenarie").click());
     await act(async () => button("M1 / M2").click());
     await input("Scenarie-ID", "TEST");
@@ -296,6 +303,7 @@ describe("scenario builder integration", () => {
         <ScenarioBuilder token={token} onUsers={onUsers} onLogout={onLogout} />,
       ),
     );
+    await act(async () => button("Scenarier").click());
     await act(async () => button("Opret scenarie").click());
     await act(async () => button("M3 / M4").click());
     const ring = getLines()
@@ -319,7 +327,7 @@ describe("scenario builder integration", () => {
     await act(async () => button("Brugere").click());
     expect(container.textContent).toContain("Brugeradministration");
     await act(async () => button("Tilbage").click());
-    expect(container.textContent).toContain("Opret scenarie");
+    expect(container.textContent).toContain("Scenarier");
   });
   it("asks before signing out with an unfinished scenario", async () => {
     const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
@@ -328,6 +336,7 @@ describe("scenario builder integration", () => {
         <ScenarioBuilder token={token} onUsers={onUsers} onLogout={onLogout} />,
       ),
     );
+    await act(async () => button("Scenarier").click());
     await act(async () => button("Opret scenarie").click());
     await act(async () => button("M1 / M2").click());
     await input("Scenarienavn", "Udkast");

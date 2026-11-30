@@ -8,7 +8,9 @@ export type ScenarioSummary = Pick<
   ScenarioList[number],
   "scenarioId" | "name"
 > &
-  Partial<Pick<ScenarioList[number], "covers">>;
+  Partial<
+    Pick<ScenarioList[number], "covers" | "lineGroup" | "currentVersion">
+  >;
 
 function isScenarioList(data: unknown): data is ScenarioSummary[] {
   return (
@@ -26,9 +28,25 @@ export async function fetchScenarios(
   signal: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ScenarioSummary[]> {
+  return fetchScenarioList("/api/v1/scenarios", token, signal, fetchImpl);
+}
+
+export async function fetchDeletedScenarios(
+  token: string,
+  signal: AbortSignal,
+): Promise<ScenarioSummary[]> {
+  return fetchScenarioList("/api/v1/deleted-scenarios", token, signal, fetch);
+}
+
+async function fetchScenarioList(
+  path: string,
+  token: string,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch,
+): Promise<ScenarioSummary[]> {
   let response: Response;
   try {
-    response = await fetchImpl("/api/v1/scenarios", {
+    response = await fetchImpl(path, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.any([
         signal,
@@ -46,7 +64,7 @@ export async function fetchScenarios(
   }
   if (!response.ok) {
     throw new ApiError(
-      `GET /api/v1/scenarios failed with ${response.status}`,
+      `GET ${path} failed with ${response.status}`,
       response.status,
     );
   }
