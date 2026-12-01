@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 8.15.0 - 2026-12-01
+## 8.17.0 - 2026-12-01
 
 Additive. Global chat: operators send one-way announcements to all stewards in their line group (MET-A-032, #505).
 
@@ -8,6 +8,18 @@ Additive. Global chat: operators send one-way announcements to all stewards in t
 - New `POST /api/v1/announcements` lets an operator send one, with the same `clientMessageId` retry rules as station messages. Stewards get 403.
 - New `announcement.schema.json` and `announcement-request.schema.json`.
 - An accepted announcement is pushed as the `announcement` Socket.IO event to the line group's operators and stewards, and written to the incident log as `ANNOUNCEMENT_SENT`.
+- `info.version` in `openapi.yaml` is now 8.17.0.
+
+## 8.16.0 - 2026-12-01
+
+- Reject non-ring roundtrip patterns without a turnback at each end.
+
+## 8.15.0 - 2026-12-01
+
+- Check inferred turnback segments are available when creating roundtrip patterns.
+- Allow administrators to list, delete and restore inactive scenarios. Deleted scenarios are hidden from operators.
+- Allow administrators to save scenario edits as a new version.
+- Allow administrators to list, preview and select existing scenario versions.
 
 ## 8.14.0 - 2026-11-30
 

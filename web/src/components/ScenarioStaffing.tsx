@@ -7,6 +7,7 @@ import {
 import "./StationSelect.css";
 import {
   TaskPicker,
+  staffingDayParts,
   WeekdaySelect,
   TimePicker,
 } from "./ScenarioStaffingControls";
@@ -22,10 +23,13 @@ export type StationStaffing = {
     dayPattern: string;
     startTime: string;
     endTime: string;
+    originalDayPattern?: string;
   }[];
 };
 
 type Props = {
+  editingScenario?: boolean;
+  unshownRoutes?: number[];
   stations: string[];
   stoppingStations: string[];
   renderMap: (
@@ -143,9 +147,7 @@ function StationDetails({
           {(selected.windows ?? []).map((window, index) => (
             <div className="admin-staffing-window" key={window.id}>
               {(["Fra dag", "Til dag"] as const).map((label, part) => {
-                const days = window.dayPattern
-                  .toLocaleLowerCase("da")
-                  .split("–");
+                const days = staffingDayParts(window.dayPattern);
                 return (
                   <WeekdaySelect
                     key={label}
@@ -279,6 +281,8 @@ function StationDetails({
 }
 
 export function ScenarioStaffing({
+  editingScenario,
+  unshownRoutes = [],
   stations,
   stoppingStations,
   renderMap,
@@ -361,6 +365,9 @@ export function ScenarioStaffing({
       aria-label="Bemanding"
     >
       <aside className="admin-sidebar admin-staffing-sidebar">
+        <button className="admin-back" type="button" onClick={onBack}>
+          ← Tilbage til linjer
+        </button>
         <h1>Bemanding</h1>
         <p className="admin-muted">
           Vælg stationer på kortet og tilføj bemanding.
@@ -402,27 +409,10 @@ export function ScenarioStaffing({
         )}
         <div className="admin-staffing-review" aria-label="Gennemgå scenarie">
           <section className="admin-staffing-card admin-save-card">
-            <button
-              type="button"
-              className="admin-staffing-back"
-              onClick={onBack}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M19 12H5m6-6-6 6 6 6" />
-              </svg>
-              Tilbage til linjer
-            </button>
             <label>
               Scenarie-ID
               <input
+                disabled={editingScenario}
                 value={scenarioId}
                 onChange={(event) => setScenarioId(event.target.value)}
                 placeholder="Indtast scenarie-ID"
@@ -445,7 +435,11 @@ export function ScenarioStaffing({
               disabled={!scenarioId.trim() || saving || hasEmptyCount}
               onClick={onSave}
             >
-              {saving ? "Gemmer…" : "Gem scenarie"}
+              {saving
+                ? "Gemmer…"
+                : editingScenario
+                  ? "Gem ny version"
+                  : "Gem scenarie"}
             </button>
           </section>
         </div>
@@ -455,6 +449,12 @@ export function ScenarioStaffing({
         <p className="admin-map-instruction">
           Klik på en station for at tilføje eller redigere bemanding.
         </p>
+        {unshownRoutes.length > 0 && (
+          <p className="admin-notice" role="status">
+            Linje {unshownRoutes.join(", ")} kan kun vises delvist eller slet
+            ikke på kortet. Den gemte rute forbliver uændret, når du gemmer.
+          </p>
+        )}
         {renderMap(
           selectStation,
           staffing.map((item) => item.station),
