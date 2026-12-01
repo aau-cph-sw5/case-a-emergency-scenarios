@@ -13,7 +13,7 @@ body {
 }
 .login-page input:focus-visible,
 .login-page [role="button"]:focus-visible {
-  outline: 3px solid #00a4bf;
+  outline: var(--operator-focus-width) solid var(--operator-focus);
   outline-offset: 2px;
 }
 .login-page [role="button"]:not([aria-disabled="true"]):hover {
@@ -302,8 +302,8 @@ body {
   border: 1px solid var(--operator-muted);
   border-radius: var(--operator-radius-control);
   color: var(--operator-ink);
-  background: white;
-  font-size: 14px;
+  background: var(--operator-white);
+  font-size: var(--operator-text-14);
 }
 .scenario-picker :is(input, textarea)::placeholder {
   color: var(--operator-muted);
@@ -313,7 +313,7 @@ body {
 .suggest-label {
   display: block;
   margin-bottom: 7px;
-  font-size: 13px;
+  font-size: var(--operator-text-13);
   font-weight: bold;
   color: var(--operator-ink);
 }
@@ -345,7 +345,7 @@ body {
   color: var(--operator-ink);
   background: transparent;
   font-weight: 700;
-  font-size: 16px;
+  font-size: var(--operator-text-16);
   overflow-wrap: anywhere;
   transition:
     background 0.15s,
@@ -354,7 +354,7 @@ body {
 /* Names are bold and 16px so a scenario is recognised at a glance. The longer
    selector wins over ".operator-dashboard button { font: inherit }". */
 .scenario-picker .scenario-option {
-  font-size: 16px;
+  font-size: var(--operator-text-16);
   font-weight: 700;
 }
 .scenario-picker .scenario-option.suggest-result {
@@ -639,7 +639,7 @@ body {
   gap: 14px;
   margin: 14px 0 12px;
   color: var(--operator-muted);
-  font-size: 12px;
+  font-size: var(--operator-text-12);
   line-height: 12px;
   min-height: 12px;
 }
@@ -671,9 +671,9 @@ body {
   flex: 1;
   min-height: 350px;
   border: 1px solid var(--operator-ink);
-  border-radius: 15px;
+  border-radius: var(--operator-radius-card);
   overflow: hidden;
-  background: white;
+  background: var(--operator-white);
 }
 .operator-map-frame > div {
   min-width: 0;
@@ -706,7 +706,7 @@ body {
   height: 46px !important;
   align-items: center;
   justify-content: center;
-  border-radius: 10px !important;
+  border-radius: var(--operator-radius-control) !important;
   padding: 3px !important;
   margin: 0 !important;
 }
@@ -714,14 +714,14 @@ body {
   [data-testid="metro-line-controls"]
   [role="button"]
   > div {
-  font-size: 12px;
+  font-size: var(--operator-text-12);
   font-weight: 700;
 }
 .operator-map-panel [data-testid="map-zoom-toggle"] {
   top: 12px;
   right: 12px;
   z-index: 10;
-  border-radius: 8px !important;
+  border-radius: var(--operator-radius-control) !important;
   background: var(--operator-blue) !important;
   border: 0;
   padding: 9px 10px;
@@ -730,15 +730,15 @@ body {
 }
 .operator-map-panel [data-testid="map-zoom-toggle"] > :is(div, span) {
   color: white !important;
-  font-size: 12px;
+  font-size: var(--operator-text-12);
   font-weight: bold;
 }
 .operator-map-caption {
   padding: 12px;
-  background: #f5f5f5;
-  border-top: 1px solid #e5e5e5;
+  background: var(--operator-well);
+  border-top: 1px solid var(--operator-option-border);
   color: var(--operator-muted);
-  font-size: 12px;
+  font-size: var(--operator-text-12);
   line-height: 1.5;
 }
 .operator-coverage-panel {
@@ -756,7 +756,7 @@ body {
   scrollbar-width: thin;
 }
 .coverage-heading {
-  margin-bottom: 38px;
+  margin-bottom: 18px;
 }
 /* The start/stop card is drawn here by ScenarioList (see ActionsSlotContext).
    With it, the column is one box: the content above and the buttons below share
@@ -799,7 +799,7 @@ body {
   min-height: 44px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--operator-radius-control);
   background: var(--message-ink);
   color: var(--message-background);
   font-weight: 700;
@@ -1114,13 +1114,13 @@ body {
 }
 /* Scenario preview (right column). Design notes are in ScenarioPreview.tsx. */
 .scenario-preview > p {
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   line-height: 1.5;
   color: var(--operator-muted);
 }
 .preview-title {
   margin: 0 0 16px;
-  font-size: 32px;
+  font-size: var(--operator-text-32);
   line-height: 1.1;
   letter-spacing: -1px;
   overflow-wrap: anywhere;
@@ -1136,14 +1136,14 @@ body {
   align-items: baseline;
   padding: 10px 0;
   border-bottom: 1px solid var(--operator-ink);
-  font-size: 15px;
+  font-size: var(--operator-text-15);
 }
 .preview-stats dt {
   white-space: pre-wrap;
 }
 .preview-stats dd {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--operator-text-24);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -1164,8 +1164,8 @@ body {
   margin: 24px 0 0;
   padding: 8px 12px;
   background: var(--operator-ink);
-  color: white;
-  font-size: 14px;
+  color: var(--operator-white);
+  font-size: var(--operator-text-14);
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -1176,7 +1176,7 @@ body {
   padding: 12px 0;
   border-top: 1px solid var(--operator-option-border);
   border-bottom: 1px solid var(--operator-option-border);
-  font-size: 22px;
+  font-size: var(--operator-text-22);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.4px;
@@ -1201,7 +1201,7 @@ body {
 }
 .preview-heading--stations {
   padding: 8px 8px 8px 12px;
-  font-size: 12px;
+  font-size: var(--operator-text-12);
   white-space: nowrap;
 }
 .preview-heading--stations > span + span {
@@ -1216,7 +1216,7 @@ body {
   border: 0;
   background: transparent;
   color: var(--operator-ink);
-  font-size: 15px;
+  font-size: var(--operator-text-15);
   text-align: left;
 }
 .preview-station::after {
@@ -1229,22 +1229,22 @@ body {
   align-self: center;
   min-width: 0;
   padding: 12px 0;
-  font-size: 17px;
+  font-size: var(--operator-text-17);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-/* Red is the guide's "missing" colour; the text uses the darker #B3100C. */
+/* Red is the guide's "missing" colour; the text uses the darker shade of it. */
 .preview-station-need {
   display: flex;
   align-items: center;
   gap: 8px;
   padding-left: 12px;
   border-left: 1px solid var(--operator-option-border);
-  font-size: 16px;
+  font-size: var(--operator-text-16);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: #b3100c;
+  color: var(--operator-red-text);
 }
 .preview-station-need i {
   width: 12px;
@@ -1281,7 +1281,7 @@ body {
 }
 .preview-station-details {
   padding: 0 0 14px 16px;
-  font-size: 13px;
+  font-size: var(--operator-text-13);
   line-height: 1.5;
   color: var(--operator-ink);
 }
@@ -1291,7 +1291,7 @@ body {
 }
 .preview-station-details h4 {
   margin: 0 0 4px;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -1304,15 +1304,15 @@ body {
 }
 .operator-coverage-panel [role="button"] {
   padding: 14px 11px;
-  border-radius: 10px;
+  border-radius: var(--operator-radius-control) !important;
   margin-bottom: 10px;
   transition: background 0.15s;
 }
 .operator-coverage-panel [role="button"]:hover {
-  background: #f8f8f8;
+  background: var(--operator-well);
 }
 .operator-coverage-panel [role="button"]:focus-visible {
-  outline: 3px solid var(--operator-blue);
+  outline: var(--operator-focus-width) solid var(--operator-focus);
   outline-offset: -3px;
 }
 .operator-coverage-content > div + .scenario-preview {
@@ -1323,16 +1323,16 @@ body {
 .scenario-picker [role="alert"],
 .scenario-selection > [role="alert"],
 .operator-coverage-panel [role="alert"] {
-  color: #a30e0b;
+  color: var(--operator-red-text);
   line-height: 1.6;
 }
 .operator-confirm {
   width: min(370px, calc(100vw - 32px));
   padding: 26px;
   border: 0;
-  border-radius: 15px;
-  background: var(--operator-blue);
-  color: white;
+  border-radius: var(--operator-radius-card);
+  background: var(--operator-white);
+  color: var(--operator-ink);
   box-shadow: 0 15px 45px #0005;
   font:
     14px "Metro",
@@ -1346,23 +1346,23 @@ body {
 .operator-confirm h3 {
   margin: 0 0 18px;
   text-align: center;
-  font-size: 20px;
+  font-size: var(--operator-text-20);
   line-height: 1.4;
 }
 .operator-confirm p {
-  font-size: 13px;
+  font-size: var(--operator-text-13);
   line-height: 1.7;
   text-align: center;
 }
 .operator-confirm .confirm-warning {
-  color: white;
+  color: var(--operator-ink);
 }
 .operator-confirm button {
   padding: 12px;
-  border: 1px solid white;
-  border-radius: 9px;
-  background: transparent;
-  color: white;
+  border: 1px solid var(--operator-ink);
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-white);
+  color: var(--operator-ink);
   font:
     bold 13px "Metro",
     Arial,
@@ -1370,7 +1370,7 @@ body {
   cursor: pointer;
 }
 .operator-confirm button:hover {
-  background: #ffffff25;
+  background: var(--operator-well);
 }
 .operator-confirm .confirm-actions {
   display: flex;
@@ -1382,22 +1382,24 @@ body {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  border: 1px solid var(--operator-ink);
 }
-.operator-confirm .confirm-actions .confirm-cancel {
-  background: var(--operator-red);
-}
+/* Same pair as the selection panel: outlined cancel, green accept. */
 .operator-confirm .confirm-actions button.confirm-accept,
 .operator-confirm[aria-labelledby="confirm-stand-down-heading"]
   .confirm-actions
   > button:last-child {
+  border-color: var(--operator-green);
   background: var(--operator-green);
+  color: var(--operator-white);
 }
-.operator-confirm .confirm-actions button:hover {
+.operator-confirm .confirm-actions button.confirm-accept:hover,
+.operator-confirm[aria-labelledby="confirm-stand-down-heading"]
+  .confirm-actions
+  > button:last-child:hover {
   filter: brightness(0.9);
 }
 .operator-confirm button:focus-visible {
-  outline: 3px solid white;
+  outline: var(--operator-focus-width) solid var(--operator-focus);
   outline-offset: 3px;
 }
 .status-popup {
@@ -1575,7 +1577,7 @@ body {
     padding: 22px;
   }
   .map-heading h1 {
-    font-size: 24px;
+    font-size: var(--operator-text-24);
   }
 }
 @media (max-width: 1150px) {
@@ -1684,7 +1686,7 @@ body {
   align-items: flex-start;
   border: 1px solid var(--operator-muted);
   border-radius: var(--operator-radius-control);
-  background: white;
+  background: var(--operator-white);
   overflow: hidden;
 }
 .suggest-field:has(textarea:focus-visible) {
@@ -1738,7 +1740,7 @@ body {
   align-items: flex-start;
   gap: 6px;
   margin: 6px 0 0;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   font-weight: bold;
   line-height: 1.4;
   color: var(--operator-ink);
@@ -1753,7 +1755,7 @@ body {
 }
 .suggest-help {
   margin: 6px 0 12px;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   line-height: 1.5;
   color: var(--operator-muted);
 }
@@ -1771,9 +1773,9 @@ body {
   padding: 0 12px;
   border: 1px solid var(--operator-option-border);
   border-radius: var(--operator-radius-control);
-  background: white;
+  background: var(--operator-white);
   color: var(--operator-ink);
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   /* 600: chips are options, not headings, so they sit a step below names. */
   font-weight: 600;
   transition:
@@ -1811,14 +1813,14 @@ body {
   gap: 10px;
   min-height: 44px;
   background: var(--operator-ink);
-  color: white;
-  font-size: 14px;
+  color: var(--operator-white);
+  font-size: var(--operator-text-14);
 }
 .suggest-spinner {
   width: 16px;
   height: 16px;
   border: 2px solid #ffffff40;
-  border-top-color: white;
+  border-top-color: var(--operator-white);
   border-radius: 50%;
   animation: suggest-spin 0.8s linear infinite;
 }
@@ -1829,7 +1831,7 @@ body {
 }
 .suggest-status {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   color: var(--operator-muted);
 }
 .suggest-status:empty {
@@ -1870,7 +1872,7 @@ body {
    always stays on one line. */
 .suggest-result-head strong {
   min-width: 0;
-  font-size: 16px;
+  font-size: var(--operator-text-16);
   overflow-wrap: break-word;
 }
 .suggest-result-head > span {
@@ -1884,7 +1886,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
-  font-size: 15px;
+  font-size: var(--operator-text-15);
   line-height: 1.5;
   color: var(--operator-ink);
 }
@@ -1909,7 +1911,7 @@ body {
   padding: 12px;
   border: 1px solid var(--operator-option-border);
   border-radius: var(--operator-radius-card);
-  background: white;
+  background: var(--operator-white);
   color: var(--operator-ink);
 }
 .suggest-notice--error {
@@ -1924,20 +1926,20 @@ body {
   color: var(--operator-red);
 }
 .suggest-notice strong {
-  font-size: 13px;
+  font-size: var(--operator-text-13);
 }
 .suggest-notice p {
   margin: 4px 0 10px;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   line-height: 1.5;
   color: var(--operator-ink);
 }
 .suggest-goto {
   min-height: 36px;
   padding: 0 12px;
-  background: white;
+  background: var(--operator-white);
   color: var(--operator-ink);
-  font-size: 14px;
+  font-size: var(--operator-text-14);
 }
 /* Two-way switch under the heading. It reuses the M1 / M2 line switcher's look
    (.operator-line-switcher); this only makes it fill the column. */
@@ -1946,7 +1948,7 @@ body {
 }
 .scenario-mode button {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
 }
 .scenario-search {
   position: relative;
@@ -1969,13 +1971,13 @@ body {
 .scenario-route {
   display: block;
   margin-top: 4px;
-  font-size: 15px;
+  font-size: var(--operator-text-15);
   font-weight: normal;
   color: var(--operator-ink);
 }
 .scenario-count {
   margin: 0 0 8px;
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   color: var(--operator-muted);
 }
 .scenario-notice {
@@ -1983,7 +1985,7 @@ body {
   padding: 10px 12px;
   border-radius: var(--operator-radius-card);
   background: var(--operator-well);
-  font-size: 14px;
+  font-size: var(--operator-text-14);
   color: var(--operator-muted);
 }
 /* The two footer buttons share one label size. */
@@ -1993,12 +1995,120 @@ body {
   font-size: var(--operator-text-16) !important;
   font-weight: var(--operator-weight-bold) !important;
 }
+/* Notices and the destination legend under the map use the operator font and
+   colours; React Native Web's Text would otherwise fall back to the system font. */
+.operator-map-panel [role="alert"],
+.operator-map-panel
+  :is([aria-label="Destination IDs"], [aria-label="Metrolinjer"]),
+.operator-map-panel
+  :is([aria-label="Destination IDs"], [aria-label="Metrolinjer"])
+  * {
+  font-family: inherit !important;
+  font-size: var(--operator-text-13) !important;
+  color: var(--operator-ink) !important;
+}
+.operator-map-panel [role="alert"] {
+  padding: 8px 12px;
+  border-left: var(--operator-rule-width) solid var(--operator-yellow);
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-warning-tint);
+  margin: 0 12px 8px;
+}
+.operator-map-panel
+  :is([aria-label="Destination IDs"], [aria-label="Metrolinjer"]) {
+  margin: 0 !important;
+  padding: 0 12px 12px;
+}
+.operator-map-panel
+  :is([aria-label="Destination IDs"], [aria-label="Metrolinjer"])
+  > div:first-child {
+  margin: 0;
+}
 /* While its pop-up is open, a footer button is greyed out. */
 .operator-message-button[aria-expanded="true"],
 .operator-status-footer [data-testid="status-launcher"][aria-expanded="true"] {
   filter: grayscale(1);
   opacity: var(--operator-opacity-disabled);
 }
+/* Staffing-plan rows are plain rows on a thin ink rule (stationRow.tsx). */
+.operator-coverage-panel [data-testid="station-row"] {
+  margin-bottom: 0;
+  padding: 12px 0;
+  border-radius: 0 !important;
+}
+
+/* Plain screens before the dashboard (restoring, offline, no access): a white
+   card centred over the tunnel background, like the login card. */
+.auth-notice {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: transparent;
+  color: var(--operator-ink);
+  font:
+    14px "Metro",
+    Arial,
+    Helvetica,
+    sans-serif;
+}
+.auth-notice-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: var(--operator-radius-card);
+  background: var(--operator-white);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.auth-notice-card p {
+  margin: 0;
+}
+.auth-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.auth-notice button {
+  padding: 8px 16px;
+  border: 1px solid var(--operator-ink);
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-ink);
+  color: var(--operator-white);
+  font: inherit;
+  cursor: pointer;
+}
+.auth-notice button:hover {
+  background: var(--operator-ink-hover);
+}
+.auth-notice button.auth-notice-secondary {
+  background: transparent;
+  color: var(--operator-ink);
+}
+.auth-notice button.auth-notice-secondary:hover {
+  background: var(--operator-well);
+}
+.auth-notice button:focus-visible {
+  outline: var(--operator-focus-width) solid var(--operator-focus);
+  outline-offset: 2px;
+}
+
+/* React Native Web's Text sets its own system font stack (station names, cell
+   codes, steward list, login). Every Text on a web screen takes the Metro font
+   from its page instead, so the numbers and names match the headings. */
+.operator-dashboard [dir="auto"],
+.login-page [dir="auto"],
+.auth-notice [dir="auto"] {
+  font-family: inherit;
+}
+
 /* Hover. Every control that can be pressed answers the pointer: filled buttons
    lighten or darken a little, outlined and light buttons fill with the light
    grey, and a pressed toggle keeps its own look. */
@@ -2025,6 +2135,19 @@ body {
     var(--message-background)
   );
 }
+.operator-map-panel [data-testid="map-zoom-toggle"]:hover {
+  background: color-mix(
+    in srgb,
+    var(--operator-blue) 82%,
+    var(--operator-ink)
+  ) !important;
+}
+.suggest-submit:not(:disabled):hover {
+  background: var(--operator-ink-hover);
+}
+.suggest-goto:hover {
+  background: var(--operator-pressed);
+}
 /* "Prøv igen" after a failed load: a small outlined button. */
 .operator-retry,
 .operator-map-panel [data-testid="map-retry"] {
@@ -2039,11 +2162,4 @@ body {
 .operator-map-panel [data-testid="map-retry"]:hover {
   border-color: var(--operator-ink);
   background: var(--operator-pressed);
-}
-
-/* Staffing-plan rows are plain rows on a thin ink rule (stationRow.tsx). */
-.operator-coverage-panel [data-testid="station-row"] {
-  margin-bottom: 0;
-  padding: 12px 0;
-  border-radius: 0 !important;
 }

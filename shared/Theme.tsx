@@ -150,7 +150,8 @@ export const DIDLineColors = [
 export const controlRadius = 4;
 export const containerRadius = 12;
 
-// Controls the corner rounding of every element (the app currently has none).
+// Corner rounding for the steward app and login (none). The operator and admin
+// web pages use 4px controls and 12px cards through operatorCssVars.
 export const radius = 0;
 // Cards in the operator view follow the wireframe's rounded corners, without
 // rounding every other element.
@@ -191,9 +192,9 @@ export const text = {
     fontWeight: weightBold,
   },
   // A small heading above a figure, e.g. "STATIONS COVERED".
-  label: { fontSize: 11, fontWeight: "700" as const, letterSpacing: 1 },
+  label: { fontSize: 11, fontWeight: weightBold, letterSpacing: 1 },
   // The big number in a figure, e.g. the 8 in "8 af 15".
-  figure: { fontSize: 28, fontWeight: "700" as const },
+  figure: { fontSize: 28, fontWeight: weightBold },
 };
 export const spacing = {
   small: 4,
@@ -228,8 +229,20 @@ export const mutedOpacity = 0.35;
 // Side of the colour square in a legend.
 export const legendSquare = 12;
 
+// The colour bar next to a line name in the map legend.
+export const legendSwatch = { width: 20, height: 5, borderRadius: 2 } as const;
+
+// Room the map card keeps on the right for the zoom buttons.
+export const zoomControlsInset = 130;
+
 // Thick edge that marks a card's status colour.
 export const accentBorderWidth = 4;
+// A heavy rule under a heading or beside a notice, and the focus ring.
+export const ruleWidth = 3;
+export const focusWidth = ruleWidth;
+
+// Opacity of a control that cannot be used.
+export const disabledOpacity = 0.45;
 
 // One steward cell in a station row (kept small so it reads as a person, not a
 // station).
@@ -282,12 +295,6 @@ export const page = {
   flex: 1,
 };
 
-// A heavy rule under a heading or beside a notice, and the focus ring.
-export const ruleWidth = 3;
-
-// Opacity of a control that cannot be used.
-export const disabledOpacity = 0.45;
-
 // Fluid type for the operator and admin web pages. A size is its design-guide
 // size on a small window (never smaller) and grows linearly to 12% larger on a
 // wide one, so a control room monitor reads better without breaking the type
@@ -324,6 +331,10 @@ export const operatorCssVars = {
   "--operator-red-text": palette.metroDeepRed,
   // Hover of an ink button: ink lightened 18% towards white.
   "--operator-ink-hover": `color-mix(in srgb, ${palette.metroBlack} 82%, ${palette.metroWhite})`,
+  // Notice and warning background: a pale tint of yellow.
+  "--operator-warning-tint": `color-mix(in srgb, ${palette.metroLineTwo} 18%, ${palette.metroWhite})`,
+  // The drop shadow of a floating menu.
+  "--operator-shadow": `0 10px 25px ${palette.metroBlack}26`,
   "--operator-muted": palette.mutedGrey,
   "--operator-option-border": palette.optionGrey,
   "--operator-well": palette.wellGrey,
@@ -343,7 +354,7 @@ export const operatorCssVars = {
   "--operator-weight-bold": weightBold,
   "--operator-figure-size": fluidSize(text.operatorFigureLarge.fontSize),
   "--operator-figure-tracking": `${text.operatorFigureLarge.letterSpacing}px`,
-  "--operator-focus-width": `${ruleWidth}px`,
+  "--operator-focus-width": `${focusWidth}px`,
   "--operator-rule-width": `${ruleWidth}px`,
   "--operator-opacity-disabled": `${disabledOpacity}`,
 } as CSSProperties;
