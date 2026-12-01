@@ -1,14 +1,14 @@
+import type { LineGroupLabel } from "../../shared/auth/line-groups";
 import { getCrossovers } from "../../shared/network/crossovers";
 import { selectTurnbacks } from "../../shared/network/turnbacks";
 import { connectionKey, type MapNetwork } from "../../shared/network/network";
 
-export type LineGroup = "M1/M2" | "M3/M4";
-export function groupCrossovers(group: LineGroup) {
+export function groupCrossovers(group: LineGroupLabel) {
   return getCrossovers().filter((crossover) => crossover.lineGroup === group);
 }
 
 export function roundtripTurnbacks(
-  group: LineGroup,
+  group: LineGroupLabel,
   path: readonly string[],
   lines: MapNetwork["lines"],
   segments?: MapNetwork["segments"],
@@ -36,11 +36,14 @@ export type Route = {
   displayIncomplete?: boolean;
 };
 
-export function groupLines(group: LineGroup, lines: MapNetwork["lines"]) {
+export function groupLines(group: LineGroupLabel, lines: MapNetwork["lines"]) {
   return lines.filter((line) => group.split("/").includes(line.name));
 }
 
-export function groupStations(group: LineGroup, lines: MapNetwork["lines"]) {
+export function groupStations(
+  group: LineGroupLabel,
+  lines: MapNetwork["lines"],
+) {
   return [
     ...new Set(
       groupLines(group, lines).flatMap((line) => line.connections.flat()),
@@ -49,7 +52,7 @@ export function groupStations(group: LineGroup, lines: MapNetwork["lines"]) {
 }
 
 export function coverageCandidates(
-  group: LineGroup,
+  group: LineGroupLabel,
   lines: MapNetwork["lines"],
   segments: MapNetwork["segments"],
   routes: Route[],
