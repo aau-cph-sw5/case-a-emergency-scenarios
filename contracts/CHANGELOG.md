@@ -1,5 +1,12 @@
 # Scenario State Contract Changelog
 
+## 8.15.0 - 2026-12-01
+
+- Check inferred turnback segments are available when creating roundtrip patterns.
+- Allow administrators to list, delete and restore inactive scenarios. Deleted scenarios are hidden from operators.
+- Allow administrators to save scenario edits as a new version.
+- Allow administrators to list, preview and select existing scenario versions.
+
 ## 8.14.0 - 2026-11-30
 
 Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).
