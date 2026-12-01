@@ -520,7 +520,6 @@ describe("scenario builder integration", () => {
         },
       ],
     } as Scenario);
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     await act(async () =>
       root.render(
         <ScenarioBuilder token={token} onUsers={onUsers} onLogout={onLogout} />,
@@ -529,7 +528,7 @@ describe("scenario builder integration", () => {
     await act(async () => button("Scenarier").click());
     await act(async () => button("Rediger").click());
     await act(async () => button("Tilbage").click());
-    expect(confirm).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
     expect(container.textContent).toContain(
       "Opret, rediger og administrer scenarier.",
     );
@@ -542,11 +541,16 @@ describe("scenario builder integration", () => {
         .click(),
     );
     await act(async () => button("Tilbage").click());
-    expect(confirm).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
     await act(async () => button("Rediger").click());
     await input("Scenarienavn", "Changed");
     await act(async () => button("Tilbage").click());
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[role="alertdialog"] button')!
+        .click(),
+    );
     expect(container.textContent).toContain("Rediger scenarie");
     await act(async () => root.unmount());
     root = createRoot(container);
@@ -556,10 +560,15 @@ describe("scenario builder integration", () => {
       ),
     );
     await act(async () => button("Tilbage").click());
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[role="alertdialog"] button')!
+        .click(),
+    );
     await input("Scenarienavn", "Original");
     await act(async () => button("Tilbage").click());
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
     await act(async () => button("Rediger").click());
     await act(async () => root.unmount());
     root = createRoot(container);
@@ -569,7 +578,7 @@ describe("scenario builder integration", () => {
       ),
     );
     await act(async () => button("Tilbage").click());
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
     await act(async () => button("Rediger").click());
     await act(async () =>
       container
@@ -580,11 +589,15 @@ describe("scenario builder integration", () => {
     );
     await input("DID", "CHANGED");
     await act(async () => button("Tilbage").click());
-    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(container.querySelector('[role="alertdialog"]')).not.toBeNull();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[role="alertdialog"] button')!
+        .click(),
+    );
     await input("DID", "D");
     await act(async () => button("Tilbage").click());
-    expect(confirm).toHaveBeenCalledTimes(3);
-    confirm.mockRestore();
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
   });
   it("switches between lines only when the open line has no unsaved changes", async () => {
     jest
