@@ -203,12 +203,14 @@ export function ScenarioMapView({
   lineGroup,
   deployments,
   mapNetwork,
+  showColourSwitch = true,
 }: {
   scenario: Scenario | null;
   scenarioId: string | null;
   lineGroup: "M1/M2" | "M3/M4";
   deployments: ActiveDeployments | null;
   mapNetwork: MapNetwork;
+  showColourSwitch?: boolean;
 }) {
   const [zoomedInto, setZoomedInto] = useState<string | null>(null);
   const [colourBy, setColourBy] = useState<ColourBy>("line");
@@ -222,10 +224,16 @@ export function ScenarioMapView({
   const groupNetwork = network.filter((line) =>
     groupLineNames.includes(line.name),
   );
+  const mapColour = showColourSwitch ? colourBy : "did";
   const { runningLines, closedLine, missingScenarioRoutes, routeColors } =
     scenarioId === null
       ? networkLines(groupNetwork)
-      : scenarioMapLines(scenario, groupNetwork, mapNetwork.segments, colourBy);
+      : scenarioMapLines(
+          scenario,
+          groupNetwork,
+          mapNetwork.segments,
+          mapColour,
+        );
   const groupLines = closedLine ? [...runningLines, closedLine] : runningLines;
   const availableTurnbackSegments = mapNetwork.segments.filter(
     (segment) =>
@@ -417,7 +425,10 @@ export function ScenarioMapView({
           accessibilityLabel="Destination IDs"
           style={{ marginLeft: 8, flexDirection: "column", gap: 6 }}
         >
-          {colourSlot ? createPortal(colourSwitch, colourSlot) : colourSwitch}
+          {showColourSwitch &&
+            (colourSlot
+              ? createPortal(colourSwitch, colourSlot)
+              : colourSwitch)}
           <Text style={text.small}>Destination IDs:</Text>
           <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
             {runningLines.map((line) => (

@@ -202,6 +202,7 @@ export function ScenarioVersionHistory({
                 lineGroup={preview!.lineGroup === "M1_M2" ? "M1/M2" : "M3/M4"}
                 deployments={null}
                 mapNetwork={network}
+                showColourSwitch={false}
               />
             </div>
           ) : (
