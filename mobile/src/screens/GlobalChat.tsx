@@ -36,7 +36,7 @@ import {
 import { socket } from "../socket";
 import { useSlideInPanel } from "../useSlideInPanel";
 
-// Global chat: announcements from the control room to all stewards of the line group. 
+// Global chat: announcements from the control room to all stewards of the line group.
 export function GlobalChat({
   token,
   hideTab = false,
