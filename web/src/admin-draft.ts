@@ -82,41 +82,26 @@ function draftKey(token: string): string | null {
 function validDraft(value: unknown): value is ScenarioDraft {
   if (!value || typeof value !== "object") return false;
   const draft = value as Record<string, unknown>;
+  const edit = draft.edit as ScenarioDraft["edit"];
   const routes = draft.routes;
   const staffing = draft.staffing;
   return (
     (draft.lineGroup === "M1/M2" || draft.lineGroup === "M3/M4") &&
     (draft.view === "editor" || draft.view === "staffing") &&
-    (draft.edit === undefined ||
-      (typeof draft.edit === "object" &&
-        draft.edit !== null &&
-        typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>).scenarioId ===
-          "string" &&
-        typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>)
-          .expectedVersion === "string" &&
-        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).sourceVersionId ===
-          undefined ||
-          (Number.isSafeInteger(
-            (draft.edit as NonNullable<ScenarioDraft["edit"]>).sourceVersionId,
-          ) &&
-            (draft.edit as NonNullable<ScenarioDraft["edit"]>)
-              .sourceVersionId! > 0)) &&
-        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).sourceVersion ===
-          undefined ||
-          typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>)
-            .sourceVersion === "string") &&
-        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).baseline ===
-          undefined ||
-          typeof (draft.edit as NonNullable<ScenarioDraft["edit"]>).baseline ===
-            "string") &&
-        ((draft.edit as NonNullable<ScenarioDraft["edit"]>).coveredSegments ===
-          undefined ||
-          (Array.isArray(
-            (draft.edit as NonNullable<ScenarioDraft["edit"]>).coveredSegments,
-          ) &&
-            (
-              draft.edit as NonNullable<ScenarioDraft["edit"]>
-            ).coveredSegments!.every(
+    (edit === undefined ||
+      (typeof edit === "object" &&
+        edit !== null &&
+        typeof edit.scenarioId === "string" &&
+        typeof edit.expectedVersion === "string" &&
+        (edit.sourceVersionId === undefined ||
+          (Number.isSafeInteger(edit.sourceVersionId) &&
+            edit.sourceVersionId > 0)) &&
+        (edit.sourceVersion === undefined ||
+          typeof edit.sourceVersion === "string") &&
+        (edit.baseline === undefined || typeof edit.baseline === "string") &&
+        (edit.coveredSegments === undefined ||
+          (Array.isArray(edit.coveredSegments) &&
+            edit.coveredSegments.every(
               (segment) =>
                 typeof segment.stationA === "string" &&
                 typeof segment.stationB === "string" &&
