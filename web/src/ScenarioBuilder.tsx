@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { AdminScenarioList } from "./components/AdminScenarioList";
 import MapRender from "../../shared/MapRenderer";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { useScenarioBuilder } from "./useScenarioBuilder";
@@ -18,6 +20,7 @@ export function ScenarioBuilder({
   onLogout: () => void;
   onUsers: () => void;
 }) {
+  const [showScenarios, setShowScenarios] = useState(false);
   const builder = useScenarioBuilder(token);
   const { network, networkError, retryNetwork, view, setView, lineGroup } =
     builder;
@@ -118,17 +121,43 @@ export function ScenarioBuilder({
       {view === "home" && (
         <div className="admin-content">
           <section className="admin-home">
-            <h1>Admin</h1>
-            <button
-              className="admin-primary"
-              type="button"
-              onClick={() => navigate("group")}
-            >
-              Opret scenarie
-            </button>
-            <button className="admin-secondary" type="button" onClick={onUsers}>
-              Brugere
-            </button>
+            {showScenarios ? (
+              <>
+                <button
+                  className="admin-back"
+                  type="button"
+                  onClick={() => setShowScenarios(false)}
+                >
+                  ← Tilbage
+                </button>
+                <AdminScenarioList
+                  token={token}
+                  onCreate={() => navigate("group")}
+                />
+              </>
+            ) : (
+              <>
+                <h1>Admin</h1>
+                <div className="admin-home-actions">
+                  <button
+                    className="admin-home-card"
+                    type="button"
+                    onClick={() => setShowScenarios(true)}
+                  >
+                    <strong>Scenarier</strong>
+                    <span>Opret og administrer scenarier</span>
+                  </button>
+                  <button
+                    className="admin-home-card"
+                    type="button"
+                    onClick={onUsers}
+                  >
+                    <strong>Brugere</strong>
+                    <span>Administrer brugere og roller</span>
+                  </button>
+                </div>
+              </>
+            )}
           </section>
         </div>
       )}

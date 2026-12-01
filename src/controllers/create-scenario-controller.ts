@@ -1,5 +1,10 @@
 import type { Request, Response } from "express";
 import type { Server } from "socket.io";
+import {
+  deleteScenario,
+  restoreScenario,
+} from "../services/scenario-edit-service.js";
+import { findScenario } from "../repositories/scenario-repository.js";
 import { roleRoom } from "../realtime/socket-server.js";
 import type { CreateScenarioRequest } from "../../shared/types/v1/create-scenario-request.js";
 import { ERROR_CODES, errorBody } from "../../shared/error-codes.js";
@@ -37,4 +42,64 @@ export async function createScenarioHandler(
     }
     throw error;
   }
+}
+
+export async function restoreScenarioHandler(
+  request: Request<{ scenarioId: string }>,
+  response: Response,
+) {
+  const scenario = await restoreScenario(request.params.scenarioId);
+  if (!scenario) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Deleted scenario not found."));
+    return;
+  }
+  try {
+    (request.app.locals.io as Server | undefined)
+      ?.to(roleRoom("OPERATOR", scenario.lineGroup))
+      .emit("scenarios-changed");
+  } catch (error) {
+    console.error("Could not notify operators:", error);
+  }
+  response.json({ scenarioId: request.params.scenarioId });
+}
+
+export async function deleteScenarioHandler(
+  request: Request<{ scenarioId: string }>,
+  response: Response,
+) {
+  const scenario = await findScenario(request.params.scenarioId);
+  if (!scenario) {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario not found."));
+    return;
+  }
+  const result = await deleteScenario(scenario.scenarioId);
+  if (result === "active") {
+    response
+      .status(409)
+      .json(
+        errorBody(
+          ERROR_CODES.CONFLICT,
+          "An active scenario cannot be deleted.",
+        ),
+      );
+    return;
+  }
+  if (result === "missing") {
+    response
+      .status(404)
+      .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario not found."));
+    return;
+  }
+  try {
+    (request.app.locals.io as Server | undefined)
+      ?.to(roleRoom("OPERATOR", scenario.lineGroup))
+      .emit("scenarios-changed");
+  } catch (error) {
+    console.error("Could not notify operators:", error);
+  }
+  response.json({ scenarioId: scenario.scenarioId });
 }

@@ -361,3 +361,41 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
       await owner`DELETE FROM stations WHERE code = ${code}`;
   }
 });
+
+test("deleted scenarios are hidden from operators and can be restored by admins", async () => {
+  const id = "CREATE-TEST-DELETE";
+  assert.equal((await post(request(id), adminToken)).status, 201);
+  const url = `${baseUrl}/api/v1/scenarios/${id}`;
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  assert.equal(
+    (await fetch(url, { method: "DELETE", headers: auth(operatorToken) }))
+      .status,
+    403,
+  );
+  assert.equal(
+    (await fetch(url, { method: "DELETE", headers: auth(adminToken) })).status,
+    200,
+  );
+  assert.equal(
+    (await fetch(url, { headers: auth(operatorToken) })).status,
+    404,
+  );
+  const deleted = await (
+    await fetch(`${baseUrl}/api/v1/deleted-scenarios`, {
+      headers: auth(adminToken),
+    })
+  ).json();
+  assert.ok(
+    deleted.some((item: { scenarioId: string }) => item.scenarioId === id),
+  );
+  assert.equal(
+    (
+      await fetch(`${url}/restore`, {
+        method: "POST",
+        headers: auth(adminToken),
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await fetch(url, { headers: auth(adminToken) })).status, 200);
+});

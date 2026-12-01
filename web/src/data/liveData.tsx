@@ -57,15 +57,18 @@ type LiveContext = {
 // LiveDataProvider makes a new loader per login.
 function scenarioLoader(token: string) {
   const requests = new Map<string, Promise<Scenario>>();
-  return (scenarioId: string) => {
+  const load = (scenarioId: string) => {
     let request = requests.get(scenarioId);
     if (request === undefined) {
       request = fetchScenario(token, scenarioId);
       requests.set(scenarioId, request);
-      request.catch(() => requests.delete(scenarioId));
+      request.catch(() => {
+        if (requests.get(scenarioId) === request) requests.delete(scenarioId);
+      });
     }
     return request;
   };
+  return { load, clear: () => requests.clear() };
 }
 
 // Exported for tests, which provide a value directly instead of a server.
@@ -128,10 +131,12 @@ export function LiveDataProvider({
 
   // A newly created scenario invalidates the list; reconnect also catches
   // changes made while the operator was offline.
+  const loader = useMemo(() => scenarioLoader(token), [token]);
   const scenariosLoadRef = useRef<AbortController | null>(null);
   const reloadScenarios = useCallback(() => {
     // Aborting the older load makes its answer count as ignored, so a slow
     // older answer cannot overwrite a newer one.
+    loader.clear();
     scenariosLoadRef.current?.abort();
     const controller = new AbortController();
     scenariosLoadRef.current = controller;
@@ -147,7 +152,7 @@ export function LiveDataProvider({
         setScenariosError(userMessage(e));
       },
     );
-  }, [token]);
+  }, [token, loader]);
   useEffect(() => {
     socket.on("scenarios-changed", reloadScenarios);
     socket.on("connect", reloadScenarios);
@@ -159,7 +164,7 @@ export function LiveDataProvider({
     };
   }, [socket, reloadScenarios]);
 
-  const loadScenario = useMemo(() => scenarioLoader(token), [token]);
+  const loadScenario = loader.load;
 
   const value = useMemo(
     () => ({
