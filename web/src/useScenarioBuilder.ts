@@ -1,4 +1,3 @@
-import { selectTurnbacks } from "../../shared/network/turnbacks";
 import {
   useCallback,
   useEffect,
@@ -18,6 +17,7 @@ import {
   clearScenarioDraft,
   readScenarioDraft,
   writeScenarioDraft,
+  type ScenarioDraft,
 } from "./admin-draft";
 import { ApiError, postJson, userMessage } from "./get-json";
 import {
@@ -32,16 +32,73 @@ import {
   roundtripTurnbacks,
   type Route,
 } from "./admin-routes";
+import { selectTurnbacks } from "../../shared/network/turnbacks";
+import { fetchScenario } from "./scenarios";
 import { routeColors } from "./admin-line-colors";
 import type { LineGroupLabel } from "../../shared/auth/line-groups";
 
-type AdminView = "home" | "group" | "editor" | "staffing" | "complete";
+type AdminView =
+  "home" | "scenarios" | "group" | "editor" | "staffing" | "complete";
 
-function isCreatedScenario(value: unknown): value is { scenarioId: string } {
+class ScenarioOpenError extends Error {}
+
+function scenarioSnapshot(
+  scenarioId: string,
+  name: string,
+  routes: Route[],
+  staffing: StationStaffing[],
+): string {
+  return JSON.stringify({
+    scenarioId,
+    name,
+    routes: routes.map(
+      ({
+        from,
+        to,
+        type,
+        track,
+        did,
+        color,
+        maximumTrains,
+        stations,
+        stops,
+      }) => ({
+        from,
+        to,
+        type,
+        track,
+        did,
+        color,
+        maximumTrains,
+        stations,
+        stops: stops ?? stations,
+      }),
+    ),
+    staffing: staffing.map(
+      ({ station, placement, minimumStaffing, tasks, windows }) => ({
+        station,
+        placement,
+        minimumStaffing,
+        tasks: tasks.map(({ instruction }) => instruction),
+        windows: (windows ?? []).map(({ dayPattern, startTime, endTime }) => ({
+          dayPattern,
+          startTime,
+          endTime,
+        })),
+      }),
+    ),
+  });
+}
+
+function isCreatedScenario(
+  value: unknown,
+): value is { scenarioId: string; version?: string } {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof (value as { scenarioId?: unknown }).scenarioId === "string"
+    typeof (value as { scenarioId?: unknown }).scenarioId === "string" &&
+    ((value as { version?: unknown }).version === undefined ||
+      typeof (value as { version?: unknown }).version === "string")
   );
 }
 
@@ -51,8 +108,11 @@ function readAdminLocation(): {
   editingLine?: boolean;
 } {
   const path = window.location.pathname.replace(/\/$/, "");
+  if (path === "/admin/scenarios") return { view: "scenarios" };
   if (path === "/admin/scenarios/new") return { view: "group" };
-  const match = /^\/admin\/scenarios\/new\/(M1_M2|M3_M4)$/.exec(path);
+  const match = /^\/admin\/scenarios\/(?:new|editor)\/(M1_M2|M3_M4)$/.exec(
+    path,
+  );
   if (!match) return { view: "home" };
   return {
     view: "editor",
@@ -72,6 +132,7 @@ export function useScenarioBuilder(token: string) {
     const draft = readScenarioDraft(token);
     const location = readAdminLocation();
     return location.view === "home" ||
+      location.view === "scenarios" ||
       (location.lineGroup && draft?.lineGroup !== location.lineGroup)
       ? null
       : draft;
@@ -99,9 +160,15 @@ export function useScenarioBuilder(token: string) {
   const [staffing, setStaffing] = useState<StationStaffing[]>(
     () => initialDraft?.staffing ?? [],
   );
+  const [edit, setEdit] = useState<ScenarioDraft["edit"]>(
+    () => initialDraft?.edit,
+  );
+  const [editError, setEditError] = useState<string | null>(null);
+  const [loadingEdit, setLoadingEdit] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState("");
+  const [createdVersion, setCreatedVersion] = useState<string | undefined>();
   const savingRef = useRef(false);
   const [editingLine, setEditingLine] = useState(
     () => readAdminLocation().editingLine ?? initialDraft?.editingLine ?? false,
@@ -136,26 +203,43 @@ export function useScenarioBuilder(token: string) {
     Math.max(-1, ...(initialDraft?.routes ?? []).map((route) => route.id)) + 1,
   );
   const currentUrlRef = useRef(window.location.href);
+  const draftRoute =
+    editingRouteId === null
+      ? undefined
+      : routes.find((route) => route.id === editingRouteId);
+  const lineDraftChanged =
+    editingLine &&
+    (draftRoute
+      ? from !== draftRoute.from ||
+        to !== draftRoute.to ||
+        JSON.stringify(selectedStops) !==
+          JSON.stringify(draftRoute.stops ?? draftRoute.stations) ||
+        manualType !== draftRoute.type ||
+        (draftRoute.type === "PENDULUM" && track !== draftRoute.track) ||
+        lineColor !== draftRoute.color ||
+        did !== draftRoute.did ||
+        maximumTrains !== String(draftRoute.maximumTrains) ||
+        pathIndex !== 0
+      : Boolean(
+          from ||
+          to ||
+          selectedStops.length ||
+          did ||
+          maximumTrains ||
+          manualType !== null ||
+          track !== 1 ||
+          lineColor !== routeColors[routes.length % routeColors.length] ||
+          pathIndex !== 0,
+        ));
+  const scenarioChanged = edit
+    ? edit.baseline === undefined ||
+      scenarioSnapshot(scenarioId, scenarioName, routes, staffing) !==
+        edit.baseline
+    : Boolean(scenarioId || scenarioName || routes.length || staffing.length);
   const hasUnsavedChanges =
     view !== "home" &&
     view !== "complete" &&
-    Boolean(
-      scenarioId.trim() ||
-      scenarioName.trim() ||
-      routes.length ||
-      staffing.length ||
-      selectedStops.length ||
-      from ||
-      to ||
-      did.trim() ||
-      maximumTrains.trim() ||
-      manualType !== null ||
-      track !== 1 ||
-      lineColor !== routeColors[0] ||
-      pathIndex !== 0,
-    );
-  // Leaving a draft asks first, in our own dialog (ConfirmDialog) instead of
-  // the browser's: with no unsaved changes the action just runs.
+    (scenarioChanged || lineDraftChanged);
   const [pendingDiscard, setPendingDiscard] = useState<{
     onConfirm: () => void;
     onCancel?: () => void;
@@ -185,6 +269,7 @@ export function useScenarioBuilder(token: string) {
       editingRouteId,
       scenarioId,
       scenarioName,
+      edit,
       routes,
       staffing,
       selectedStops,
@@ -205,6 +290,7 @@ export function useScenarioBuilder(token: string) {
     editingRouteId,
     scenarioId,
     scenarioName,
+    edit,
     routes,
     staffing,
     selectedStops,
@@ -220,6 +306,7 @@ export function useScenarioBuilder(token: string) {
 
   const discardDraft = useCallback(() => {
     clearScenarioDraft(token);
+    setEdit(undefined);
     setScenarioId("");
     setScenarioName("");
     setRoutes([]);
@@ -247,6 +334,7 @@ export function useScenarioBuilder(token: string) {
       const location = readAdminLocation();
       const leavingDraft =
         location.view === "home" ||
+        location.view === "scenarios" ||
         (location.view === "group" &&
           (view === "editor" || view === "staffing"));
       const proceed = () => {
@@ -274,6 +362,15 @@ export function useScenarioBuilder(token: string) {
   }, [lineGroup, discardDraft, confirmDiscard, view]);
   const lines = network?.lines ?? [];
   const baseLines = groupLines(lineGroup, lines);
+  const turnbackSegments = network?.segments.filter(
+    (segment) =>
+      !(edit?.coveredSegments ?? []).some(
+        (covered) =>
+          covered.trackNumber === segment.trackNumber &&
+          connectionKey(covered.stationA, covered.stationB) ===
+            connectionKey(segment.stationA, segment.stationB),
+      ),
+  );
   const stationPositions = network?.positions ?? {};
   const stations = groupStations(lineGroup, lines);
   const mapViewBox = areaAroundStations(
@@ -362,7 +459,7 @@ export function useScenarioBuilder(token: string) {
     lineGroup,
     roundtripPath ?? [],
     baseLines,
-    network?.segments,
+    turnbackSegments,
   );
   const validRoundtrip = Boolean(
     roundtripPath && (ringClosed || (roundtripTurn.start && roundtripTurn.end)),
@@ -385,7 +482,28 @@ export function useScenarioBuilder(token: string) {
     lines
       .find((line) => line.name === "M3")
       ?.connections.map(([station]) => station) ?? [];
-  const path = choices[pathIndex];
+  const fixedRoute =
+    edit && editingRouteId !== null
+      ? routes.find((route) => route.id === editingRouteId)
+      : undefined;
+  const path = fixedRoute?.stations ?? choices[pathIndex];
+  const selectedRoute =
+    editingRouteId === null
+      ? undefined
+      : routes.find((route) => route.id === editingRouteId);
+  const lineHasChanges =
+    !selectedRoute ||
+    from !== selectedRoute.from ||
+    to !== selectedRoute.to ||
+    type !== selectedRoute.type ||
+    (type === "PENDULUM" && track !== selectedRoute.track) ||
+    did !== selectedRoute.did ||
+    lineColor !== selectedRoute.color ||
+    maximumTrains !== String(selectedRoute.maximumTrains) ||
+    JSON.stringify(selectedStops) !==
+      JSON.stringify(selectedRoute.stops ?? selectedRoute.stations) ||
+    JSON.stringify(path) !== JSON.stringify(selectedRoute.stations);
+
   const coverage = coverageCandidates(
     lineGroup,
     lines,
@@ -396,7 +514,7 @@ export function useScenarioBuilder(token: string) {
     lineGroup,
     path ?? [],
     baseLines,
-    network?.segments,
+    turnbackSegments,
   );
   const roundtripAllowed = ringClosed || (turnbacks.start && turnbacks.end);
   const visibleRoutes = routes.filter(
@@ -463,7 +581,7 @@ export function useScenarioBuilder(token: string) {
       lineGroup,
       stations,
       baseLines,
-      network?.segments,
+      turnbackSegments,
     );
     for (const turn of [selected.start, selected.end]) {
       if (!turn) continue;
@@ -485,9 +603,11 @@ export function useScenarioBuilder(token: string) {
     }
   }
   visibleRoutes.forEach((route) => {
-    if (route.type === "ROUNDTRIP") markTurnbacks(route.stations, route.color);
+    if (route.type === "ROUNDTRIP" && !route.displayIncomplete)
+      markTurnbacks(route.stations, route.color);
   });
-  if (preview && type === "ROUNDTRIP") markTurnbacks(preview, lineColor);
+  if (preview && type === "ROUNDTRIP" && !fixedRoute?.displayIncomplete)
+    markTurnbacks(preview, lineColor);
   const mapCrossovers = groupCrossovers(lineGroup).map((crossover) => ({
     stationA: crossover.between[0],
     stationB: crossover.between[1],
@@ -502,14 +622,17 @@ export function useScenarioBuilder(token: string) {
     const url = new URL(window.location.href);
     const leavingDraft =
       nextView === "home" ||
+      nextView === "scenarios" ||
       (nextView === "group" && (view === "editor" || view === "staffing"));
     const go = () => {
       url.pathname =
         nextView === "home"
           ? "/admin"
-          : nextView === "editor" && group
-            ? `/admin/scenarios/new/${group.replace("/", "_")}`
-            : "/admin/scenarios/new";
+          : nextView === "scenarios"
+            ? "/admin/scenarios"
+            : nextView === "editor" && group
+              ? `/admin/scenarios/editor/${group.replace("/", "_")}`
+              : "/admin/scenarios/new";
       url.searchParams.delete("admin");
       url.searchParams.delete("lineGroup");
       if (nextView === "editor" && editing) url.searchParams.set("line", "new");
@@ -525,6 +648,137 @@ export function useScenarioBuilder(token: string) {
         go();
       });
     } else go();
+  }
+
+  async function beginEdit(id: string) {
+    if (!network || network.incomplete || loadingEdit) {
+      setEditError("Metronetværket er ikke klar. Prøv igen.");
+      return;
+    }
+    setLoadingEdit(true);
+    setEditError(null);
+    try {
+      const scenario = await fetchScenario(token, id);
+      const source = scenario;
+      const version = source.versions.find(
+        (item) => item.version === source.currentVersion,
+      );
+      if (!version)
+        throw new ScenarioOpenError(
+          "Scenariets aktuelle version blev ikke fundet.",
+        );
+      const group: LineGroupLabel =
+        scenario.lineGroup === "M1_M2" ? "M1/M2" : "M3/M4";
+      const groupNetwork = groupLines(group, network.lines);
+      const loadedRoutes: Route[] = version.operatingPlan.patterns.map(
+        (pattern, index) => {
+          const stops = [...pattern.route]
+            .sort((a, b) => Number(a.sequence) - Number(b.sequence))
+            .map((item) => item.station as string);
+          if (
+            stops.length < 2 ||
+            stops.some((stop) => typeof stop !== "string")
+          )
+            throw new ScenarioOpenError(
+              `Linje ${index + 1} har ikke mindst to gyldige stationer.`,
+            );
+          if (![1, 2, 12].includes(pattern.trackNumber))
+            throw new ScenarioOpenError(
+              `Linje ${index + 1} bruger et spor, som ikke understøttes i redigeringen.`,
+            );
+          const tracks =
+            pattern.trackNumber === 12 ? [1, 2] : [pattern.trackNumber];
+          const resolved = resolveStops(
+            stops,
+            groupNetwork,
+            network.segments,
+            tracks,
+          );
+          const displayIncomplete =
+            resolved.incomplete || !resolved.connections.length;
+          let display = resolved;
+          // Only draw a connected prefix. Never bridge over an unknown point or
+          // infer a turnback at the last known station of an incomplete route.
+          if (displayIncomplete) {
+            for (let count = stops.length - 1; count >= 2; count--) {
+              const candidate = resolveStops(
+                stops.slice(0, count),
+                groupNetwork,
+                network.segments,
+                tracks,
+              );
+              if (!candidate.incomplete && candidate.connections.length) {
+                display = candidate;
+                break;
+              }
+            }
+          }
+          const stations =
+            display.incomplete || !display.connections.length
+              ? []
+              : [
+                  stops[0],
+                  ...display.connections.map(([, station]) => station),
+                ];
+          return {
+            id: index,
+            from: stops[0],
+            to: stops.at(-1)!,
+            type: pattern.operationType,
+            track: pattern.trackNumber as 1 | 2 | 12,
+            did: pattern.did,
+            color: pattern.color ?? routeColors[index % routeColors.length],
+            maximumTrains: pattern.maximumTrains,
+            stations,
+            stops,
+            displayIncomplete,
+          };
+        },
+      );
+      const loadedStaffing = version.stationRequirements.map((item) => ({
+        station: item.station,
+        placement: item.placement,
+        minimumStaffing: item.minimumStaffing,
+        tasks: (item.actions ?? []).map((action, index) => ({
+          id: index,
+          instruction: action.instruction,
+        })),
+        windows: (item.activeDuring ?? []).map((window, index) => ({
+          id: index,
+          ...window,
+          originalDayPattern: window.dayPattern,
+        })),
+      }));
+      setLineGroup(group);
+      setScenarioId(scenario.scenarioId);
+      setScenarioName(scenario.name);
+      setRoutes(loadedRoutes);
+      setStaffing(loadedStaffing);
+      setEdit({
+        scenarioId: scenario.scenarioId,
+        expectedVersion: scenario.currentVersion,
+        sourceVersion: source.currentVersion,
+        coveredSegments: scenario.covers ?? [],
+        baseline: scenarioSnapshot(
+          scenario.scenarioId,
+          scenario.name,
+          loadedRoutes,
+          loadedStaffing,
+        ),
+      });
+      nextIdRef.current = loadedRoutes.length;
+      navigate("editor", group);
+    } catch (error) {
+      setEditError(
+        error instanceof ScenarioOpenError
+          ? error.message
+          : error instanceof ApiError
+            ? userMessage(error)
+            : "Scenariet kunne ikke åbnes. Kontrollér forbindelsen og prøv igen.",
+      );
+    } finally {
+      setLoadingEdit(false);
+    }
   }
 
   function selectGroup(group: LineGroupLabel) {
@@ -574,7 +828,11 @@ export function useScenarioBuilder(token: string) {
           network?.segments ?? [],
           route.type === "ROUNDTRIP" ? [1, 2] : [route.track],
         );
-    const ordered = path ? path.filter((stop) => stops.includes(stop)) : stops;
+    const ordered = edit
+      ? stops
+      : path
+        ? path.filter((stop) => stops.includes(stop))
+        : stops;
     setFrom(ordered[0] ?? "");
     setTo(ordered.length > 1 ? ordered.at(-1)! : "");
     setSelectedStops(ordered);
@@ -601,7 +859,7 @@ export function useScenarioBuilder(token: string) {
         lineGroup,
         path ?? [],
         baseLines,
-        network?.segments,
+        turnbackSegments,
       );
       if (!path || (!isFullRing(path) && !(turns.start && turns.end))) {
         setManualType(null);
@@ -700,7 +958,7 @@ export function useScenarioBuilder(token: string) {
 
   function addLine(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const stations = choices[pathIndex];
+    const stations = fixedRoute?.stations ?? choices[pathIndex];
     const maxTrains = Number(maximumTrains);
     if (
       !stations ||
@@ -709,22 +967,29 @@ export function useScenarioBuilder(token: string) {
       !Number.isInteger(maxTrains) ||
       maxTrains < 0 ||
       maxTrains > 2147483647 ||
-      (type === "ROUNDTRIP" && !roundtripAllowed)
+      (!edit && type === "ROUNDTRIP" && !roundtripAllowed)
     )
       return;
     const id = editingRouteId ?? nextIdRef.current++;
-    const updated = {
-      id,
-      from,
-      to,
-      type,
-      track: type === "ROUNDTRIP" ? (12 as const) : track,
-      did: did.trim(),
-      color: lineColor,
-      maximumTrains: maxTrains,
-      stations,
-      stops: selectedStops,
-    };
+    const updated = fixedRoute
+      ? {
+          ...fixedRoute,
+          did: did.trim(),
+          color: lineColor,
+          maximumTrains: maxTrains,
+        }
+      : {
+          id,
+          from,
+          to,
+          type,
+          track: type === "ROUNDTRIP" ? (12 as const) : track,
+          did: did.trim(),
+          color: lineColor,
+          maximumTrains: maxTrains,
+          stations,
+          stops: selectedStops,
+        };
     setRoutes((previous) =>
       editingRouteId === null
         ? [...previous, updated]
@@ -743,7 +1008,7 @@ export function useScenarioBuilder(token: string) {
       network.incomplete ||
       !scenarioId.trim() ||
       !scenarioName.trim() ||
-      routes.length === 0
+      (!edit && routes.length === 0)
     )
       return;
     if (
@@ -758,9 +1023,18 @@ export function useScenarioBuilder(token: string) {
       staffing.some((station) =>
         (station.windows ?? []).some(
           (window) =>
-            !validStaffingDays(window.dayPattern) ||
-            !/^([01]\d|2[0-3]):(00|15|30|45)$/.test(window.startTime) ||
-            !/^([01]\d|2[0-3]):(00|15|30|45)$/.test(window.endTime) ||
+            (!validStaffingDays(window.dayPattern) &&
+              (!edit || window.dayPattern !== window.originalDayPattern)) ||
+            !(
+              edit
+                ? /^([01]\d|2[0-3]):[0-5]\d$/
+                : /^([01]\d|2[0-3]):(00|15|30|45)$/
+            ).test(window.startTime) ||
+            !(
+              edit
+                ? /^([01]\d|2[0-3]):[0-5]\d$/
+                : /^([01]\d|2[0-3]):(00|15|30|45)$/
+            ).test(window.endTime) ||
             window.startTime === window.endTime,
         ),
       )
@@ -775,47 +1049,83 @@ export function useScenarioBuilder(token: string) {
     setSaveError(null);
     try {
       const result = await postJson(
-        "/api/v1/scenarios",
+        edit
+          ? `/api/v1/scenarios/${encodeURIComponent(edit.scenarioId)}/versions`
+          : "/api/v1/scenarios",
         token,
         isCreatedScenario,
-        {
-          scenarioId: scenarioId.trim(),
-          name: scenarioName.trim(),
-          lineGroup: lineGroup.replace("/", "_"),
-          version: "1",
-          revision: "1",
-          patterns: routes.map((route) => ({
-            operationType: route.type,
-            trackNumber: route.track,
-            did: route.did,
-            color: route.color,
-            maximumTrains: route.maximumTrains,
-            stops: route.stops ?? route.stations,
-          })),
-          stationRequirements: staffing.map((station) => ({
-            station: station.station,
-            placement: station.placement.trim(),
-            minimumStaffing: station.minimumStaffing,
-            activeDuring: (station.windows ?? []).map((window) => ({
-              dayPattern: window.dayPattern.trim(),
-              startTime: window.startTime,
-              endTime: window.endTime,
-            })),
-            actions: station.tasks.map((task) => task.instruction.trim()),
-          })),
-          coveredSegmentIds: coverage
-            .filter((segment) => !segment.used)
-            .map((segment) => segment.id),
-        },
+        edit
+          ? {
+              expectedVersion: edit.expectedVersion,
+              ...(edit.sourceVersionId !== undefined && {
+                sourceVersionId: edit.sourceVersionId,
+              }),
+              name: scenarioName.trim(),
+              patterns: routes.map((route) => ({
+                index: route.id,
+                did: route.did,
+                color: route.color,
+                maximumTrains: route.maximumTrains,
+              })),
+              stationRequirements: staffing.map((station) => ({
+                station: station.station,
+                placement: station.placement.trim(),
+                minimumStaffing: station.minimumStaffing,
+                activeDuring: (station.windows ?? []).map((window) => ({
+                  dayPattern: window.dayPattern.trim(),
+                  startTime: window.startTime,
+                  endTime: window.endTime,
+                })),
+                actions: station.tasks.map((task) => task.instruction.trim()),
+              })),
+            }
+          : {
+              scenarioId: scenarioId.trim(),
+              name: scenarioName.trim(),
+              lineGroup: lineGroup.replace("/", "_"),
+              version: "1",
+              revision: "1",
+              patterns: routes.map((route) => ({
+                operationType: route.type,
+                trackNumber: route.track,
+                did: route.did,
+                color: route.color,
+                maximumTrains: route.maximumTrains,
+                stops: route.stops ?? route.stations,
+              })),
+              stationRequirements: staffing.map((station) => ({
+                station: station.station,
+                placement: station.placement.trim(),
+                minimumStaffing: station.minimumStaffing,
+                activeDuring: (station.windows ?? []).map((window) => ({
+                  dayPattern: window.dayPattern.trim(),
+                  startTime: window.startTime,
+                  endTime: window.endTime,
+                })),
+                actions: station.tasks.map((task) => task.instruction.trim()),
+              })),
+              coveredSegmentIds: coverage
+                .filter((segment) => !segment.used)
+                .map((segment) => segment.id),
+            },
       );
       clearScenarioDraft(token);
       setCreatedId(result.scenarioId);
+      setCreatedVersion(result.version);
       setView("complete");
     } catch (error) {
       setSaveError(
-        error instanceof ApiError && error.status === 409
-          ? "Scenarie-ID findes allerede. Vælg et andet ID."
-          : userMessage(error),
+        error instanceof ApiError &&
+          error.status === 400 &&
+          error.message === "Source version uses a different route or track."
+          ? "Versionen kan ikke redigeres, fordi den har en anden rute eller et andet spor."
+          : error instanceof ApiError && error.status === 409
+            ? edit
+              ? "Scenariet er blevet ændret. Åbn det igen og prøv på ny."
+              : "Scenarie-ID findes allerede. Vælg et andet ID."
+            : error instanceof ApiError && error.status === 400
+              ? "Scenariet kunne ikke gemmes. Kontrollér linjer og bemanding, og prøv igen."
+              : userMessage(error),
       );
     } finally {
       savingRef.current = false;
@@ -846,8 +1156,14 @@ export function useScenarioBuilder(token: string) {
     saving,
     saveError,
     createdId,
+    createdVersion,
+    edit,
+    beginEdit,
+    editError,
+    loadingEdit,
     editingLine,
     editingRouteId,
+    lineHasChanges,
     from,
     setFrom,
     to,
@@ -881,6 +1197,13 @@ export function useScenarioBuilder(token: string) {
     backgroundLines,
     backgroundColors,
     mapLines,
+    unshownRoutes: edit
+      ? routes
+          .filter(
+            (route) => route.displayIncomplete || route.stations.length === 0,
+          )
+          .map((route) => route.id + 1)
+      : [],
     colors,
     mapCrossovers,
     mapTurnbackExtensions,
