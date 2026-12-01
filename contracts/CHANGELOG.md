@@ -1,5 +1,9 @@
 # Scenario State Contract Changelog
 
+## 8.15.0 - 2026-12-01
+
+Additive. An operating pattern in `scenario.schema.json` has an optional `headwaySeconds`, the seconds between trains (#508). Metro's M1/M2 operating plans give it, and the seed loader requires it for every M1/M2 pattern, so M1/M2 seed files without it no longer load. M3/M4 patterns and scenarios made in the admin editor have none, and the field is then left out.
+
 ## 8.14.0 - 2026-11-30
 
 Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).

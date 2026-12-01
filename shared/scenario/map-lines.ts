@@ -23,6 +23,8 @@ export type MapOperatingPattern = {
   trackNumber: number;
   // Optional: the steward's offline copy keeps only what the map draws.
   maximumTrains?: number;
+  // Only Metro's M1/M2 operating plans give a headway.
+  headwaySeconds?: number;
   color?: string;
   route: readonly MapRouteStop[];
 };
@@ -46,7 +48,22 @@ export type ScenarioLinesResult = {
   closedLine: MapLine | null;
   missingRoutes: boolean;
   trainCounts: Record<string, number>;
+  // Seconds between trains per DID, for the DIDs that have one.
+  headways: Record<string, number>;
 };
+
+// One value per DID, leaving out the patterns that do not have it.
+function perDid(
+  patterns: readonly MapOperatingPattern[],
+  value: (pattern: MapOperatingPattern) => number | undefined,
+): Record<string, number> {
+  return Object.fromEntries(
+    patterns.flatMap((pattern) => {
+      const found = value(pattern);
+      return found === undefined ? [] : [[pattern.did, found]];
+    }),
+  );
+}
 
 // Sorts route stops by numeric sequence (non-numbers default to 0) and returns
 // their station codes, or null if fewer than two stops or any station is invalid.
@@ -122,6 +139,7 @@ export function scenarioLines(
       closedLine: null,
       missingRoutes: false,
       trainCounts: {},
+      headways: {},
     };
   }
 
@@ -159,12 +177,7 @@ export function scenarioLines(
     lines: routes,
     closedLine: closedStretchLine(scenario.covers, routes),
     missingRoutes: missingRoutes || routes.length === 0,
-    trainCounts: Object.fromEntries(
-      patterns.flatMap((pattern) =>
-        pattern.maximumTrains === undefined
-          ? []
-          : [[pattern.did, pattern.maximumTrains]],
-      ),
-    ),
+    trainCounts: perDid(patterns, (pattern) => pattern.maximumTrains),
+    headways: perDid(patterns, (pattern) => pattern.headwaySeconds),
   };
 }

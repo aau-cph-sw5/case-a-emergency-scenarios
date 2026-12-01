@@ -49,6 +49,7 @@ type MapLines = {
   missingScenarioRoutes: boolean;
   routeColors: Record<string, string>;
   trainCounts: Record<string, number>;
+  headways: Record<string, number>;
 };
 
 // Without a scenario, the map draws the line group's network in line colours.
@@ -64,6 +65,7 @@ function networkLines(groupNetwork: MapNetwork["lines"]): MapLines {
       ]),
     ),
     trainCounts: {},
+    headways: {},
   };
 }
 
@@ -98,6 +100,7 @@ function scenarioMapLines(
       [CLOSED_LINE]: theme.blockedTrack,
     },
     trainCounts: result?.trainCounts ?? {},
+    headways: result?.headways ?? {},
   };
 }
 
@@ -204,6 +207,7 @@ export function MetroMap({
     missingScenarioRoutes,
     routeColors,
     trainCounts,
+    headways,
   } =
     scenarioId === null
       ? networkLines(groupNetwork)
@@ -352,6 +356,9 @@ export function MetroMap({
                   {trainCounts[line.name] === undefined
                     ? ""
                     : ` · ${trainCounts[line.name]} tog`}
+                  {headways[line.name] === undefined
+                    ? ""
+                    : ` · ${headways[line.name]} s headway`}
                 </Text>
               </View>
             ))}

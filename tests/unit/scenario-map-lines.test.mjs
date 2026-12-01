@@ -229,6 +229,7 @@ test("scenarioLines returns empty routes, null closedLine, and missingRoutes fal
     closedLine: null,
     missingRoutes: false,
     trainCounts: {},
+    headways: {},
   });
 });
 
@@ -276,6 +277,7 @@ test("scenarioLines reports missingRoutes for empty patterns or missing current 
       closedLine: expectedClosedLine,
       missingRoutes: true,
       trainCounts: {},
+      headways: {},
     },
   );
 
@@ -294,6 +296,7 @@ test("scenarioLines reports missingRoutes for empty patterns or missing current 
       closedLine: expectedClosedLine,
       missingRoutes: true,
       trainCounts: {},
+      headways: {},
     },
   );
 });
@@ -338,6 +341,23 @@ test("scenarioLines gives the maximum trains per DID of the current version, wit
     234: 1,
     250: 12,
     1: 0,
+  });
+});
+
+test("scenarioLines gives the headway per DID only for the patterns that have one", () => {
+  const scenario = makeScenario({
+    patterns: [
+      makePattern("234", 1, makeRoute("VAN", "FL"), { headwaySeconds: 880 }),
+      makePattern("250", 12, makeRoute("FOR", "ISB"), { headwaySeconds: 220 }),
+      // Like an M3/M4 pattern or one made in the admin editor.
+      makePattern("1", 2, makeRoute("FB", "FOR")),
+      makePattern(" ", 1, makeRoute("VAN", "FL"), { headwaySeconds: 60 }),
+    ],
+  });
+
+  assert.deepEqual(scenarioLines(scenario, m1m2Lines, segments).headways, {
+    234: 880,
+    250: 220,
   });
 });
 

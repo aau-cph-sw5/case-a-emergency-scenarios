@@ -223,6 +223,30 @@ describe("MetroMap", () => {
     expect(screen.getByText("TEST-2 · 0 tog")).toBeTruthy();
   });
 
+  it("shows the headway next to a destination ID only when it has one", () => {
+    const withHeadway: Scenario = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern, index) =>
+            index === 0 ? { ...pattern, headwaySeconds: 880 } : pattern,
+          ),
+        },
+      })),
+    };
+    render(
+      withScenario(
+        withHeadway.scenarioId,
+        async () => withHeadway,
+        withHeadway,
+      ),
+    );
+    expect(screen.getByText("TEST · 1 tog · 880 s headway")).toBeTruthy();
+    expect(screen.getByText("TEST-2 · 1 tog")).toBeTruthy();
+  });
+
   it("draws the saved colour of each route when coloured by destination ID", () => {
     const savedColors = ["#D65A00", "#019CD3"];
     const coloredScenario = {
