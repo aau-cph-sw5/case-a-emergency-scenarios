@@ -1,10 +1,19 @@
 import { getDatabase } from "../db/client.js";
-import { lockActivationLifecycle } from "../repositories/activation-repository.js";
+import type { UpdateScenarioRequest } from "../../shared/types/v1/update-scenario-request.js";
 import {
+  createEditedVersion,
   markScenarioDeleted,
   restoreDeletedScenario,
   hasActiveScenario,
 } from "../repositories/scenario-edit-repository.js";
+import { lockActivationLifecycle } from "../repositories/activation-repository.js";
+
+export async function editScenario(
+  id: string,
+  input: UpdateScenarioRequest,
+): Promise<string> {
+  return getDatabase().begin(async (tx) => createEditedVersion(tx, id, input));
+}
 
 export async function restoreScenario(id: string) {
   return getDatabase().begin(async (tx) => {

@@ -345,6 +345,25 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
     );
     assert.equal(response.status, 200);
     const scenario = await response.json();
+    const adminResponse = await fetch(
+      `${baseUrl}/api/v1/scenarios/CREATE-TEST-TURNBACK`,
+      { headers: { Authorization: `Bearer ${adminToken}` } },
+    );
+    assert.equal(adminResponse.status, 200);
+    const adminScenario = await adminResponse.json();
+    assert.equal(adminScenario.scenarioId, "CREATE-TEST-TURNBACK");
+    assert.equal(adminScenario.lineGroup, "M3_M4");
+    const adminListResponse = await fetch(`${baseUrl}/api/v1/scenarios`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(adminListResponse.status, 200);
+    const adminList = await adminListResponse.json();
+    assert.ok(
+      adminList.some(
+        (item: { scenarioId: string }) =>
+          item.scenarioId === "CREATE-TEST-TURNBACK",
+      ),
+    );
     assert.deepEqual(
       scenario.versions[0].operatingPlan.patterns[0].route.map(
         (stop: { station: string }) => stop.station,
@@ -360,6 +379,261 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
     for (const code of addedStations)
       await owner`DELETE FROM stations WHERE code = ${code}`;
   }
+});
+
+test("editing changes only permitted fields and deletion retains version history", async () => {
+  const id = "CREATE-TEST-EDIT";
+  assert.equal((await post(request(id), adminToken)).status, 201);
+  const url = `${baseUrl}/api/v1/scenarios/${id}`;
+  const headers = {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${adminToken}`,
+  };
+  const changes = {
+    expectedVersion: "1.0",
+    name: "Renamed scenario",
+    patterns: [
+      { index: 0, did: "NEW-DID", maximumTrains: 3, color: "#008D40" },
+    ],
+    stationRequirements: [
+      {
+        station: "CREATE-B",
+        placement: "At platform",
+        minimumStaffing: 3,
+        activeDuring: [
+          { dayPattern: "tir–tor", startTime: "08:00", endTime: "10:00" },
+        ],
+        actions: ["Help passengers"],
+      },
+      {
+        station: "CREATE-A",
+        placement: "Entrance",
+        minimumStaffing: 1,
+        activeDuring: [],
+        actions: [],
+      },
+    ],
+  };
+  async function edit(body: unknown, token = adminToken) {
+    return fetch(`${url}/versions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  assert.equal((await edit(changes, operatorToken)).status, 403);
+  assert.equal((await edit({ ...changes, name: " " })).status, 400);
+  assert.equal((await edit({ ...changes, coveredSegmentIds: [] })).status, 400);
+  assert.equal((await edit({ ...changes, patterns: [] })).status, 400);
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        patterns: [{ ...changes.patterns[0], color: "green" }],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        stationRequirements: [
+          ...changes.stationRequirements,
+          {
+            station: "OUTSIDE",
+            placement: "",
+            minimumStaffing: 1,
+            activeDuring: [],
+            actions: [],
+          },
+        ],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        stationRequirements: [
+          changes.stationRequirements[0],
+          changes.stationRequirements[0],
+        ],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        stationRequirements: [
+          {
+            ...changes.stationRequirements[0],
+            activeDuring: [
+              { dayPattern: "man–fre", startTime: "08:00", endTime: "08:00" },
+            ],
+          },
+        ],
+      })
+    ).status,
+    400,
+  );
+  assert.equal((await edit(changes)).status, 201);
+  assert.equal((await edit(changes)).status, 409);
+  const listUrl = `${baseUrl}/api/v1/scenarios`;
+  const editedList = await (await fetch(listUrl, { headers })).json();
+  const editedSummary = editedList.find(
+    (item: { scenarioId: string }) => item.scenarioId === id,
+  );
+  assert.equal(editedSummary.lineGroup, "M1_M2");
+  assert.equal(editedSummary.currentVersion, "2");
+  const response = await fetch(url, { headers });
+  const scenario = await response.json();
+  assert.equal(scenario.currentVersion, "2");
+  assert.equal(scenario.name, "Renamed scenario");
+  assert.deepEqual(scenario.covers, [
+    { trackNumber: 2, stationA: "CREATE-A", stationB: "CREATE-B" },
+  ]);
+  const version = scenario.versions[0];
+  assert.equal(version.operatingPlan.patterns[0].did, "NEW-DID");
+  assert.equal(version.operatingPlan.patterns[0].maximumTrains, 3);
+  assert.equal(version.operatingPlan.patterns[0].color, "#008D40");
+  assert.deepEqual(
+    version.operatingPlan.patterns[0].route.map(
+      (stop: { station: string }) => stop.station,
+    ),
+    ["CREATE-A", "CREATE-B"],
+  );
+  assert.equal(version.stationRequirements[0].minimumStaffing, 3);
+  assert.equal(version.stationRequirements[0].placement, "At platform");
+  assert.deepEqual(version.stationRequirements[0].activeDuring, [
+    { dayPattern: "tir–tor", startTime: "08:00", endTime: "10:00" },
+  ]);
+  assert.equal(version.stationRequirements[1].station, "CREATE-A");
+  assert.equal(
+    version.stationRequirements[0].actions[0].instruction,
+    "Help passengers",
+  );
+  const versions = await owner<
+    { version: string; did: string; color: string }[]
+  >`SELECT v.version, p.did, p.color FROM scenario_versions v JOIN operating_patterns p ON p.scenario_version_id = v.id WHERE v.scenario_id = ${id} ORDER BY v.id`;
+  assert.deepEqual(
+    [...versions],
+    [
+      { version: "1.0", did: "TEST-DID", color: "#724fa3" },
+      { version: "2", did: "NEW-DID", color: "#008D40" },
+    ],
+  );
+  const oldStaffing = await owner<{ count: number; windows: number }[]>`
+    SELECT r.minimum_staffing AS count, (SELECT COUNT(*)::int FROM staffing_windows w WHERE w.station_requirement_id = r.id) AS windows
+    FROM station_requirements r JOIN scenario_versions v ON v.id = r.scenario_version_id
+    WHERE v.scenario_id = ${id} AND v.version = '1.0'
+  `;
+  assert.deepEqual([...oldStaffing], [{ count: 2, windows: 2 }]);
+  assert.equal(
+    (
+      await edit({
+        ...changes,
+        expectedVersion: "2",
+        stationRequirements: [changes.stationRequirements[1]],
+      })
+    ).status,
+    201,
+  );
+  assert.equal(
+    (
+      await fetch(url, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${operatorToken}` },
+      })
+    ).status,
+    403,
+  );
+  const [activation] = await owner<{ id: number }[]>`
+    INSERT INTO incident_activations (scenario_id, scenario_version_id, line_group, activated_by, activated_at)
+    SELECT s.scenario_id, s.current_version_id, s.line_group, (SELECT id FROM users WHERE username = 'create-operator'), clock_timestamp() FROM scenarios s WHERE s.scenario_id = ${id} RETURNING id
+  `;
+  assert.equal((await fetch(url, { method: "DELETE", headers })).status, 409);
+  await owner`DELETE FROM incident_activations WHERE id = ${activation.id}`;
+  assert.equal((await fetch(url, { method: "DELETE", headers })).status, 200);
+  assert.equal((await fetch(url, { headers })).status, 404);
+  assert.equal((await edit(changes)).status, 404);
+  const [stored] = await owner<
+    { deleted: boolean; count: number }[]
+  >`SELECT s.deleted_at IS NOT NULL AS deleted, (SELECT count(*)::int FROM scenario_versions WHERE scenario_id = ${id}) AS count FROM scenarios s WHERE s.scenario_id = ${id}`;
+  assert.equal(stored.deleted, true);
+  assert.equal(stored.count, 3);
+  const deletedUrl = `${baseUrl}/api/v1/deleted-scenarios`;
+  const restoreUrl = `${url}/restore`;
+  assert.equal((await fetch(deletedUrl)).status, 401);
+  assert.equal(
+    (
+      await fetch(deletedUrl, {
+        headers: { Authorization: `Bearer ${operatorToken}` },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await fetch(restoreUrl, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${operatorToken}` },
+      })
+    ).status,
+    403,
+  );
+  const deletedList = await (await fetch(deletedUrl, { headers })).json();
+  assert.ok(
+    deletedList.some((item: { scenarioId: string }) => item.scenarioId === id),
+  );
+  const normalList = await (
+    await fetch(`${baseUrl}/api/v1/scenarios`, { headers })
+  ).json();
+  assert.ok(
+    !normalList.some((item: { scenarioId: string }) => item.scenarioId === id),
+  );
+  const notifications: { room: string; event: string }[] = [];
+  const previousIo = app.locals.io;
+  app.locals.io = {
+    to: (room: string) => ({
+      emit: (event: string) => notifications.push({ room, event }),
+    }),
+  };
+  try {
+    assert.equal(
+      (await fetch(restoreUrl, { method: "POST", headers })).status,
+      200,
+    );
+    assert.deepEqual(notifications, [
+      { room: "OPERATOR:M1_M2", event: "scenarios-changed" },
+    ]);
+  } finally {
+    app.locals.io = previousIo;
+  }
+  assert.equal(
+    (await fetch(restoreUrl, { method: "POST", headers })).status,
+    404,
+  );
+  const restored = await (await fetch(url, { headers })).json();
+  assert.equal(restored.currentVersion, "3");
+  assert.equal(restored.name, "Renamed scenario");
+  assert.deepEqual(restored.covers, scenario.covers);
+  const afterRestore = await owner<
+    { count: number }[]
+  >`SELECT count(*)::int AS count FROM scenario_versions WHERE scenario_id = ${id}`;
+  assert.equal(afterRestore[0].count, 3);
+  const deletedAfter = await (await fetch(deletedUrl, { headers })).json();
+  assert.ok(
+    !deletedAfter.some(
+      (item: { scenarioId: string }) => item.scenarioId === id,
+    ),
+  );
 });
 
 test("deleted scenarios are hidden from operators and can be restored by admins", async () => {
@@ -398,4 +672,41 @@ test("deleted scenarios are hidden from operators and can be restored by admins"
     200,
   );
   assert.equal((await fetch(url, { headers: auth(adminToken) })).status, 200);
+});
+
+test("scenario edits create a new version and reject stale writes", async () => {
+  const id = "CREATE-TEST-UPDATE";
+  assert.equal((await post(request(id), adminToken)).status, 201);
+  const url = `${baseUrl}/api/v1/scenarios/${id}/versions`;
+  const update = {
+    expectedVersion: "1.0",
+    name: "Updated",
+    patterns: [
+      { index: 0, did: "UPDATED", maximumTrains: 3, color: "#008D40" },
+    ],
+    stationRequirements: [],
+  };
+  async function save(token: string) {
+    return fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(update),
+    });
+  }
+  assert.equal((await save(operatorToken)).status, 403);
+  const response = await save(adminToken);
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).version, "2");
+  assert.equal((await save(adminToken)).status, 409);
+  const current = await (
+    await fetch(`${baseUrl}/api/v1/scenarios/${id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    })
+  ).json();
+  assert.equal(current.name, "Updated");
+  assert.equal(current.currentVersion, "2");
+  assert.equal(current.versions[0].operatingPlan.patterns[0].did, "UPDATED");
 });

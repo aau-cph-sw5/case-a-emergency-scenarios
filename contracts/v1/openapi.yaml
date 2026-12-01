@@ -148,6 +148,48 @@ paths:
         "404":
           description: Deleted scenario not found
 
+  /api/v1/scenarios/{scenarioId}/versions:
+    post:
+      summary: Save a new scenario version
+      description: Admins edit the scenario name, DID, line colours, train limits and staffing. An optional source version may be used as the basis for a new version when its route and tracks match the current version. The name and coverage are shared across versions; expectedVersion prevents conflicting saves.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./update-scenario-request.schema.json"
+      responses:
+        "201":
+          description: New version created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId, version]
+                properties:
+                  scenarioId:
+                    type: string
+                  version:
+                    type: string
+        "400":
+          description: Invalid request or network references
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario not found
+        "409":
+          description: The scenario was changed while being edited
+
   /api/v1/scenarios/{scenarioId}:
     get:
       summary: Get a single scenario

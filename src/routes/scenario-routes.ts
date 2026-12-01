@@ -3,6 +3,7 @@ import {
   createScenarioHandler,
   deleteScenarioHandler,
   restoreScenarioHandler,
+  updateScenarioHandler,
 } from "../controllers/create-scenario-controller.js";
 import {
   activate,
@@ -35,6 +36,7 @@ scenarioRouter.post(
   requireAuth,
   requireRole("ADMIN"),
   restoreScenarioHandler,
+  updateScenarioHandler,
 );
 scenarioRouter.delete(
   "/api/v1/scenarios/:scenarioId",
@@ -50,6 +52,13 @@ scenarioRouter.post(
   createScenarioHandler,
 );
 scenarioRouter.get("/api/v1/scenarios/:scenarioId", requireAuth, getScenario);
+scenarioRouter.post(
+  "/api/v1/scenarios/:scenarioId/versions",
+  requireAuth,
+  requireRole("ADMIN"),
+  validateBody("update-scenario-request.schema.json"),
+  updateScenarioHandler,
+);
 scenarioRouter.get(
   "/api/v1/scenario-state",
   requireAuth,
