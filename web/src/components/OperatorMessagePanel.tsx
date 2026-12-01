@@ -32,6 +32,7 @@ import { useStationThreads } from "../data/useStationThreads";
 import { ApiError } from "../get-json";
 import { notificationTestShortcuts } from "../local-settings";
 import { stationMessageError } from "../station-threads";
+import { GlobalChat } from "./GlobalChat";
 import { NotificationBadge } from "./NotificationBadge";
 
 const messageColors = {
@@ -66,7 +67,7 @@ export function OperatorMessagePanel({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const { activations } = useLiveData();
+  const { activations, isConnected } = useLiveData();
   const activation = activations.find(
     (active) => active.lineGroup === lineGroup,
   );
@@ -121,7 +122,13 @@ export function OperatorMessagePanel({
           shell={shellProps}
         />
       ) : (
-        <ClosedPanel shell={shellProps} notice="Intet aktivt scenarie." />
+        // Global chat still works here: it does not need an active scenario.
+        <ClosedPanel
+          token={token}
+          canSend={isConnected}
+          shell={shellProps}
+          notice="Intet aktivt scenarie."
+        />
       )}
     </div>
   );
@@ -192,8 +199,41 @@ function MessagePanelShell({
   );
 }
 
-function ClosedPanel({ shell, notice }: { shell: ShellProps; notice: string }) {
+// Global chat sits above the station chats, apart from them, because
+// it reaches every steward and needs no active scenario.
+function GlobalChatButton({
+  pressed,
+  onPress,
+}: {
+  pressed: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="operator-globalchat-button"
+      aria-pressed={pressed}
+      onClick={onPress}
+    >
+      <strong>Global chat</strong>
+      <span>Til alle stewards</span>
+    </button>
+  );
+}
+
+function ClosedPanel({
+  token,
+  canSend,
+  shell,
+  notice,
+}: {
+  token: string;
+  canSend: boolean;
+  shell: ShellProps;
+  notice: string;
+}) {
   const [showSaved, setShowSaved] = useState(false);
+  const [globalChat, setGlobalChat] = useState(false);
 
   return (
     <MessagePanelShell shell={shell} unreadCount={0}>
@@ -203,15 +243,27 @@ function ClosedPanel({ shell, notice }: { shell: ShellProps; notice: string }) {
             <button
               type="button"
               aria-pressed={showSaved}
-              onClick={() => setShowSaved((current) => !current)}
+              onClick={() => {
+                setShowSaved((current) => !current);
+                setGlobalChat(false);
+              }}
             >
               Gemt
             </button>
           </div>
+          <GlobalChatButton
+            pressed={globalChat}
+            onPress={() => {
+              setGlobalChat(true);
+              setShowSaved(false);
+            }}
+          />
           <ul aria-label="Stationssamtaler" />
         </nav>
         <div className="operator-thread">
-          {showSaved ? (
+          {globalChat ? (
+            <GlobalChat token={token} canSend={canSend} />
+          ) : showSaved ? (
             <>
               <h3>Gemte beskeder</h3>
               <MessageHistory
@@ -249,6 +301,7 @@ function ActiveMessages({
   const { isConnected } = useLiveData();
   const [station, setStation] = useState<string | null>(null);
   const [showSaved, setShowSaved] = useState(false);
+  const [globalChat, setGlobalChat] = useState(false);
   const [messageState, setMessageState] = useState(() =>
     loadMessageSession(storageKey, activation.activationId),
   );
@@ -262,7 +315,7 @@ function ActiveMessages({
     useStationThreads(
       token,
       !testing ? activationId : null,
-      shell.open && !showSaved ? station : null,
+      shell.open && !showSaved && !globalChat ? station : null,
     );
 
   const { readIds, pinned } = messageState;
@@ -325,6 +378,8 @@ function ActiveMessages({
   if (closed) {
     return (
       <ClosedPanel
+        token={token}
+        canSend={isConnected}
         shell={shell}
         notice="Scenariet er afsluttet. Samtalerne er lukket."
       />
@@ -345,6 +400,7 @@ function ActiveMessages({
   if (
     shell.open &&
     !showSaved &&
+    !globalChat &&
     shownMessages?.some(
       ({ id, sender }) => sender === "STATION" && !readIds.has(id),
     )
@@ -438,11 +494,21 @@ function ActiveMessages({
             <button
               type="button"
               aria-pressed={showSaved}
-              onClick={() => setShowSaved((current) => !current)}
+              onClick={() => {
+                setShowSaved((current) => !current);
+                setGlobalChat(false);
+              }}
             >
               Gemt
             </button>
           </div>
+          <GlobalChatButton
+            pressed={globalChat}
+            onPress={() => {
+              setGlobalChat(true);
+              setShowSaved(false);
+            }}
+          />
           {shownListError && (
             <p role="alert">
               Kunne ikke hente samtaler. {shownListError}{" "}
@@ -456,10 +522,11 @@ function ActiveMessages({
               <li key={name}>
                 <button
                   type="button"
-                  aria-pressed={!showSaved && station === name}
+                  aria-pressed={!showSaved && !globalChat && station === name}
                   onClick={() => {
                     setStation(name);
                     setShowSaved(false);
+                    setGlobalChat(false);
                   }}
                 >
                   <strong>{name}</strong>
@@ -474,7 +541,9 @@ function ActiveMessages({
           </ul>
         </nav>
         <div className="operator-thread">
-          {showSaved ? (
+          {globalChat ? (
+            <GlobalChat token={token} canSend={isConnected} />
+          ) : showSaved ? (
             <>
               <h3>Gemte beskeder</h3>
               <MessageHistory
