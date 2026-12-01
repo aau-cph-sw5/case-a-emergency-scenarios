@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.14.0
+  version: 8.15.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -1012,6 +1012,114 @@ paths:
                     error:
                       code: "E0007"
                       message: "The request conflicts with the current state of the resource"
+
+  /api/v1/announcements:
+    get:
+      summary: List the global chat announcements of the user's line group
+      description: >
+        A STEWARD or an OPERATOR reads the announcements of their own line
+        group (MET-A-032), newest first, at most the 100 latest.
+        Announcements belong to the line group, not to an activation, so
+        they are also there outside a scenario and stay when it ends.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The announcements, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./announcement.schema.json"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The signed-in role is neither STEWARD nor OPERATOR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0002"
+                  message: "The authenticated user's role does not permit this action"
+    post:
+      summary: Send a global chat announcement to all stewards of the line group
+      description: >
+        An OPERATOR sends a one-way announcement to every steward in the
+        operator's own line group (MET-A-032). It works with or without an
+        active scenario. Stewards cannot send or reply. The sender is the
+        operator account in the token, and the line group is the token's.
+
+        An accepted announcement is written to the incident log as
+        ANNOUNCEMENT_SENT and pushed as the announcement Socket.IO event to
+        the operators and stewards of the line group.
+
+        clientMessageId identifies the announcement across retries.
+        Repeating an accepted request with the same clientMessageId and
+        content returns 200 with the stored announcement, without storing
+        another, writing another log event or pushing another socket event.
+        Reusing a clientMessageId for different content returns 409 E0007.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./announcement-request.schema.json"
+            example:
+              clientMessageId: "0b6c2d4e-1f2a-4c3b-8d9e-7a6b5c4d3e2f"
+              text: "Vi mangler en ekstra steward på Nørreport. Kan nogen hjælpe?"
+              writtenAt: "2026-12-01T08:20:00Z"
+      responses:
+        "201":
+          description: Announcement stored and sent
+          content:
+            application/json:
+              schema:
+                $ref: "./announcement.schema.json"
+        "200":
+          description: >
+            Repeat of an already stored announcement with the same
+            clientMessageId and content. The stored announcement.
+          content:
+            application/json:
+              schema:
+                $ref: "./announcement.schema.json"
+        "400":
+          description: Request body does not match the announcement-request contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0006"
+                  message: "Request body does not match contract schema"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The signed-in role is not OPERATOR
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0002"
+                  message: "The authenticated user's role does not permit this action"
+        "409":
+          description: clientMessageId was already used for different content. Nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0007"
+                  message: "The request conflicts with the current state of the resource"
 
   /api/v1/users:
     get:
