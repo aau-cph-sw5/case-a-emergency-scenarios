@@ -282,12 +282,12 @@ test("a database error rolls back the entire scenario", async () => {
   }
 });
 
-test("a covered track beyond a terminus cannot be used for its inferred turnback", async () => {
+test("roundtrips require turnbacks at both ends or a complete ring", async () => {
   const addedStations: string[] = [];
   const addedSegments: number[] = [];
   let patternId: number | undefined;
   try {
-    for (const code of ["NEL", "MOP"]) {
+    for (const code of ["NEL", "MOP", "EBR", "HOL"]) {
       const inserted = await owner<
         { id: number }[]
       >`INSERT INTO stations (code, name) VALUES (${code}, ${code}) ON CONFLICT (code) DO NOTHING RETURNING id`;
@@ -296,6 +296,9 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
     for (const [a, b] of [
       ["NEL", "MOP"],
       ["MOP", "CREATE-A"],
+      ["CREATE-A", "EBR"],
+      ["EBR", "HOL"],
+      ["HOL", "NEL"],
     ]) {
       for (const track of [1, 2]) {
         const inserted = await owner<{ id: number }[]>`
@@ -311,7 +314,14 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
       VALUES ('M3', 'ROUNDTRIP', 'CREATE-TURNBACK', 12, 2, 'TEST', '#008D40') RETURNING id
     `;
     patternId = pattern.id;
-    for (const [index, code] of ["NEL", "MOP", "CREATE-A"].entries()) {
+    for (const [index, code] of [
+      "NEL",
+      "MOP",
+      "CREATE-A",
+      "EBR",
+      "HOL",
+      "NEL",
+    ].entries()) {
       await owner`INSERT INTO line_stops (operating_pattern_id, station_id, sequence) SELECT ${pattern.id}, id, ${index + 1} FROM stations WHERE code = ${code}`;
     }
     const [tail] = await owner<{ id: number }[]>`
@@ -328,17 +338,49 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
           did: "D",
           color: "#724fa3",
           maximumTrains: 2,
-          stops: ["MOP", "CREATE-A"],
+          stops: ["MOP", "EBR"],
         },
       ],
       stationRequirements: [],
       coveredSegmentIds: [tail.id],
     };
     assert.equal((await post(body, adminToken)).status, 400);
-    assert.equal(
-      (await post({ ...body, coveredSegmentIds: [] }, adminToken)).status,
-      201,
-    );
+    const uncovered = { ...body, coveredSegmentIds: [] };
+    for (const stops of [
+      ["MOP", "CREATE-A"],
+      ["CREATE-A", "MOP"],
+      ["CREATE-A", "EBR", "HOL", "EBR", "CREATE-A"],
+    ]) {
+      const invalid = {
+        ...uncovered,
+        patterns: [{ ...body.patterns[0], stops }],
+      };
+      assert.equal((await post(invalid, adminToken)).status, 400);
+    }
+    const noTurnbacks = {
+      ...request("CREATE-TEST-TURNBACK-NONE"),
+      patterns: [
+        {
+          ...request("CREATE-TEST-TURNBACK-NONE").patterns[0],
+          operationType: "ROUNDTRIP",
+          trackNumber: 12,
+        },
+      ],
+      coveredSegmentIds: [],
+    };
+    assert.equal((await post(noTurnbacks, adminToken)).status, 400);
+    assert.equal((await post(uncovered, adminToken)).status, 201);
+    const ring = {
+      ...uncovered,
+      scenarioId: "CREATE-TEST-TURNBACK-RING",
+      patterns: [
+        {
+          ...body.patterns[0],
+          stops: ["CREATE-A", "EBR", "HOL", "NEL", "MOP", "CREATE-A"],
+        },
+      ],
+    };
+    assert.equal((await post(ring, adminToken)).status, 201);
     const response = await fetch(
       `${baseUrl}/api/v1/scenarios/CREATE-TEST-TURNBACK`,
       { headers: { Authorization: `Bearer ${operatorToken}` } },
@@ -368,10 +410,10 @@ test("a covered track beyond a terminus cannot be used for its inferred turnback
       scenario.versions[0].operatingPlan.patterns[0].route.map(
         (stop: { station: string }) => stop.station,
       ),
-      ["MOP", "CREATE-A"],
+      ["MOP", "EBR"],
     );
   } finally {
-    await owner`DELETE FROM scenarios WHERE scenario_id = 'CREATE-TEST-TURNBACK'`;
+    await owner`DELETE FROM scenarios WHERE scenario_id LIKE 'CREATE-TEST-TURNBACK%'`;
     if (patternId)
       await owner`DELETE FROM operating_patterns WHERE id = ${patternId}`;
     for (const id of addedSegments)

@@ -5,6 +5,23 @@ import { getDatabase } from "../db/client.js";
 
 export class InvalidScenarioData extends Error {}
 
+function isFullM3Ring(
+  path: readonly string[],
+  lines: { name: string; connections: [string, string][] }[],
+): boolean {
+  const ring = lines.find((line) => line.name === "M3");
+  if (!ring || path[0] !== path.at(-1)) return false;
+  const edges = new Set(ring.connections.map(([a, b]) => connectionKey(a, b)));
+  return (
+    edges.size >= 3 &&
+    path.length === edges.size + 1 &&
+    new Set(path.slice(0, -1)).size === edges.size &&
+    path
+      .slice(1)
+      .every((station, index) => edges.has(connectionKey(path[index], station)))
+  );
+}
+
 export async function createScenario(
   input: CreateScenarioRequest,
 ): Promise<void> {
@@ -138,6 +155,10 @@ export async function createScenario(
           normalLines,
           networkSegments,
         );
+        if (!isFullM3Ring(path, normalLines) && (!turns.start || !turns.end))
+          throw new InvalidScenarioData(
+            "A roundtrip requires a turnback at both ends.",
+          );
         for (const turn of [turns.start, turns.end]) {
           if (!turn?.extension) continue;
           const key = connectionKey(...turn.extension);
