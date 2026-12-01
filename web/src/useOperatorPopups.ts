@@ -16,8 +16,8 @@ export function useOperatorPopups(token: string) {
   const [lineGroup, setLineGroup] = useState<LineGroupLabel>(
     ownLineGroup ? LINE_GROUP_LABELS[ownLineGroup] : "M1/M2",
   );
-  // Status and Beskeder only make sense while a scenario is active, so the
-  // buttons are not drawn without one (the mock status list stays reachable).
+  // Status only makes sense while a scenario is active, so its button is not
+  // drawn without one (the mock status list stays reachable).
   const { activations } = useLiveData();
   // It follows the line group selected in the top bar, not the operator's own.
   const selectedGroup = lineGroupFromLabel(lineGroup);
@@ -25,12 +25,15 @@ export function useOperatorPopups(token: string) {
     (activation) => activation.lineGroup === selectedGroup,
   );
   const showStatus = mockStewardPositions || selectedGroupActive;
-  // The messages API is scoped to the line group in the operator's token (it
-  // takes no line group), so Beskeder is only offered on the own line group.
-  const showMessages = showStatus && ownLineGroup === selectedGroup;
-  // Beskeder is not drawn once the scenario stands down, so the panel unmounts
-  // before it can clear its own sessionStorage. Clear it here instead, when the
-  // own line group's activation ends or is replaced.
+  // Beskeder holds the global chat, which works without an active scenario
+  // (MET-A-032), so it is drawn without one; the station chats inside it still
+  // need one. The messages API is scoped to the line group in the operator's
+  // token (it takes no line group), so Beskeder is only offered on the own
+  // line group.
+  const showMessages = ownLineGroup === selectedGroup;
+  // Beskeder unmounts when another line group is selected, so the panel cannot
+  // always clear its own sessionStorage. Clear it here instead, when the own
+  // line group's activation ends or is replaced.
   const userId = userIdFromToken(token);
   const ownActivationId = activations.find(
     (activation) => activation.lineGroup === ownLineGroup,

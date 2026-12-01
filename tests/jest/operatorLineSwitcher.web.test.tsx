@@ -144,10 +144,11 @@ async function renderDashboard(token: string) {
   };
 }
 
-it("shows the Status and Beskeder buttons only while a scenario is active", async () => {
+it("shows Status only while a scenario is active, Beskeder also without one", async () => {
   mockActivations = [];
   const view = await renderDashboard(tokenFor("M1_M2"));
-  expect(view.popups()).toBe("none");
+  // Beskeder holds the global chat, which does not need a scenario.
+  expect(view.popups()).toBe("messages");
   mockActivations = [{ lineGroup: "M1_M2" }];
   await view.render();
   expect(view.popups()).toBe("status+messages");
@@ -157,7 +158,7 @@ it("shows the Status and Beskeder buttons only while a scenario is active", asyn
 it("offers Beskeder only on the operator's own line group", async () => {
   mockActivations = [{ lineGroup: "M3_M4" }];
   const view = await renderDashboard(tokenFor("M1_M2"));
-  expect(view.popups()).toBe("none");
+  expect(view.popups()).toBe("messages");
   const [, m3m4] = view.container.querySelectorAll<HTMLButtonElement>(
     ".operator-line-switcher button",
   );

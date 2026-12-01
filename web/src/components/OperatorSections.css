@@ -790,6 +790,11 @@ body {
 .operator-messages {
   position: relative;
 }
+/* Without an active scenario there is no Status button, so Beskeder (with the
+   global chat) takes the whole footer instead of leaving an empty half. */
+.operator-status-footer > .operator-messages:only-child {
+  grid-column: 1 / -1;
+}
 .operator-messages button,
 .operator-messages textarea {
   font: inherit;
