@@ -13,7 +13,7 @@ export interface UserUpdate {
    * At least 12 characters, at least one of them a digit.
    */
   password?: string;
-  role?: "STEWARD" | "OPERATOR" | "ADMIN";
+  role?: "STEWARD" | "OPERATOR" | "ADMIN" | "ANALYST";
   lineGroup?: "M1_M2" | "M3_M4";
   /**
    * true disables the account so it cannot sign in; false enables it again.
