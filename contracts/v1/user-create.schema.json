@@ -12,7 +12,7 @@
       "minLength": 12,
       "pattern": "[0-9]"
     },
-    "role": { "enum": ["STEWARD", "OPERATOR", "ADMIN"] },
+    "role": { "enum": ["STEWARD", "OPERATOR", "ADMIN", "ANALYST"] },
     "lineGroup": { "enum": ["M1_M2", "M3_M4"] }
   }
 }

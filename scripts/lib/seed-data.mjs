@@ -59,7 +59,9 @@ export function findSeedData(dir, scenariosDir, repoRoot = REPO_ROOT) {
   const hasShafts = existsSync(path.join(dir, SHAFTS_FILE));
   const folderExists = existsSync(scenariosDir);
   const scenarioFiles = folderExists
-    ? readdirSync(scenariosDir).filter(isScenarioFile).sort()
+    ? readdirSync(scenariosDir)
+        .filter(isScenarioFile)
+        .sort((a, b) => a.localeCompare(b))
     : [];
 
   let problem = null;

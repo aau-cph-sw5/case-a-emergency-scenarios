@@ -35,7 +35,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       # Runs under c8 only to collect raw coverage for the Coverage job.
       # Coverage from unit and integration tests is combined in that job.
@@ -106,7 +106,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       # The same file the local Docker databases run on first start.
       - name: Create the application role
@@ -167,7 +167,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Run Jest tests
         run: |
@@ -217,7 +217,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Download unit coverage
         id: unit_coverage
@@ -414,7 +414,7 @@ jobs:
 
       # The analyser resolves each tsconfig.json, and mobile extends one from expo.
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Download coverage
         uses: actions/download-artifact@v8
