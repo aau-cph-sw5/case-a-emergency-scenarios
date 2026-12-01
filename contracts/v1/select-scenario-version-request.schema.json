@@ -1,0 +1,10 @@
+{
+  "$id": "select-scenario-version-request.schema.json",
+  "title": "Select Scenario Version Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["expectedVersion"],
+  "properties": {
+    "expectedVersion": { "type": "string", "minLength": 1, "pattern": "\\S" }
+  }
+}

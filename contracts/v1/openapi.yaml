@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.14.0
+  version: 8.16.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -42,10 +42,9 @@ paths:
 
   /api/v1/scenarios:
     get:
-      summary: Get all scenarios of the user's line group
+      summary: Get scenarios available to the signed-in user
       description: >
-        Returns the scenarios in the signed-in user's own line group
-        (M1/M2 or M3/M4). Another line group's scenarios are not listed.
+        Admins see all scenarios. Other users see scenarios in their own line group.
       security:
         - bearerAuth: []
       responses:
@@ -54,9 +53,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "./scenario.schema.json"
+                $ref: "./scenario-list.schema.json"
         "401":
           description: Missing, invalid or expired bearer token
           content:
@@ -73,7 +70,9 @@ paths:
       description: >
         Admins create a scenario and its first version with operating patterns,
         station staffing and confirmed unavailable track segments. The entire
-        scenario is saved atomically.
+        scenario is saved atomically. A tosporsdrift pattern must either cover
+        the complete M3 ring or have a turnback at each end. Inferred turnback
+        segments must not be included among unavailable tracks.
       security:
         - bearerAuth: []
       requestBody:
@@ -101,6 +100,198 @@ paths:
           description: The user is not an admin
         "409":
           description: The scenario ID already exists
+
+  /api/v1/deleted-scenarios:
+    get:
+      summary: List deleted scenarios
+      description: Admins can view soft-deleted scenarios from both line groups.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Deleted scenarios
+          content:
+            application/json:
+              schema:
+                $ref: "./scenario-list.schema.json"
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+
+  /api/v1/scenarios/{scenarioId}/restore:
+    post:
+      summary: Restore a deleted scenario
+      description: Admins restore a soft-deleted scenario and its existing versions and coverage. No new version is created.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scenario restored
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId]
+                properties:
+                  scenarioId:
+                    type: string
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Deleted scenario not found
+
+  /api/v1/scenarios/{scenarioId}/versions:
+    get:
+      summary: List scenario versions
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Versions, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "./scenario-version-history.schema.json"
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario not found
+    post:
+      summary: Save a new scenario version
+      description: Admins edit the scenario name, DID, line colours, train limits and staffing. An optional source version may be used as the basis for a new version when its route and tracks match the current version. The name and coverage are shared across versions; expectedVersion prevents conflicting saves.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./update-scenario-request.schema.json"
+      responses:
+        "201":
+          description: New version created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId, version]
+                properties:
+                  scenarioId:
+                    type: string
+                  version:
+                    type: string
+        "400":
+          description: Invalid request or network references
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario not found
+        "409":
+          description: The scenario was changed while being edited
+
+  /api/v1/scenarios/{scenarioId}/versions/{versionId}:
+    get:
+      summary: Preview a historical scenario version
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Scenario with the requested version; name and coverage are shared across versions
+          content:
+            application/json:
+              schema:
+                $ref: "./scenario.schema.json"
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario version not found
+
+  /api/v1/scenarios/{scenarioId}/versions/{versionId}/select:
+    post:
+      summary: Select a historical version as the current version
+      description: The scenario name and coverage stay unchanged. Versions with different routes or tracks cannot be selected because coverage is shared. Active incidents retain their original version.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: versionId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./select-scenario-version-request.schema.json"
+      responses:
+        "200":
+          description: Current version selected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId, version]
+                properties:
+                  scenarioId:
+                    type: string
+                  version:
+                    type: string
+        "400":
+          description: Invalid request
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario version not found
+        "409":
+          description: Current version changed or the historical route is incompatible
 
   /api/v1/scenarios/{scenarioId}:
     get:
@@ -139,6 +330,37 @@ paths:
                   message: "Invalid or expired token"
         "404":
           description: Scenario not found, or it belongs to another line group
+
+    delete:
+      summary: Soft-delete a scenario
+      description: Admins hide a scenario while retaining its versions and history. Active scenarios cannot be deleted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scenarioId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Scenario hidden
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scenarioId]
+                properties:
+                  scenarioId:
+                    type: string
+        "401":
+          description: Missing or invalid authentication
+        "403":
+          description: The user is not an admin
+        "404":
+          description: Scenario not found
+        "409":
+          description: Scenario is active
 
   /api/v1/network:
     get:

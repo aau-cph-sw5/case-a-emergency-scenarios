@@ -11,7 +11,7 @@ await mkdir(outputDirectory, { recursive: true });
 
 const schemaFiles = (await readdir(schemaDirectory))
   .filter((file) => file.endsWith(".schema.json"))
-  .sort();
+  .sort((a, b) => a.localeCompare(b));
 
 for (const schemaFile of schemaFiles) {
   const output = await compileFromFile(join(schemaDirectory, schemaFile), {

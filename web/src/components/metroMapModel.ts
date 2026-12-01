@@ -10,7 +10,12 @@ import {
   scenarioLines,
 } from "../../../shared/scenario/map-lines";
 import type { Scenario } from "../../../shared/types/v1/scenario";
-import type { MapNetwork } from "../../../shared/network/network";
+import {
+  connectionKey,
+  type MapNetwork,
+} from "../../../shared/network/network";
+import { selectTurnbacks } from "../../../shared/network/turnbacks";
+import type { LineGroupLabel } from "../../../shared/auth/line-groups";
 import {
   IDLE_LINE,
   OPEN_LINE,
@@ -136,4 +141,71 @@ export function legendEntriesFor(
       a.label.localeCompare(b.label, "da", { numeric: true }),
     );
   return entries;
+}
+
+type MapTurnbacks = {
+  extensions: { from: string; toward: string; color: string }[];
+  crossovers: { stationA: string; stationB: string; color: string }[];
+};
+
+function addTurnback(
+  turn: NonNullable<ReturnType<typeof selectTurnbacks>["start"]>,
+  color: string,
+  result: MapTurnbacks,
+) {
+  const [stationA, stationB] = turn.crossover.between;
+  if (
+    !result.crossovers.some(
+      (item) => item.stationA === stationA && item.stationB === stationB,
+    )
+  )
+    result.crossovers.push({ stationA, stationB, color });
+  if (!turn.extension) return;
+  const [from, toward] = turn.extension;
+  if (
+    !result.extensions.some(
+      (item) =>
+        item.from === from && item.toward === toward && item.color === color,
+    )
+  )
+    result.extensions.push({ from, toward, color });
+}
+
+export function mapTurnbacks(
+  scenario: Scenario | null,
+  lineGroup: LineGroupLabel,
+  network: MapNetwork,
+  groupNetwork: Lines,
+  running: Lines,
+  routeColors: Record<string, string>,
+) {
+  const available = network.segments.filter(
+    (segment) =>
+      !(scenario?.covers ?? []).some(
+        (cover) =>
+          cover.trackNumber === segment.trackNumber &&
+          connectionKey(cover.stationA, cover.stationB) ===
+            connectionKey(segment.stationA, segment.stationB),
+      ),
+  );
+  const result: MapTurnbacks = { extensions: [], crossovers: [] };
+  const patterns =
+    scenario?.versions.find(
+      (version) => version.version === scenario.currentVersion,
+    )?.operatingPlan.patterns ?? [];
+  for (const line of running) {
+    const pattern = patterns.find((item) => item.did === line.name);
+    if (pattern?.operationType !== "ROUNDTRIP" || !line.connections.length)
+      continue;
+    const path = [
+      line.connections[0][0],
+      ...line.connections.map(([, station]) => station),
+    ];
+    const turns = selectTurnbacks(lineGroup, path, groupNetwork, available);
+    const color = routeColors[line.name];
+    for (const turn of [turns.start, turns.end]) {
+      if (turn) addTurnback(turn, color, result);
+    }
+  }
+  return result;
 }
