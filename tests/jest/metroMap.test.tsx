@@ -194,14 +194,33 @@ describe("MetroMap", () => {
     expect(strokes).toContain(mapLines[0].color);
     expect(strokes).toContain(mapLines[1].color);
     expect(screen.UNSAFE_queryAllByType(Line)).toHaveLength(64);
-    expect(screen.getByText("TEST")).toBeTruthy();
-    expect(screen.getByText("TEST-2")).toBeTruthy();
+    expect(screen.getByText("TEST · 1 tog")).toBeTruthy();
+    expect(screen.getByText("TEST-2 · 1 tog")).toBeTruthy();
     expect(markedDots().length).toBeGreaterThan(0);
     const fullView = viewBox();
     fireEvent.press(screen.getByText("Zoom ind"));
     expect(viewBox()).toBe(areaAroundStations(["ISB", "UNI"], 160));
     fireEvent.press(screen.getByText("Zoom ud"));
     expect(viewBox()).toBe(fullView);
+  });
+
+  it("shows the maximum number of trains next to each destination ID", () => {
+    const counted: Scenario = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern, index) => ({
+            ...pattern,
+            maximumTrains: [12, 0][index] ?? pattern.maximumTrains,
+          })),
+        },
+      })),
+    };
+    render(withScenario(counted.scenarioId, async () => counted, counted));
+    expect(screen.getByText("TEST · 12 tog")).toBeTruthy();
+    expect(screen.getByText("TEST-2 · 0 tog")).toBeTruthy();
   });
 
   it("draws the saved colour of each route when coloured by destination ID", () => {
