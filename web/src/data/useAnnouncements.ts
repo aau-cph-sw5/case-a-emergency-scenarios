@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { mergeAnnouncements as merged } from "../../../shared/announcements/validate";
 import type { Announcement } from "../../../shared/types/v1/announcement";
 import type { AnnouncementRequest } from "../../../shared/types/v1/announcement-request";
 import {
@@ -8,12 +9,6 @@ import {
   sendAnnouncement,
 } from "../announcements";
 import { useLiveContext } from "./liveData";
-
-function merged(current: Announcement[], added: Announcement[]) {
-  const byId = new Map(current.map((item) => [item.id, item]));
-  for (const item of added) byId.set(item.id, item);
-  return [...byId.values()].sort((a, b) => a.id - b.id);
-}
 
 // The line group's global chat. It does not depend on an active
 // scenario. It is fetched again on every (re)connect, and new announcements,
