@@ -4,12 +4,21 @@
 
 - Reject non-ring roundtrip patterns without a turnback at each end.
 
-## 8.14.0 - 2026-11-27
+## 8.15.0 - 2026-12-01
 
 - Check inferred turnback segments are available when creating roundtrip patterns.
 - Allow administrators to list, delete and restore inactive scenarios. Deleted scenarios are hidden from operators.
 - Allow administrators to save scenario edits as a new version.
 - Allow administrators to list, preview and select existing scenario versions.
+
+## 8.14.0 - 2026-11-30
+
+Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).
+
+- `role` in `login-response.schema.json` and `me.schema.json` can now be `ANALYST`.
+- `role` in `user.schema.json`, `user-create.schema.json` and `user-update.schema.json` can now be `ANALYST`.
+- Like the other users, an analyst belongs to one line group and only sees that line group's data.
+- `info.version` in `openapi.yaml` is now 8.14.0.
 
 ## 8.13.0 - 2026-11-24
 
