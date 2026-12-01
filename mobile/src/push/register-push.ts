@@ -3,7 +3,8 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { REQUEST_TIMEOUT_MS } from "../../../shared/http";
 import {
-  SCENARIO_CHANNEL_ID,
+  SCENARIO_END_CHANNEL_ID,
+  SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
 } from "../../../shared/push-channels";
 import type { PushTokenRequest } from "../../../shared/types/v1/push-token-request";
@@ -35,10 +36,7 @@ export async function registerPush(
     }),
   });
 
-  await Notifications.setNotificationChannelAsync(SCENARIO_CHANNEL_ID, {
-    name: "Scenarier",
-    importance: Notifications.AndroidImportance.HIGH,
-  });
+  await createScenarioChannels();
   await Notifications.setNotificationChannelAsync(STATION_CHANNEL_ID, {
     name: "Stationsbeskeder",
     importance: Notifications.AndroidImportance.HIGH,
@@ -70,6 +68,44 @@ export async function registerPush(
     throw new Error(`PUT /api/v1/me/push-token failed with ${response.status}`);
   }
   return pushToken;
+}
+
+// The channel before ADR 0016. Android keeps a channel's sound once it exists,
+// so the app deletes this one instead of changing it.
+const OLD_SCENARIO_CHANNEL_ID = "scenarios";
+
+// Vibration patterns in milliseconds: wait, vibrate, pause, vibrate, ...
+// A start is three long pulses, an end two short ones, so a steward can tell
+// them apart in a pocket (MET-A-033).
+const START_VIBRATION = [0, 800, 300, 800, 300, 800];
+const END_VIBRATION = [0, 250, 150, 250];
+
+// Scenario alarms play on the alarm stream, which silent mode does not mute
+// (ADR 0016). Android fixes a channel's sound when the channel is created, so
+// a new sound needs a new channel id. A sound file missing from the build
+// falls back to the default notification sound.
+async function createScenarioChannels(): Promise<void> {
+  const alarm = {
+    importance: Notifications.AndroidImportance.MAX,
+    enableVibrate: true,
+    audioAttributes: {
+      usage: Notifications.AndroidAudioUsage.ALARM,
+      contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+    },
+  };
+  await Notifications.setNotificationChannelAsync(SCENARIO_START_CHANNEL_ID, {
+    ...alarm,
+    name: "Scenarie startet",
+    sound: "scenario_start.mp3",
+    vibrationPattern: START_VIBRATION,
+  });
+  await Notifications.setNotificationChannelAsync(SCENARIO_END_CHANNEL_ID, {
+    ...alarm,
+    name: "Scenarie afsluttet",
+    sound: "scenario_end.mp3",
+    vibrationPattern: END_VIBRATION,
+  });
+  await Notifications.deleteNotificationChannelAsync(OLD_SCENARIO_CHANNEL_ID);
 }
 
 // Deletes this phone's FCM token. FCM then refuses pushes to it, and the
