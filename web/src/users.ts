@@ -9,6 +9,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   STEWARD: "Steward",
   OPERATOR: "Operatør",
   ADMIN: "Administrator",
+  ANALYST: "Analytiker",
 };
 
 function isUser(data: unknown): data is User {

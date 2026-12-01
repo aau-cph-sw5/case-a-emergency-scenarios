@@ -1,5 +1,14 @@
 # Scenario State Contract Changelog
 
+## 8.14.0 - 2026-11-30
+
+Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).
+
+- `role` in `login-response.schema.json` and `me.schema.json` can now be `ANALYST`.
+- `role` in `user.schema.json`, `user-create.schema.json` and `user-update.schema.json` can now be `ANALYST`.
+- Like the other users, an analyst belongs to one line group and only sees that line group's data.
+- `info.version` in `openapi.yaml` is now 8.14.0.
+
 ## 8.13.0 - 2026-11-24
 
 Additive. Steward phones register for push notifications (MET-A-018, ADR 0014).
