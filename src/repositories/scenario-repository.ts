@@ -2,6 +2,18 @@ import { getDatabase } from "../db/client.js";
 import type { Scenario } from "../../shared/types/v1/scenario.js";
 import type { ScenarioList } from "../../shared/types/v1/scenario-list.js";
 import type { LineGroup } from "../../shared/auth/line-groups.js";
+import type { ScenarioVersionHistory } from "../../shared/types/v1/scenario-version-history.js";
+
+export async function getScenarioVersions(
+  scenarioId: string,
+): Promise<ScenarioVersionHistory> {
+  return getDatabase()<ScenarioVersionHistory>`
+    SELECT v.id, v.version, v.revision, (v.id = s.current_version_id) AS "isCurrent"
+    FROM scenarios s JOIN scenario_versions v ON v.scenario_id = s.scenario_id
+    WHERE s.scenario_id = ${scenarioId} AND s.deleted_at IS NULL ORDER BY v.id DESC
+  `;
+}
+
 export async function getAllScenarios(
   lineGroup?: LineGroup,
   deleted = false,

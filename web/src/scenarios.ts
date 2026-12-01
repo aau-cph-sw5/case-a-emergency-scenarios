@@ -1,5 +1,5 @@
 import { REQUEST_TIMEOUT_MS } from "../../shared/http";
-import { ApiError } from "./get-json";
+import { ApiError, getJson } from "./get-json";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioList } from "../../shared/types/v1/scenario-list";
 
@@ -83,6 +83,18 @@ function isScenario(data: unknown): data is Scenario {
     typeof scenario.name === "string" &&
     typeof scenario.currentVersion === "string" &&
     Array.isArray(scenario.versions)
+  );
+}
+
+export function fetchScenarioVersion(
+  token: string,
+  scenarioId: string,
+  versionId: number,
+): Promise<Scenario> {
+  return getJson(
+    `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/versions/${versionId}`,
+    token,
+    isScenario,
   );
 }
 

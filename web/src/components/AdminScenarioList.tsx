@@ -5,23 +5,28 @@ import {
   type ScenarioSummary,
 } from "../scenarios";
 import { userMessage } from "../get-json";
+import { ScenarioVersionHistory } from "./ScenarioVersionHistory";
+import type { MapNetwork } from "../../../shared/network/network";
 
 export function AdminScenarioList({
   token,
   onEdit,
   onCreate,
   loadingEdit,
+  network,
 }: {
   token: string;
   onEdit: (scenarioId: string, versionId?: number) => void;
   onCreate: () => void;
   loadingEdit: boolean;
+  network: MapNetwork | null;
 }) {
   const [items, setItems] = useState<ScenarioSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [showDeleted, setShowDeleted] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     (showDeleted ? fetchDeletedScenarios : fetchScenarios)(
@@ -41,6 +46,7 @@ export function AdminScenarioList({
     if (deleted === showDeleted) return;
     setItems(null);
     setError(null);
+    setHistoryId(null);
     setShowDeleted(deleted);
   }
   async function remove(scenarioId: string, name: string) {
@@ -61,6 +67,7 @@ export function AdminScenarioList({
         (previous) =>
           previous?.filter((item) => item.scenarioId !== scenarioId) ?? null,
       );
+      setHistoryId(null);
     } catch {
       setError("Scenariet kunne ikke slettes. Prøv igen.");
     } finally {
@@ -105,6 +112,48 @@ export function AdminScenarioList({
         a.scenarioId.localeCompare(b.scenarioId, "da", { numeric: true })
       );
     });
+  const selectedScenario = items?.find((item) => item.scenarioId === historyId);
+  if (selectedScenario)
+    return (
+      <section className="admin-scenario-overview">
+        <button
+          className="admin-back"
+          type="button"
+          onClick={() => setHistoryId(null)}
+        >
+          ← Tilbage til scenarier
+        </button>
+        <div className="admin-scenario-heading">
+          <div>
+            <h1>{selectedScenario.name}</h1>
+            <p>
+              Scenarie-ID: {selectedScenario.scenarioId}
+              {selectedScenario.lineGroup
+                ? ` · ${selectedScenario.lineGroup.replace("_", "/")}`
+                : ""}
+            </p>
+          </div>
+        </div>
+        <ScenarioVersionHistory
+          token={token}
+          scenarioId={selectedScenario.scenarioId}
+          network={network}
+          onEditVersion={(versionId) =>
+            onEdit(selectedScenario.scenarioId, versionId)
+          }
+          onVersionSelected={(version) => {
+            setItems(
+              (previous) =>
+                previous?.map((item) =>
+                  item.scenarioId === selectedScenario.scenarioId
+                    ? { ...item, currentVersion: version }
+                    : item,
+                ) ?? null,
+            );
+          }}
+        />
+      </section>
+    );
   return (
     <section
       aria-label="Eksisterende scenarier"
@@ -204,6 +253,21 @@ export function AdminScenarioList({
                     </button>
                   ) : (
                     <>
+                      <button
+                        type="button"
+                        disabled={loadingEdit || removing !== null}
+                        aria-expanded={historyId === scenario.scenarioId}
+                        aria-label={`Vis scenarie ${scenario.name}`}
+                        onClick={() =>
+                          setHistoryId(
+                            historyId === scenario.scenarioId
+                              ? null
+                              : scenario.scenarioId,
+                          )
+                        }
+                      >
+                        Vis scenarie
+                      </button>
                       <button
                         type="button"
                         className="admin-scenario-edit"

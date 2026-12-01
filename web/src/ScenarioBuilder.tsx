@@ -163,9 +163,10 @@ export function ScenarioBuilder({
             {loadingEdit && <p role="status">Åbner scenarie…</p>}
             <AdminScenarioList
               token={token}
-              onEdit={(id) => void beginEdit(id)}
+              onEdit={(id, versionId) => void beginEdit(id, versionId)}
               onCreate={() => navigate("group")}
               loadingEdit={loadingEdit}
+              network={network}
             />
           </section>
         </div>

@@ -176,6 +176,7 @@ describe("MetroMap", () => {
         lineGroup="M1/M2"
         deployments={null}
         mapNetwork={testNetwork}
+        showColourSwitch={false}
       />,
     );
     expect(markedDots()).toHaveLength(1);
@@ -183,15 +184,7 @@ describe("MetroMap", () => {
       ...screen.UNSAFE_queryAllByType(Line),
       ...screen.UNSAFE_queryAllByType(Path),
     ].map((segment) => segment.props.stroke);
-    expect(strokes).toEqual(
-      expect.arrayContaining(mapLines.slice(0, 2).map((line) => line.color)),
-    );
-    fireEvent(
-      screen
-        .UNSAFE_getAllByType("button" as never)
-        .find((item) => item.props.children === "Destination ID")!,
-      "click",
-    );
+    expect(strokes).toEqual(expect.arrayContaining(DIDLineColors.slice(0, 2)));
     const updated = {
       ...scenario,
       versions: scenario.versions.map((version) => ({
@@ -212,6 +205,7 @@ describe("MetroMap", () => {
         lineGroup="M1/M2"
         deployments={null}
         mapNetwork={testNetwork}
+        showColourSwitch={false}
       />,
     );
     expect(

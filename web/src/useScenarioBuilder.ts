@@ -33,7 +33,7 @@ import {
   type Route,
 } from "./admin-routes";
 import { selectTurnbacks } from "../../shared/network/turnbacks";
-import { fetchScenario } from "./scenarios";
+import { fetchScenario, fetchScenarioVersion } from "./scenarios";
 import { routeColors } from "./admin-line-colors";
 import type { LineGroupLabel } from "../../shared/auth/line-groups";
 
@@ -650,7 +650,7 @@ export function useScenarioBuilder(token: string) {
     } else go();
   }
 
-  async function beginEdit(id: string) {
+  async function beginEdit(id: string, versionId?: number) {
     if (!network || network.incomplete || loadingEdit) {
       setEditError("Metronetværket er ikke klar. Prøv igen.");
       return;
@@ -659,7 +659,10 @@ export function useScenarioBuilder(token: string) {
     setEditError(null);
     try {
       const scenario = await fetchScenario(token, id);
-      const source = scenario;
+      const source =
+        versionId === undefined
+          ? scenario
+          : await fetchScenarioVersion(token, id, versionId);
       const version = source.versions.find(
         (item) => item.version === source.currentVersion,
       );
@@ -758,6 +761,7 @@ export function useScenarioBuilder(token: string) {
         scenarioId: scenario.scenarioId,
         expectedVersion: scenario.currentVersion,
         sourceVersion: source.currentVersion,
+        ...(versionId !== undefined && { sourceVersionId: versionId }),
         coveredSegments: scenario.covers ?? [],
         baseline: scenarioSnapshot(
           scenario.scenarioId,

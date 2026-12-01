@@ -152,8 +152,10 @@ function MapBody({
   onColourBy,
   zoomedInto,
   onZoomedInto,
+  showColourSwitch,
 }: MapProps & {
   mapNetwork: MapNetwork;
+  showColourSwitch: boolean;
   colourBy: ColourBy;
   onColourBy: (mode: ColourBy) => void;
   zoomedInto: string | null;
@@ -230,6 +232,7 @@ function MapBody({
       )}
       {scenarioId !== null && running.length > 0 && (
         <Legend
+          showColourSwitch={showColourSwitch}
           colourBy={colourBy}
           onColourBy={onColourBy}
           entries={legendEntriesFor(
@@ -295,7 +298,8 @@ export function ScenarioMapView({
   lineGroup,
   deployments,
   mapNetwork,
-}: MapProps & { mapNetwork: MapNetwork }) {
+  showColourSwitch = true,
+}: MapProps & { mapNetwork: MapNetwork; showColourSwitch?: boolean }) {
   const [zoomedInto, setZoomedInto] = useState<string | null>(null);
   const [colourBy, setColourBy] = useState<ColourBy>("line");
   return (
@@ -305,7 +309,8 @@ export function ScenarioMapView({
       scenario={scenario}
       lineGroup={lineGroup}
       deployments={deployments}
-      colourBy={colourBy}
+      colourBy={showColourSwitch ? colourBy : "did"}
+      showColourSwitch={showColourSwitch}
       onColourBy={setColourBy}
       zoomedInto={zoomedInto}
       onZoomedInto={setZoomedInto}
