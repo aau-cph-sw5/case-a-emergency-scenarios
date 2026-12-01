@@ -129,10 +129,33 @@ const weekdays = [
   ["søn", "Søndag"],
 ] as const;
 
+// Existing scenarios can use English abbreviations and hyphens as well as the
+// Danish labels used by the editor. Keep unknown values visible to the user.
+export function staffingDayParts(pattern: string): [string, string] {
+  const names: Record<string, string> = {
+    mon: "man",
+    tue: "tir",
+    tues: "tir",
+    wed: "ons",
+    thu: "tor",
+    thur: "tor",
+    thurs: "tor",
+    fri: "fre",
+    sat: "lør",
+    sun: "søn",
+  };
+  const [from = "", to = ""] = pattern
+    .toLocaleLowerCase("da")
+    .split(/[–—-]/)
+    .map((item) => item.trim());
+  return [names[from] ?? from, names[to] ?? to];
+}
+
 export function validStaffingDays(pattern: string): boolean {
-  const [from, to, extra] = pattern.toLocaleLowerCase("da").split("–");
+  const parts = pattern.split(/[–—-]/);
+  const [from, to] = staffingDayParts(pattern);
   return (
-    extra === undefined &&
+    parts.length === 2 &&
     weekdays.some(([day]) => day === from) &&
     weekdays.some(([day]) => day === to)
   );
@@ -213,7 +236,7 @@ export function WeekdaySelect({
             selected ? "admin-station-value" : "admin-station-placeholder"
           }
         >
-          {selected?.[1] ?? "Vælg dag"}
+          {selected?.[1] ?? (value || "Vælg dag")}
         </span>
         <span className="admin-station-chevron" aria-hidden="true" />
       </button>

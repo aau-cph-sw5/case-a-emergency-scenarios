@@ -2120,6 +2120,7 @@ body {
   gap: 8px;
 }
 .auth-notice button {
+  min-height: 44px;
   padding: 8px 16px;
   border: 1px solid var(--operator-ink);
   border-radius: var(--operator-radius-control);

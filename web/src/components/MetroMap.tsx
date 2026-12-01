@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import MapRender from "../../../shared/MapRenderer";
-import { colors as theme } from "../../../shared/Theme";
+import { colors as theme, text } from "../../../shared/Theme";
 import { LINE_GROUP_LINES } from "../../../shared/auth/line-groups";
 import {
   affectedStretchAsMapLine,
@@ -22,6 +22,7 @@ import {
   buildMapLines,
   closedStretchLine,
   legendEntriesFor,
+  mapTurnbacks,
   routeColorMap,
   type ColourBy,
 } from "./metroMapModel";
@@ -100,6 +101,7 @@ function MapCanvas({
   routeColors,
   groupStations,
   viewBox,
+  turnbacks,
 }: {
   scenario: Scenario | null;
   lineGroup: string;
@@ -109,6 +111,7 @@ function MapCanvas({
   routeColors: Record<string, string>;
   groupStations: Set<string>;
   viewBox: string | undefined;
+  turnbacks: ReturnType<typeof mapTurnbacks>;
 }) {
   return (
     <ZoomFrame viewBox={viewBox}>
@@ -131,6 +134,8 @@ function MapCanvas({
           stationCoverage={view.stationCoverage}
           highlightColor={theme.requiredStation}
           blockedTracks={scenario?.covers ?? []}
+          crossovers={scenario ? turnbacks.crossovers : undefined}
+          turnbackExtensions={turnbacks.extensions}
         />
       )}
     </ZoomFrame>
@@ -147,8 +152,10 @@ function MapBody({
   onColourBy,
   zoomedInto,
   onZoomedInto,
+  showColourSwitch,
 }: MapProps & {
   mapNetwork: MapNetwork;
+  showColourSwitch: boolean;
   colourBy: ColourBy;
   onColourBy: (mode: ColourBy) => void;
   zoomedInto: string | null;
@@ -165,6 +172,14 @@ function MapBody({
     colourBy,
   );
 
+  const turnbacks = mapTurnbacks(
+    scenario,
+    lineGroup,
+    mapNetwork,
+    groupNetwork,
+    running,
+    routeColors,
+  );
   const groupStations = new Set([
     ...groupNetwork.flatMap((line) => line.connections.flat()),
     ...groupLines.flatMap((line) => line.connections.flat()),
@@ -202,14 +217,22 @@ function MapBody({
         routeColors={routeColors}
         groupStations={groupStations}
         viewBox={(zoomedIn ? view.viewBox : undefined) ?? groupViewBox}
+        turnbacks={turnbacks}
       />
 
       <MapAlerts
         incomplete={Boolean(mapNetwork.incomplete)}
         missingRoutes={lines.missingRoutes}
       />
+      {turnbacks.extensions.length > 0 && (
+        <Text style={text.small}>
+          Vending er beregnet automatisk. Kontrollér, at sporskiftet kan
+          benyttes.
+        </Text>
+      )}
       {scenarioId !== null && running.length > 0 && (
         <Legend
+          showColourSwitch={showColourSwitch}
           colourBy={colourBy}
           onColourBy={onColourBy}
           entries={legendEntriesFor(
@@ -247,9 +270,6 @@ export function MetroMap({
   const scenario =
     previewScenario === undefined ? loadedScenario : previewScenario;
 
-  // Each scenario starts with its whole line group in view.
-  const [zoomedInto, setZoomedInto] = useState<string | null>(null);
-  const [colourBy, setColourBy] = useState<ColourBy>("line");
   const { network: mapNetwork, error: networkError, retry } = useNetwork(token);
   if (networkError)
     return (
@@ -262,13 +282,35 @@ export function MetroMap({
     );
   if (!mapNetwork) return <Text>Indlæser metronetværk…</Text>;
   return (
+    <ScenarioMapView
+      mapNetwork={mapNetwork}
+      scenarioId={scenarioId}
+      scenario={scenario}
+      lineGroup={lineGroup}
+      deployments={deployments}
+    />
+  );
+}
+
+export function ScenarioMapView({
+  scenario,
+  scenarioId,
+  lineGroup,
+  deployments,
+  mapNetwork,
+  showColourSwitch = true,
+}: MapProps & { mapNetwork: MapNetwork; showColourSwitch?: boolean }) {
+  const [zoomedInto, setZoomedInto] = useState<string | null>(null);
+  const [colourBy, setColourBy] = useState<ColourBy>("line");
+  return (
     <MapBody
       mapNetwork={mapNetwork}
       scenarioId={scenarioId}
       scenario={scenario}
       lineGroup={lineGroup}
       deployments={deployments}
-      colourBy={colourBy}
+      colourBy={showColourSwitch ? colourBy : "did"}
+      showColourSwitch={showColourSwitch}
       onColourBy={setColourBy}
       zoomedInto={zoomedInto}
       onZoomedInto={setZoomedInto}

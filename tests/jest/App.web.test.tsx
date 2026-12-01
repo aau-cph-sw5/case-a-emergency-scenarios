@@ -165,6 +165,17 @@ describe("operator app session states", () => {
     await act(async () => container.querySelector("button")?.click());
     expect(signOut).toHaveBeenCalled();
   });
+  it("tells a steward that the web app is not for their account", async () => {
+    setSession({
+      status: "signed-in",
+      session: { ...session, role: "STEWARD" },
+    });
+    await showApp();
+    expect(container.querySelector(".auth-notice")?.textContent).toBe(
+      "Denne konto har ikke adgang til webappen.",
+    );
+    expect(container.textContent).not.toContain("Operator log ud");
+  });
 });
 
 describe("analyst web app", () => {

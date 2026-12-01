@@ -20,11 +20,18 @@ describe("scenario staffing editor", () => {
   let container: HTMLDivElement;
   const onSave = jest.fn<() => void>();
   const onBack = jest.fn<() => void>();
-  function View({ initial = [] }: { initial?: StationStaffing[] }) {
+  function View({
+    initial = [],
+    editingScenario = false,
+  }: {
+    initial?: StationStaffing[];
+    editingScenario?: boolean;
+  }) {
     const [staffing, setStaffing] = useState(initial);
     const [id, setId] = useState("");
     return (
       <ScenarioStaffing
+        editingScenario={editingScenario}
         stations={["VAN", "FL"]}
         stationNames={{ VAN: "Vanløse" }}
         stoppingStations={["VAN"]}
@@ -81,6 +88,21 @@ describe("scenario staffing editor", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
+  it.each([false, true])(
+    "places the back button above the heading (editing: %s)",
+    async (editingScenario) => {
+      await act(async () =>
+        root.render(<View editingScenario={editingScenario} />),
+      );
+      const sidebar = container.querySelector(".admin-staffing-sidebar")!;
+      const back = button("Tilbage til linjer");
+      expect(sidebar.firstElementChild).toBe(back);
+      expect(back.className).toBe("admin-back");
+      expect(sidebar.children[1].tagName).toBe("H1");
+      await act(async () => back.click());
+      expect(onBack).toHaveBeenCalledTimes(1);
+    },
+  );
   it("adds, edits and removes staffing without changing other stations", async () => {
     await act(async () => root.render(<View />));
     expect(container.textContent).toContain("Ingen stationer valgt endnu");

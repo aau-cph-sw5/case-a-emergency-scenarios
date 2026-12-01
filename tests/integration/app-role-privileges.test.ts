@@ -49,7 +49,7 @@ const expected: Record<string, string[]> = {
   station_requirements: ["SELECT", "INSERT"],
   staffing_windows: ["SELECT", "INSERT"],
   actions: ["SELECT", "INSERT"],
-  passenger_information: ["SELECT"],
+  passenger_information: ["SELECT", "INSERT"],
   station_messages: ["SELECT", "INSERT"],
   announcements: ["SELECT", "INSERT"],
 };

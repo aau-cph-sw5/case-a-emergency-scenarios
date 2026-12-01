@@ -162,10 +162,12 @@ function inSlot(node: ReactNode, slot: HTMLElement | null) {
 }
 
 export function Legend({
+  showColourSwitch = true,
   colourBy,
   onColourBy,
   entries,
 }: {
+  showColourSwitch?: boolean;
   colourBy: ColourBy;
   onColourBy: (mode: ColourBy) => void;
   entries: { label: string; color: string }[];
@@ -181,10 +183,11 @@ export function Legend({
         gap: spacing.s6,
       }}
     >
-      {inSlot(
-        <ColourSwitch colourBy={colourBy} onChange={onColourBy} />,
-        colourSlot,
-      )}
+      {showColourSwitch &&
+        inSlot(
+          <ColourSwitch colourBy={colourBy} onChange={onColourBy} />,
+          colourSlot,
+        )}
       <Text style={text.small}>{title}:</Text>
       <View style={{ flexDirection: "row", gap: spacing.s8, flexWrap: "wrap" }}>
         {entries.map((entry) => (
