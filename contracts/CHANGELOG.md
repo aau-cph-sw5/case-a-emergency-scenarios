@@ -1,5 +1,9 @@
 # Scenario State Contract Changelog
 
+## 8.16.0 - 2026-12-01
+
+- Reject non-ring roundtrip patterns without a turnback at each end.
+
 ## 8.14.0 - 2026-11-27
 
 - Check inferred turnback segments are available when creating roundtrip patterns.

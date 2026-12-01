@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.14.0
+  version: 8.16.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -70,8 +70,9 @@ paths:
       description: >
         Admins create a scenario and its first version with operating patterns,
         station staffing and confirmed unavailable track segments. The entire
-        scenario is saved atomically. For tosporsdrift patterns, inferred
-        turnback segments must not be included among unavailable tracks.
+        scenario is saved atomically. A tosporsdrift pattern must either cover
+        the complete M3 ring or have a turnback at each end. Inferred turnback
+        segments must not be included among unavailable tracks.
       security:
         - bearerAuth: []
       requestBody:
