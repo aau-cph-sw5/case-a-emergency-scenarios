@@ -59,6 +59,8 @@ export function OperatorMessagePanel({
   testNotificationCount,
   open: controlledOpen,
   onOpenChange,
+  chatDraft = null,
+  onChatDraftSent,
 }: {
   token: string;
   lineGroup: LineGroup | null;
@@ -66,6 +68,9 @@ export function OperatorMessagePanel({
   // See useControllableOpen.
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // Text that opens global chat with it in the composer, ready to edit or send.
+  chatDraft?: string | null;
+  onChatDraftSent?: () => void;
 }) {
   const { activations, isConnected } = useLiveData();
   const activation = activations.find(
@@ -120,6 +125,8 @@ export function OperatorMessagePanel({
           activation={activation}
           testNotificationCount={testNotificationCount}
           shell={shellProps}
+          chatDraft={chatDraft}
+          onChatDraftSent={onChatDraftSent}
         />
       ) : (
         // Global chat still works here: it does not need an active scenario.
@@ -127,11 +134,34 @@ export function OperatorMessagePanel({
           token={token}
           canSend={isConnected}
           shell={shellProps}
+          chatDraft={chatDraft}
+          onChatDraftSent={onChatDraftSent}
           notice="Intet aktivt scenarie."
         />
       )}
     </div>
   );
+}
+
+type ChatDraftProps = {
+  chatDraft: string | null;
+  onChatDraftSent?: () => void;
+};
+
+// A new draft switches the panel to global chat, where the composer shows it.
+function useDraftOpensGlobalChat(
+  chatDraft: string | null,
+  setGlobalChat: (value: boolean) => void,
+  setShowSaved: (value: boolean) => void,
+) {
+  const [seenDraft, setSeenDraft] = useState(chatDraft);
+  if (chatDraft !== seenDraft) {
+    setSeenDraft(chatDraft);
+    if (chatDraft !== null) {
+      setGlobalChat(true);
+      setShowSaved(false);
+    }
+  }
 }
 
 type ShellProps = {
@@ -226,14 +256,17 @@ function ClosedPanel({
   canSend,
   shell,
   notice,
+  chatDraft,
+  onChatDraftSent,
 }: {
   token: string;
   canSend: boolean;
   shell: ShellProps;
   notice: string;
-}) {
+} & ChatDraftProps) {
   const [showSaved, setShowSaved] = useState(false);
-  const [globalChat, setGlobalChat] = useState(false);
+  const [globalChat, setGlobalChat] = useState(chatDraft !== null);
+  useDraftOpensGlobalChat(chatDraft, setGlobalChat, setShowSaved);
 
   return (
     <MessagePanelShell shell={shell} unreadCount={0}>
@@ -262,7 +295,12 @@ function ClosedPanel({
         </nav>
         <div className="operator-thread">
           {globalChat ? (
-            <GlobalChat token={token} canSend={canSend} />
+            <GlobalChat
+              token={token}
+              canSend={canSend}
+              draft={chatDraft}
+              onSent={onChatDraftSent}
+            />
           ) : showSaved ? (
             <>
               <h3>Gemte beskeder</h3>
@@ -291,17 +329,20 @@ function ActiveMessages({
   activation,
   testNotificationCount,
   shell,
+  chatDraft,
+  onChatDraftSent,
 }: {
   token: string;
   storageKey: string | null;
   activation: ScenarioState;
   testNotificationCount?: number;
   shell: ShellProps;
-}) {
+} & ChatDraftProps) {
   const { isConnected } = useLiveData();
   const [station, setStation] = useState<string | null>(null);
   const [showSaved, setShowSaved] = useState(false);
-  const [globalChat, setGlobalChat] = useState(false);
+  const [globalChat, setGlobalChat] = useState(chatDraft !== null);
+  useDraftOpensGlobalChat(chatDraft, setGlobalChat, setShowSaved);
   const [messageState, setMessageState] = useState(() =>
     loadMessageSession(storageKey, activation.activationId),
   );
@@ -381,6 +422,7 @@ function ActiveMessages({
         token={token}
         canSend={isConnected}
         shell={shell}
+        chatDraft={null}
         notice="Scenariet er afsluttet. Samtalerne er lukket."
       />
     );
@@ -542,7 +584,12 @@ function ActiveMessages({
         </nav>
         <div className="operator-thread">
           {globalChat ? (
-            <GlobalChat token={token} canSend={isConnected} />
+            <GlobalChat
+              token={token}
+              canSend={isConnected}
+              draft={chatDraft}
+              onSent={onChatDraftSent}
+            />
           ) : showSaved ? (
             <>
               <h3>Gemte beskeder</h3>

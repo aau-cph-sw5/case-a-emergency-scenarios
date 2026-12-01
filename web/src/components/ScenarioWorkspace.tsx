@@ -13,6 +13,7 @@ export function ScenarioWorkspace({
   selectedId,
   lineGroup,
   onSelect,
+  onActivated,
   statusBar,
   statusPopup,
   messagePanel,
@@ -21,6 +22,7 @@ export function ScenarioWorkspace({
   selectedId: string | null;
   lineGroup: LineGroupLabel;
   onSelect: (id: string | null) => void;
+  onActivated?: (scenarioId: string, name: string) => void;
   statusBar?: ReactNode;
   statusPopup?: ReactNode;
   messagePanel?: ReactNode;
@@ -44,7 +46,7 @@ export function ScenarioWorkspace({
             token={token}
             selectedId={selectedId}
             onSelect={onSelect}
-            onActivated={() => {}}
+            onActivated={onActivated ?? (() => {})}
             previewReady={scenario !== null}
             summary={statusBar}
           />

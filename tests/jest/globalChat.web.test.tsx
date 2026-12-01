@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import type { Announcement } from "../../shared/types/v1/announcement";
 import { GlobalChat } from "../../web/src/components/GlobalChat";
 import { OperatorMessagePanel } from "../../web/src/components/OperatorMessagePanel";
+import { scenarioStartDraft } from "../../web/src/scenario-draft";
 
 // A minimal socket: the tests call emit() to play the server.
 const listeners = new Map<string, Set<(payload?: unknown) => void>>();
@@ -192,4 +193,66 @@ it("offers global chat in the message panel without an active scenario", async (
   expect(container.querySelector("h3")?.textContent).toBe("Global chat");
   expect(texts()).toHaveLength(2);
   expect(sendButton()).toBeTruthy();
+});
+
+it("drafts a scenario start message that names the scenario", () => {
+  expect(scenarioStartDraft("Signalfejl Nørreport")).toBe(
+    "Scenariet “Signalfejl Nørreport” er aktiveret. Følg instruktionerne for jeres station.",
+  );
+});
+
+it("puts a draft in the composer, and sends the text as the operator edited it", async () => {
+  const onSent = jest.fn();
+  await act(async () =>
+    root.render(
+      <GlobalChat
+        token="t"
+        canSend
+        draft="Scenarie startet."
+        onSent={onSent}
+      />,
+    ),
+  );
+  expect(container.querySelector("textarea")!.value).toBe("Scenarie startet.");
+
+  await type("Scenarie startet. Mød op på jeres station.");
+  await act(async () => sendButton().click());
+
+  const post = fetchMock.mock.calls.find(
+    ([, init]) => init?.method === "POST",
+  )!;
+  expect(JSON.parse(String(post[1]?.body)).text).toBe(
+    "Scenarie startet. Mød op på jeres station.",
+  );
+  expect(onSent).toHaveBeenCalledTimes(1);
+});
+
+it("sends nothing until the operator presses send", async () => {
+  await act(async () =>
+    root.render(<GlobalChat token="t" canSend draft="Scenarie startet." />),
+  );
+  expect(
+    fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(0);
+});
+
+it("opens global chat in the message panel when a draft arrives", async () => {
+  const draft = scenarioStartDraft("Signalfejl");
+  function panel(chatDraft: string | null) {
+    return (
+      <OperatorMessagePanel
+        token="t"
+        lineGroup="M1_M2"
+        open
+        chatDraft={chatDraft}
+      />
+    );
+  }
+  await act(async () => root.render(panel(null)));
+  expect(container.textContent).toContain("Intet aktivt scenarie.");
+
+  await act(async () => root.render(panel(draft)));
+
+  expect(container.querySelector("h3")?.textContent).toBe("Global chat");
+  expect(container.querySelector("textarea")!.value).toBe(draft);
 });

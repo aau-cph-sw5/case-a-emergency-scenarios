@@ -27,15 +27,25 @@ jest.mock("../../web/src/components/ScenarioWorkspace", () => ({
     lineGroup,
     statusPopup,
     messagePanel,
+    onActivated,
   }: {
     lineGroup: string;
+    onActivated?: (scenarioId: string, name: string) => void;
     statusPopup?:
       | false
       | ReactElement<{
           testNotificationCount?: number;
           onOpen?: () => void;
         }>;
-    messagePanel?: false | ReactElement<{ testNotificationCount?: number }>;
+    messagePanel?:
+      | false
+      | ReactElement<{
+          testNotificationCount?: number;
+          open?: boolean;
+          onOpenChange?: (open: boolean) => void;
+          chatDraft?: string | null;
+          onChatDraftSent?: () => void;
+        }>;
   }) => (
     <>
       <div data-testid="line-group">{lineGroup}</div>
@@ -54,6 +64,33 @@ jest.mock("../../web/src/components/ScenarioWorkspace", () => ({
         onClick={statusPopup ? statusPopup.props.onOpen : undefined}
       >
         Open Status
+      </button>
+      <button
+        type="button"
+        data-testid="activate"
+        onClick={() => onActivated?.("DEMO-001", "Signalfejl")}
+      >
+        Activate
+      </button>
+      <p data-testid="messages-open">
+        {messagePanel ? String(messagePanel.props.open) : "hidden"}
+      </p>
+      <p data-testid="chat-draft">
+        {messagePanel ? (messagePanel.props.chatDraft ?? "none") : "hidden"}
+      </p>
+      <button
+        type="button"
+        data-testid="draft-sent"
+        onClick={messagePanel ? messagePanel.props.onChatDraftSent : undefined}
+      >
+        Sent
+      </button>
+      <button
+        type="button"
+        data-testid="close-messages"
+        onClick={() => messagePanel && messagePanel.props.onOpenChange?.(false)}
+      >
+        Close
       </button>
     </>
   ),
@@ -184,5 +221,44 @@ it("clears the Beskeder sessionStorage when the own scenario stands down", async
   await view.render();
   expect(view.popups()).toBe("none");
   expect(sessionStorage.getItem("metro-station-messages:1:7")).toBeNull();
+  await view.unmount();
+});
+
+it("opens Beskeder with a drafted global chat message when a scenario starts", async () => {
+  mockActivations = [];
+  const view = await renderDashboard(tokenFor("M1_M2"));
+  const byId = (id: string) =>
+    view.container.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+  expect(byId("messages-open").textContent).toBe("false");
+
+  await act(async () => byId("activate").click());
+  expect(byId("messages-open").textContent).toBe("true");
+  expect(byId("chat-draft").textContent).toBe(
+    "Scenariet “Signalfejl” er aktiveret. Følg instruktionerne for jeres station.",
+  );
+
+  // Sending or closing the panel drops the draft.
+  await act(async () => byId("draft-sent").click());
+  expect(byId("chat-draft").textContent).toBe("none");
+  await act(async () => byId("activate").click());
+  await act(async () => byId("close-messages").click());
+  expect(byId("messages-open").textContent).toBe("false");
+  expect(byId("chat-draft").textContent).toBe("none");
+  await view.unmount();
+});
+
+it("does not draft a message when Beskeder is hidden for the line group", async () => {
+  mockActivations = [];
+  const view = await renderDashboard(tokenFor("M1_M2"));
+  const [, m3m4] = view.container.querySelectorAll<HTMLButtonElement>(
+    ".operator-line-switcher button",
+  );
+  await act(async () => m3m4.click());
+  await act(async () =>
+    view.container
+      .querySelector<HTMLElement>('[data-testid="activate"]')!
+      .click(),
+  );
+  expect(view.popups()).toBe("none");
   await view.unmount();
 });
