@@ -20,6 +20,7 @@ export type MapRouteStop = {
 
 export type MapOperatingPattern = {
   did: string;
+  routeCode?: string;
   trackNumber: number;
   // Optional: the steward's offline copy keeps only what the map draws.
   maximumTrains?: number;
@@ -50,13 +51,14 @@ export type ScenarioLinesResult = {
   trainCounts: Record<string, number>;
   // Seconds between trains per DID, for the DIDs that have one.
   headways: Record<string, number>;
+  routeCodes: Record<string, string>;
 };
 
 // One value per DID, leaving out the patterns that do not have it.
-function perDid(
+function perDid<T>(
   patterns: readonly MapOperatingPattern[],
-  value: (pattern: MapOperatingPattern) => number | undefined,
-): Record<string, number> {
+  value: (pattern: MapOperatingPattern) => T | undefined,
+): Record<string, T> {
   return Object.fromEntries(
     patterns.flatMap((pattern) => {
       const found = value(pattern);
@@ -140,6 +142,7 @@ export function scenarioLines(
       missingRoutes: false,
       trainCounts: {},
       headways: {},
+      routeCodes: {},
     };
   }
 
@@ -179,5 +182,6 @@ export function scenarioLines(
     missingRoutes: missingRoutes || routes.length === 0,
     trainCounts: perDid(patterns, (pattern) => pattern.maximumTrains),
     headways: perDid(patterns, (pattern) => pattern.headwaySeconds),
+    routeCodes: perDid(patterns, (pattern) => pattern.routeCode),
   };
 }

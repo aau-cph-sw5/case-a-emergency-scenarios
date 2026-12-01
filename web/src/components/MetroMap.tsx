@@ -50,7 +50,17 @@ type MapLines = {
   routeColors: Record<string, string>;
   trainCounts: Record<string, number>;
   headways: Record<string, number>;
+  routeCodes: Record<string, string>;
 };
+
+function operationText(trains?: number, headway?: number): string {
+  return [
+    trains === undefined ? "" : `${trains} tog`,
+    headway === undefined ? "" : `${headway} sekunder headway`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 // Without a scenario, the map draws the line group's network in line colours.
 function networkLines(groupNetwork: MapNetwork["lines"]): MapLines {
@@ -66,6 +76,7 @@ function networkLines(groupNetwork: MapNetwork["lines"]): MapLines {
     ),
     trainCounts: {},
     headways: {},
+    routeCodes: {},
   };
 }
 
@@ -101,6 +112,7 @@ function scenarioMapLines(
     },
     trainCounts: result?.trainCounts ?? {},
     headways: result?.headways ?? {},
+    routeCodes: result?.routeCodes ?? {},
   };
 }
 
@@ -208,6 +220,7 @@ export function MetroMap({
     routeColors,
     trainCounts,
     headways,
+    routeCodes,
   } =
     scenarioId === null
       ? networkLines(groupNetwork)
@@ -332,16 +345,16 @@ export function MetroMap({
 
       {scenarioId !== null && runningLines.length > 0 && (
         <View
-          accessibilityLabel="Destination IDs"
+          accessibilityLabel="Drift"
           style={{ marginLeft: 8, flexDirection: "column", gap: 6 }}
         >
           {colourSlot ? createPortal(colourSwitch, colourSlot) : colourSwitch}
-          <Text style={text.small}>Destination IDs:</Text>
-          <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+          <Text style={[text.small, { fontWeight: "700" }]}>Drift</Text>
+          <View style={{ flexDirection: "column", gap: 4 }}>
             {runningLines.map((line) => (
               <View
                 key={line.name}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+                style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
               >
                 <View
                   style={{
@@ -351,14 +364,14 @@ export function MetroMap({
                     backgroundColor: routeColors[line.name],
                   }}
                 />
+                <Text style={[text.small, { minWidth: 64 }]}>
+                  {routeCodes[line.name] ?? ""}
+                </Text>
+                <Text style={[text.small, { minWidth: 72 }]}>
+                  DID {line.name}
+                </Text>
                 <Text style={text.small}>
-                  {line.name}
-                  {trainCounts[line.name] === undefined
-                    ? ""
-                    : ` · ${trainCounts[line.name]} tog`}
-                  {headways[line.name] === undefined
-                    ? ""
-                    : ` · ${headways[line.name]} s headway`}
+                  {operationText(trainCounts[line.name], headways[line.name])}
                 </Text>
               </View>
             ))}

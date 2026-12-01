@@ -194,8 +194,8 @@ describe("MetroMap", () => {
     expect(strokes).toContain(mapLines[0].color);
     expect(strokes).toContain(mapLines[1].color);
     expect(screen.UNSAFE_queryAllByType(Line)).toHaveLength(64);
-    expect(screen.getByText("TEST · 1 tog")).toBeTruthy();
-    expect(screen.getByText("TEST-2 · 1 tog")).toBeTruthy();
+    expect(screen.getByText("DID TEST")).toBeTruthy();
+    expect(screen.getByText("DID TEST-2")).toBeTruthy();
     expect(markedDots().length).toBeGreaterThan(0);
     const fullView = viewBox();
     fireEvent.press(screen.getByText("Zoom ind"));
@@ -219,8 +219,8 @@ describe("MetroMap", () => {
       })),
     };
     render(withScenario(counted.scenarioId, async () => counted, counted));
-    expect(screen.getByText("TEST · 12 tog")).toBeTruthy();
-    expect(screen.getByText("TEST-2 · 0 tog")).toBeTruthy();
+    expect(screen.getByText("12 tog")).toBeTruthy();
+    expect(screen.getByText("0 tog")).toBeTruthy();
   });
 
   it("shows the headway next to a destination ID only when it has one", () => {
@@ -243,8 +243,8 @@ describe("MetroMap", () => {
         withHeadway,
       ),
     );
-    expect(screen.getByText("TEST · 1 tog · 880 s headway")).toBeTruthy();
-    expect(screen.getByText("TEST-2 · 1 tog")).toBeTruthy();
+    expect(screen.getByText("1 tog 880 sekunder headway")).toBeTruthy();
+    expect(screen.getByText("1 tog")).toBeTruthy();
   });
 
   it("draws the saved colour of each route when coloured by destination ID", () => {

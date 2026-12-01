@@ -230,6 +230,7 @@ test("scenarioLines returns empty routes, null closedLine, and missingRoutes fal
     missingRoutes: false,
     trainCounts: {},
     headways: {},
+    routeCodes: {},
   });
 });
 
@@ -278,6 +279,7 @@ test("scenarioLines reports missingRoutes for empty patterns or missing current 
       missingRoutes: true,
       trainCounts: {},
       headways: {},
+      routeCodes: {},
     },
   );
 
@@ -297,6 +299,7 @@ test("scenarioLines reports missingRoutes for empty patterns or missing current 
       missingRoutes: true,
       trainCounts: {},
       headways: {},
+      routeCodes: {},
     },
   );
 });
