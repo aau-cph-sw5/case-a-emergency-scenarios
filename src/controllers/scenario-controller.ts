@@ -26,9 +26,21 @@ import {
 import { notifyScenarioChange } from "../services/push-service.js";
 import type { ActivateRequest } from "../../shared/types/v1/activate-request.js";
 
-// Users only see their own line group's scenarios
 export async function getScenarios(_request: Request, response: Response) {
-  response.json(await getAllScenarios(response.locals.user.lineGroup));
+  response.json(
+    await getAllScenarios(
+      response.locals.user.role === "ADMIN"
+        ? undefined
+        : response.locals.user.lineGroup,
+    ),
+  );
+}
+
+export async function getDeletedScenarios(
+  _request: Request,
+  response: Response,
+) {
+  response.json(await getAllScenarios(undefined, true));
 }
 
 export async function getScenario(
@@ -67,7 +79,8 @@ export async function getScenario(
   // Another line group's scenario is treated as not existing.
   if (
     scenario === undefined ||
-    scenario.lineGroup !== response.locals.user.lineGroup
+    (response.locals.user.role !== "ADMIN" &&
+      scenario.lineGroup !== response.locals.user.lineGroup)
   ) {
     response.status(404).json({ error: "Scenario not found" });
     return;
@@ -174,7 +187,16 @@ export async function activate(
           user.username,
           replaces,
         );
-  if (result.kind === "replaces-not-active") {
+  if (result.kind === "not-found") {
+    response
+      .status(404)
+      .json(
+        errorBody(
+          ERROR_CODES.NOT_FOUND,
+          `No scenario with id '${scenarioId}' exists`,
+        ),
+      );
+  } else if (result.kind === "replaces-not-active") {
     response
       .status(409)
       .json(

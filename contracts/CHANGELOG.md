@@ -1,8 +1,21 @@
 # Scenario State Contract Changelog
 
-## 8.15.0 - 2026-12-01
+## 8.17.0 - 2026-12-01
 
 Additive. An operating pattern in `scenario.schema.json` has an optional `headwaySeconds`, the seconds between trains (#508). Metro's M1/M2 operating plans give it, and the seed loader requires it for every M1/M2 pattern, so M1/M2 seed files without it no longer load. M3/M4 patterns and scenarios made in the admin editor have none, and the field is then left out.
+
+- `info.version` in `openapi.yaml` is now 8.17.0.
+
+## 8.16.0 - 2026-12-01
+
+- Reject non-ring roundtrip patterns without a turnback at each end.
+
+## 8.15.0 - 2026-12-01
+
+- Check inferred turnback segments are available when creating roundtrip patterns.
+- Allow administrators to list, delete and restore inactive scenarios. Deleted scenarios are hidden from operators.
+- Allow administrators to save scenario edits as a new version.
+- Allow administrators to list, preview and select existing scenario versions.
 
 ## 8.14.0 - 2026-11-30
 

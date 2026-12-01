@@ -65,6 +65,7 @@ describe("scenario line form", () => {
         roundtripAllowed={roundtripAllowed}
         turnbacks={{ start: true, end: false }}
         editingRouteId={editing ? 1 : null}
+        lineHasChanges={true}
         addLine={submit}
         onCancel={cancel}
       />

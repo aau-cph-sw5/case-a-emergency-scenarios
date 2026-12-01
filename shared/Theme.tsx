@@ -229,6 +229,12 @@ export const mutedOpacity = 0.35;
 // Side of the colour square in a legend.
 export const legendSquare = 12;
 
+// The colour bar next to a line name in the map legend.
+export const legendSwatch = { width: 20, height: 5, borderRadius: 2 } as const;
+
+// Room the map card keeps on the right for the zoom buttons.
+export const zoomControlsInset = 130;
+
 // Thick edge that marks a card's status colour.
 export const accentBorderWidth = 4;
 // A heavy rule under a heading or beside a notice, and the focus ring.
