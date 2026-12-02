@@ -168,11 +168,18 @@ const activeScenario = useActiveScenario as jest.MockedFunction<
   typeof useActiveScenario
 >;
 
+// Steward 7 is on the way to Station B in the fixture. These tests let
+// steward 9 go there too, so Station B requires two (#507).
+const roomyState: ScenarioState = {
+  ...(activeState as ScenarioState),
+  staffing: [{ station: "Station B", required: 2 }],
+};
+
 // User 9 has no deployment in the fixture, so the steward starts with no status.
 const snapshot = buildSnapshot(
   {
     active: true,
-    state: activeState as ScenarioState,
+    state: roomyState,
     scenario: scenario as Scenario,
   },
   "9",
@@ -195,7 +202,7 @@ const arrivedOnServer = buildSnapshot(
   {
     active: true,
     state: {
-      ...(activeState as ScenarioState),
+      ...roomyState,
       deployments: [
         {
           status: "MANNED",
@@ -521,7 +528,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
     const onTheWay = buildSnapshot(
       {
         active: true,
-        state: activeState as ScenarioState,
+        state: roomyState,
         scenario: scenario as Scenario,
       },
       "7",
@@ -613,7 +620,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       {
         active: true,
         state: {
-          ...(activeState as ScenarioState),
+          ...roomyState,
           deployments: [
             {
               status: "CHECKED_OUT",
@@ -761,7 +768,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       {
         active: true,
         state: {
-          ...(activeState as ScenarioState),
+          ...roomyState,
           activationId: 2,
           deployments: [],
         },

@@ -37,7 +37,11 @@ import { RoleView } from "./RoleView";
 import { StationChat } from "./StationChat";
 import { StewardMapOverlay } from "./StewardMapOverlay";
 import { ScenarioMap, ScenarioOverview } from "./ScenarioOverview";
-import { deriveStewardMapModel, oneRowPerStation } from "./steward-map-data";
+import {
+  deriveStewardMapModel,
+  fullStations,
+  requiredRows,
+} from "./steward-map-data";
 import { useNetwork } from "../network/useNetwork";
 
 // Shown on the saved copy, where only going on the way can be reported.
@@ -406,12 +410,15 @@ export function StewardView({
   // cancel first (the cross in the status card), and after arriving they
   // check out first.
   // A chosen station that a new copy of the scenario no longer has is
-  // dropped, so the slide cannot assign a station that is not there.
+  // dropped, so the slide cannot assign a station that is not there. So is
+  // one that other stewards have filled meanwhile (#507).
   const chosen =
     selected !== undefined &&
-    (shown?.scenario.versions[0]?.stationRequirements ?? []).some(
+    shown !== null &&
+    (shown.scenario.versions[0]?.stationRequirements ?? []).some(
       (row) => row.station === selected,
-    )
+    ) &&
+    !fullStations(shown).has(selected)
       ? selected
       : undefined;
   // Not tied to sending: while an assignment is sent the BEKRÆFT slide and
@@ -446,10 +453,11 @@ export function StewardView({
   const cardStation = ownStation ?? chosen;
   const cardRequirement =
     cardStation && shown
-      ? // All rows of the station together, as in the list (#376).
-        oneRowPerStation(
-          shown.scenario.versions[0]?.stationRequirements ?? [],
-        ).find((requirement) => requirement.station === cardStation)
+      ? // All rows of the station together, as in the list (#376), with
+        // what it requires now (#507).
+        requiredRows(shown).find(
+          (requirement) => requirement.station === cardStation,
+        )
       : undefined;
   const cardCoverage =
     cardStation && shown && cardRequirement
