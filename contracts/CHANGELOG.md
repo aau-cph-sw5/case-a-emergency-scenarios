@@ -1,5 +1,15 @@
 # Scenario State Contract Changelog
 
+## 9.5.0 - 2026-12-06
+
+Additive. Added the ability to read events from an incident (MET-A-024, #364).
+
+- Added a new `GET /api/v1/activations/{activationId}/events` that returns the events of an activation, ordered by `sequence`, or returns an empty array if the activation has no events.
+- Each event also has `clientTime`: the device's own time if it sent one, otherwise `null`. `serverTime` stays the time reference.
+- Only `ANALYST` can use it.
+- An unknown activation or one in another line group than the one the analyst-user belongs to, answers 404 `E0004`.
+- `info.version` in `openapi.yaml` is now 9.5.0.
+
 ## 9.4.0 - 2026-12-06
 
 Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.

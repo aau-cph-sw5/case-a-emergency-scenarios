@@ -11,6 +11,7 @@ import {
 import {
   activate,
   getActivations,
+  getActivationEvents,
   getCurrentScenarioState,
   getScenario,
   getScenarios,
@@ -104,4 +105,10 @@ scenarioRouter.put(
   requireRole("OPERATOR"),
   validateBody("staffing-change-request.schema.json"),
   putStaffing,
+);
+scenarioRouter.get(
+  "/api/v1/activations/:activationId/events",
+  requireAuth,
+  requireRole("ANALYST"),
+  getActivationEvents,
 );
