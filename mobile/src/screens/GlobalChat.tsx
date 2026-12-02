@@ -41,10 +41,14 @@ export function GlobalChat({
   token,
   hideTab = false,
   onOpenChange,
+  noticeOffset = 0,
 }: {
   token: string;
   hideTab?: boolean;
   onOpenChange?: (open: boolean) => void;
+  // The height of the station chat's note when it shows, so this note sits
+  // below it instead of covering it.
+  noticeOffset?: number;
 }) {
   const {
     open,
@@ -123,11 +127,17 @@ export function GlobalChat({
         setLoaded(true);
         if (result.ok) {
           setLoadError(null);
+          const newest = Math.max(0, ...result.value.map((item) => item.id));
+          if (readUpToRef.current === null && userId !== null && newest > 0) {
+            readUpToRef.current = newest;
+            setReadUpTo(newest);
+            void markGlobalChatRead(userId, newest);
+          }
           add(result.value);
         } else setLoadError(result.message);
       },
     );
-  }, [token, add]);
+  }, [token, userId, add]);
 
   // Read once the read marker is known, and again when the socket reconnects.
   useEffect(() => {
@@ -166,6 +176,7 @@ export function GlobalChat({
       {!open && !hideTab && notice !== null && (
         <MessageNotice
           kind="global"
+          offset={noticeOffset > 0 ? noticeOffset + spacing.small : 0}
           text={notice}
           onOpen={openPanel}
           onDismiss={dismissNotice}

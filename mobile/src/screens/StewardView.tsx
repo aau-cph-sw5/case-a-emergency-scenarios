@@ -509,6 +509,7 @@ export function StewardView({
   // which a screen reader skips.
   const [chatOpen, setChatOpen] = useState(false);
   const [globalChatOpen, setGlobalChatOpen] = useState(false);
+  const [stationNoticeHeight, setStationNoticeHeight] = useState(0);
   const [mapOpen, setMapOpen] = useState(false);
   if (mapOpen && mapModel === null) setMapOpen(false);
   const closeMap = useCallback(() => setMapOpen(false), []);
@@ -683,6 +684,7 @@ export function StewardView({
         closedReason={chatClosedReason}
         onClosedByServer={refreshScenario}
         onOpenChange={handleChatOpenChange}
+        onNoticeHeight={setStationNoticeHeight}
       />
       {/* Announcements to all stewards, with or without a scenario. Drawn
           after the station chat, so open it covers the station chat's tab. */}
@@ -690,6 +692,7 @@ export function StewardView({
         token={token}
         hideTab={chatOpen}
         onOpenChange={handleGlobalChatOpenChange}
+        noticeOffset={stationNoticeHeight}
       />
     </RoleView>
   );

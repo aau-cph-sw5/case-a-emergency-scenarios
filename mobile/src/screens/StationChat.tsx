@@ -90,6 +90,7 @@ export function StationChat({
   closedReason,
   onClosedByServer,
   onOpenChange,
+  onNoticeHeight,
 }: {
   token: string;
   // The station the steward is checked in at; undefined when not checked in.
@@ -103,6 +104,7 @@ export function StationChat({
   // Tells the view behind the chat that it is covered, so a screen reader
   // does not read it while the chat is open.
   onOpenChange?: (open: boolean) => void;
+  onNoticeHeight?: (height: number) => void;
 }) {
   const {
     open,
@@ -563,6 +565,11 @@ export function StationChat({
       !deliveredClientIds.has(message.clientMessageId.toLowerCase()),
   );
 
+  const showNotice = closed === null && !open && notice !== null;
+  useEffect(() => {
+    if (!showNotice) onNoticeHeight?.(0);
+  }, [showNotice, onNoticeHeight]);
+
   if (closed !== null && !shown) return null;
 
   return (
@@ -575,11 +582,12 @@ export function StationChat({
         />
       )}
 
-      {closed === null && !open && notice !== null && (
+      {showNotice && (
         <MessageNotice
           text={notice}
           onOpen={openChat}
           onDismiss={dismissNotice}
+          onHeight={onNoticeHeight}
         />
       )}
 

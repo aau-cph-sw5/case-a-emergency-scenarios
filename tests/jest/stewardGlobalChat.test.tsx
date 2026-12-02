@@ -15,9 +15,9 @@ import {
 } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Announcement } from "../../shared/types/v1/announcement";
+import { spacing } from "../../shared/Theme";
 import { dayAndClockTime } from "../../mobile/src/clock-time";
 import {
-  clearGlobalChatRead,
   lastReadAnnouncementId,
   markGlobalChatRead,
 } from "../../mobile/src/offline/global-chat-read";
@@ -175,7 +175,7 @@ describe("Global chat in the steward app", () => {
     );
   });
 
-  it("notes announcements missed while away when the app reads them again", async () => {
+  it("counts announcements sent since the last read when the app starts", async () => {
     fetchMock.mockResolvedValue(
       answer(200, [
         announcement(3, "Mens du holdt pause."),
@@ -189,6 +189,80 @@ describe("Global chat in the steward app", () => {
     expect(
       screen.getByLabelText("Åbn global chat, 2 nye meddelelser"),
     ).toBeTruthy();
+  });
+
+  it("notes an announcement missed while disconnected when the socket reconnects", async () => {
+    fetchMock.mockResolvedValue(answer(200, [announcement(1, "Gammel.")]));
+    await markGlobalChatRead("7", 1);
+    await renderGlobalChat();
+    await screen.findByLabelText("Åbn global chat");
+
+    // Sent while the phone had no connection, so no socket event came.
+    fetchMock.mockResolvedValue(
+      answer(200, [
+        announcement(2, "Mens du var væk."),
+        announcement(1, "Gammel."),
+      ]),
+    );
+    await act(async () => {
+      emit("connect", undefined);
+    });
+
+    expect(await screen.findByTestId("global-chat-notice")).toBeTruthy();
+    expect(screen.getByText("Mens du var væk.")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Åbn global chat, 1 ny meddelelse"),
+    ).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts the history as read on a phone that has never opened Global chat", async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, [announcement(3, "Tredje."), announcement(2, "Anden.")]),
+    );
+    await renderGlobalChat();
+
+    await waitFor(async () =>
+      expect(await lastReadAnnouncementId("7")).toBe(3),
+    );
+    expect(screen.getByLabelText("Åbn global chat")).toBeTruthy();
+    expect(screen.queryByTestId("global-chat-notice")).toBeNull();
+
+    // What arrives after that is new.
+    await act(async () => {
+      emit("announcement", {
+        announcement: announcement(4, "Fjerde."),
+        sentAt: t0820,
+      });
+    });
+    expect(
+      screen.getByLabelText("Åbn global chat, 1 ny meddelelse"),
+    ).toBeTruthy();
+  });
+
+  it("puts its note below the station chat's note when both show", async () => {
+    fetchMock.mockResolvedValue(answer(200, []));
+    await markGlobalChatRead("7", 1);
+    render(<GlobalChat token={token} noticeOffset={80} />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    await act(async () => {
+      emit("announcement", {
+        announcement: announcement(2, "Samtidig."),
+        sentAt: t0820,
+      });
+    });
+
+    // The nearest element that places the note.
+    let placed = screen.getByTestId("global-chat-notice").parent;
+    while (placed && !JSON.stringify(placed.props.style ?? "").includes("top"))
+      placed = placed.parent;
+    // The note's own gap + the station note + a gap between them.
+    expect(placed?.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ top: spacing.small + 80 + spacing.small }),
+      ]),
+    );
   });
 
   it("ignores a socket event that is not an announcement", async () => {
@@ -242,13 +316,13 @@ describe("Global chat in the steward app", () => {
 });
 
 describe("Global chat read marker", () => {
-  it("only moves forward and is cleared at sign-out", async () => {
+  it("only moves forward, and each steward on the phone has their own", async () => {
     await markGlobalChatRead("7", 5);
     await markGlobalChatRead("7", 3);
-    expect(await lastReadAnnouncementId("7")).toBe(5);
+    await markGlobalChatRead("8", 2);
 
-    await clearGlobalChatRead();
-    expect(await lastReadAnnouncementId("7")).toBeNull();
+    expect(await lastReadAnnouncementId("7")).toBe(5);
+    expect(await lastReadAnnouncementId("8")).toBe(2);
   });
 });
 

@@ -8,6 +8,7 @@ import {
   insertAnnouncement,
   listAnnouncements,
   lockAnnouncementClientId,
+  lockAnnouncementLineGroup,
 } from "../repositories/announcement-repository.js";
 import type { AuthUser } from "./auth-service.js";
 import { appendEvent } from "./incident-log-service.js";
@@ -41,6 +42,9 @@ export async function createAnnouncement(
         : { kind: "refused", code: ERROR_CODES.CONFLICT };
     }
 
+    // Always after the clientMessageId lock, so two requests never wait on
+    // each other's locks.
+    await lockAnnouncementLineGroup(tx, user.lineGroup);
     const announcement = await insertAnnouncement(tx, {
       clientMessageId,
       lineGroup: user.lineGroup,

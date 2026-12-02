@@ -40,6 +40,18 @@ export async function lockAnnouncementClientId(
   `;
 }
 
+export async function lockAnnouncementLineGroup(
+  db: Db,
+  lineGroup: LineGroup,
+): Promise<void> {
+  // One new announcement per line group at a time, so they are committed in
+  // id order. Otherwise a lower id could arrive after a higher one, and a
+  // steward who already read the higher one would never see it as new.
+  await db`
+    SELECT pg_advisory_xact_lock(hashtext(${`announcement-line:${lineGroup}`}))
+  `;
+}
+
 export async function findAnnouncementByClientId(
   db: Db,
   clientMessageId: string,

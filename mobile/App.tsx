@@ -17,7 +17,6 @@ import { apiBaseUrl } from "./src/api-base-url";
 import { mobileSessionStore } from "./src/auth/session-store";
 import { forgetOwnMessages } from "./src/offline/own-station-messages";
 import { snapshotStore } from "./src/offline/snapshot-store";
-import { clearGlobalChatRead } from "./src/offline/global-chat-read";
 import { clearStationChatRead } from "./src/offline/station-chat-read";
 import { stationMessageQueueStore } from "./src/offline/station-message-store";
 import { networkStore } from "./src/network/network-store";
@@ -88,7 +87,8 @@ export default function App() {
       void stationMessageQueueStore.clear().catch(() => undefined);
       void forgetOwnMessages();
       void clearStationChatRead().catch(() => undefined);
-      void clearGlobalChatRead().catch(() => undefined);
+      // The Global chat read marker stays, so a steward who logs in again
+      // does not see everything already read as new.
     }
   }, [state.status]);
 

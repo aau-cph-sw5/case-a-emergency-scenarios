@@ -1,7 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // The newest Global chat announcement a steward has already read, kept on
-// the phone so the unread badge survives disconnects and restarts.
+// the phone so the unread badge survives disconnects, restarts and logging
+// out and in again.
 
 const KEY_PREFIX = "global-chat-read/";
 
@@ -32,16 +33,5 @@ export async function markGlobalChatRead(
     await AsyncStorage.setItem(key(userId), String(announcementId));
   } catch {
     // A lost marker only shows already read announcements as new again.
-  }
-}
-
-export async function clearGlobalChatRead(): Promise<void> {
-  try {
-    const keys = (await AsyncStorage.getAllKeys()).filter((name) =>
-      name.startsWith(KEY_PREFIX),
-    );
-    if (keys.length > 0) await AsyncStorage.multiRemove(keys);
-  } catch {
-    // Sign-out still finishes; a leftover marker only affects its own steward.
   }
 }

@@ -24,16 +24,22 @@ import {
 //
 // A Global chat announcement uses the same note in Global chat's
 // blue, with its own heading, so it is not taken for the station's chat.
+// When both show at once, the Global chat note sits offset below the
+// station's, so neither covers the other.
 export function MessageNotice({
   text: body,
   onOpen,
   onDismiss,
   kind = "station",
+  offset = 0,
+  onHeight,
 }: {
   text: string;
   onOpen: () => void;
   onDismiss: () => void;
   kind?: "station" | "global";
+  offset?: number;
+  onHeight?: (height: number) => void;
 }) {
   const global = kind === "global";
   const spoken = global
@@ -46,7 +52,11 @@ export function MessageNotice({
   }, [spoken, onDismiss]);
 
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
+    <View
+      style={[styles.wrap, { top: spacing.small + offset }]}
+      pointerEvents="box-none"
+      onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${spoken}. Åbn chatten`}
@@ -72,7 +82,6 @@ const styles = StyleSheet.create({
   // of it is below the notch and the clock.
   wrap: {
     left: spacing.large,
-    top: spacing.small,
     position: "absolute",
     right: spacing.large,
   },
