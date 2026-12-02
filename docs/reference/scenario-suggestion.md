@@ -152,7 +152,9 @@ towards the best score:
 
 - `true` (the default): an unknown word lowers every score. A description that
   is mostly unrecognised gets low scores, and the operator is more likely to
-  get the full list instead of a suggestion.
+  get the full list instead of a suggestion. Only the first 3 unknown words
+  count (`MAX_UNKNOWN_TERMS`), so a long description isn't punished for its
+  detail.
 - `false`: unknown words are ignored, as if they were not in the description.
 
 The default is `true` because a wrong suggestion with a high score is worse
@@ -250,19 +252,20 @@ list:
 | Station filter | 1/12 (8 %)   | 11/12 (92 %) |
 
 **The decision** to suggest or give the full list. BM25 suggests above its
-threshold, shown for several values. The station filter has no threshold of
-its own: it answers none when its top score is 0, that is, when the
-description names no station that a scenario covers.
+threshold, shown for several values on the ranker's own score. The operator
+sees that score lifted (`liftScore`), where 0.15 is 0.3859, with the same
+decisions. The station filter has no threshold of its own: it answers none
+when its top score is 0, that is, when the description names no station that a
+scenario covers.
 
-|                         | Top-one      | Top-three    | Correct "none" |
-| ----------------------- | ------------ | ------------ | -------------- |
-| BM25, 0 to 0.05         | 11/12 (92 %) | 11/12 (92 %) | 2/5 (40 %)     |
-| BM25, 0.10              | 10/12 (83 %) | 10/12 (83 %) | 2/5 (40 %)     |
-| BM25, 0.15 (current)    | 9/12 (75 %)  | 9/12 (75 %)  | 3/5 (60 %)     |
-| BM25, 0.20              | 9/12 (75 %)  | 9/12 (75 %)  | 3/5 (60 %)     |
-| BM25, 0.25              | 9/12 (75 %)  | 9/12 (75 %)  | 4/5 (80 %)     |
-| BM25, 0.30              | 7/12 (58 %)  | 7/12 (58 %)  | 4/5 (80 %)     |
-| Station filter          | 1/12 (8 %)   | 11/12 (92 %) | 4/5 (80 %)     |
+|                      | Top-one      | Top-three    | Correct "none" |
+| -------------------- | ------------ | ------------ | -------------- |
+| BM25, 0 to 0.10      | 11/12 (92 %) | 11/12 (92 %) | 2/5 (40 %)     |
+| BM25, 0.15 (current) | 11/12 (92 %) | 11/12 (92 %) | 3/5 (60 %)     |
+| BM25, 0.20           | 10/12 (83 %) | 10/12 (83 %) | 3/5 (60 %)     |
+| BM25, 0.25           | 10/12 (83 %) | 10/12 (83 %) | 4/5 (80 %)     |
+| BM25, 0.30           | 7/12 (58 %)  | 7/12 (58 %)  | 4/5 (80 %)     |
+| Station filter       | 1/12 (8 %)   | 11/12 (92 %) | 4/5 (80 %)     |
 
 What it shows:
 
@@ -270,16 +273,18 @@ What it shows:
   description that named a place, the lowercase codes excepted. The station
   filter finds the place as often, but it ties both tracks of a segment, so it
   puts the right scenario second.
-- **BM25's misses come from the threshold, not the ranking.** For
-  "Nødbremse aktiveret på Forum…" and the long message about Christianshavn
-  and Amagerbro, BM25 ranks the right scenario first, but words that match
-  nothing pull the score below 0.15, and the operator gets the full list.
-- **The threshold is a trade-off.** Below 0.10, BM25 suggests for both long
-  descriptions, but also for "Spor 2 er lukket". On this set, 0.25 kept every
-  right first suggestion of 0.15 and gave the full list for one more vague
-  description. These are the descriptions 0.15 was chosen on, so a new
-  threshold should be checked on other descriptions before it replaces 0.15
-  (ADR 0014).
+- **The threshold no longer hides long descriptions.** Only the first 3 words
+  that match no scenario count against the score (`MAX_UNKNOWN_TERMS`, #488).
+  Before that, "Nødbremse aktiveret på Forum…" and the long message about
+  Christianshavn and Amagerbro fell below 0.15 although BM25 ranked the right
+  scenario first, and top-one at 0.15 was 9/12. At 0.15, BM25 now suggests
+  exactly the scenarios its ranking gets right. Its one miss is the lowercase
+  codes, which no threshold fixes.
+- **0.15 is the best of the thresholds measured.** Lower, BM25 also suggests
+  for "Spor 2 er lukket". Higher, it starts to give the full list for right
+  descriptions. 0.25 gives the full list for one more vague description, but
+  loses a right suggestion. These are the descriptions 0.15 was chosen on, so
+  this confirms it on this set only (ADR 0014).
 - **Neither tells the kind of incident apart.** Both suggest a track scenario
   for "Elevatoren på Nørreport er i stykker", and both miss lowercase codes.
   BM25 also suggests one of 21 tied scenarios for "Spor 1".
