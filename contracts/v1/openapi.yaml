@@ -849,7 +849,7 @@ paths:
             schema:
               $ref: "./scenario-suggestion.schema.json#/definitions/ScenarioSuggestionRequest"
             example:
-              description: "Signalfejl pÃ¥ strÃ¦kningen mellem NÃ¸rreport og Kongens Nytorv"
+              description: "Signalfejl på strækningen mellem Nørreport og Kongens Nytorv"
       responses:
         "200":
           description: Suggestions, or no confident candidate
