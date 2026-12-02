@@ -35,6 +35,7 @@ on, so a later report never overtakes an earlier one.
 | `202` accepted or repeat | Removed from the queue |
 | `409 E1003` activation stood down or replaced | Kept as rejected, steward told |
 | `409 E1006` status changed elsewhere | Kept as rejected, status fetched again |
+| `409 E1008` station already fully staffed | Kept as rejected, steward told |
 | Other `4xx` | Kept as rejected |
 | `401`, `403`, `408`, `429`, `5xx`, no answer | Left pending, sent again later |
 
@@ -54,6 +55,11 @@ is rejected with `E1003`. It is never moved to a newer activation.
 follow from the steward's latest accepted report (MET-A-015), otherwise it is
 rejected with `E1006` and the server's status wins. While a report waits on the
 phone, the steward cannot arrive, cancel or check out.
+
+**Full station.** A station takes no more stewards than it requires (#507). A
+queued `EN_ROUTE` for a station that filled up while the phone was offline is
+rejected with `E1008`. It is never moved to another station: the steward is
+told and chooses again.
 
 ## Consequences
 
