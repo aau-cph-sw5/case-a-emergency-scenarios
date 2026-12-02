@@ -31,7 +31,7 @@ export interface ConfidenceScorer {
 // measurements in the reference doc, with the Danish tokenizer (#354) and
 // includeUnknownTerms: true. This is the threshold on the ranker's own 0..1
 // score; DEFAULT_CONFIDENCE_THRESHOLD below is the same cut on the lifted scale.
-const RANKER_THRESHOLD = 0.15;
+export const RANKER_THRESHOLD = 0.15;
 
 // A right match scores 0.3 to 0.5 from the ranker, because even a short
 // description has a few words that match no scenario and those count towards
