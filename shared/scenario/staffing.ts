@@ -4,6 +4,20 @@ import type { ScenarioState } from "../types/v1/scenario-state.js";
 
 type Deployment = ScenarioState["deployments"][number];
 
+// How many stewards the station requires: the server's number from the
+// scenario state (contract 8.19.0), or fallback, the scenario's
+// minimumStaffing, for a copy saved before the server sent it.
+export function requiredStaffing(
+  state: Pick<ScenarioState, "staffing">,
+  station: string,
+  fallback: number,
+): number {
+  return (
+    state.staffing?.find((entry) => entry.station === station)?.required ??
+    fallback
+  );
+}
+
 // The statuses in which a steward holds a place at a station. On the way
 // counts, so a station is reserved before anyone arrives. A checked-out
 // deployment keeps its staff for the control room, but the place is free.
