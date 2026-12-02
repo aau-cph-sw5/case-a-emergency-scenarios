@@ -18,6 +18,7 @@
             "routeCode": "B-C",
             "trackNumber": 1,
             "maximumTrains": 1,
+            "headwaySeconds": 300,
             "did": "DEMO",
             "description": "Synthetic pendulum service",
             "route": [],

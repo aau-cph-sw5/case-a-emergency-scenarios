@@ -20,7 +20,12 @@ export type MapRouteStop = {
 
 export type MapOperatingPattern = {
   did: string;
+  routeCode?: string;
   trackNumber: number;
+  // Optional: the steward's offline copy keeps only what the map draws.
+  maximumTrains?: number;
+  // Only Metro's M1/M2 operating plans give a headway.
+  headwaySeconds?: number;
   color?: string;
   route: readonly MapRouteStop[];
 };
@@ -43,7 +48,24 @@ export type ScenarioLinesResult = {
   lines: MapNetwork["lines"];
   closedLine: MapLine | null;
   missingRoutes: boolean;
+  trainCounts: Record<string, number>;
+  // Seconds between trains per DID, for the DIDs that have one.
+  headways: Record<string, number>;
+  routeCodes: Record<string, string>;
 };
+
+// One value per DID, leaving out the patterns that do not have it.
+function perDid<T>(
+  patterns: readonly MapOperatingPattern[],
+  value: (pattern: MapOperatingPattern) => T | undefined,
+): Record<string, T> {
+  return Object.fromEntries(
+    patterns.flatMap((pattern) => {
+      const found = value(pattern);
+      return found === undefined ? [] : [[pattern.did, found]];
+    }),
+  );
+}
 
 // Sorts route stops by numeric sequence (non-numbers default to 0) and returns
 // their station codes, or null if fewer than two stops or any station is invalid.
@@ -114,41 +136,52 @@ export function scenarioLines(
 ): ScenarioLinesResult {
   const expectedLines = LINE_GROUP_LINES[scenario.lineGroup];
   if (!groupLines.some((line) => expectedLines.includes(line.name))) {
-    return { lines: [], closedLine: null, missingRoutes: false };
+    return {
+      lines: [],
+      closedLine: null,
+      missingRoutes: false,
+      trainCounts: {},
+      headways: {},
+      routeCodes: {},
+    };
   }
 
   const current = scenario.versions.find(
     (version) => version.version === scenario.currentVersion,
   );
+  const patterns = (current?.operatingPlan.patterns ?? []).filter(
+    (pattern) => pattern.did.trim() !== "",
+  );
 
   let missingRoutes = false;
-  const routes: MapNetwork["lines"] =
-    current?.operatingPlan.patterns
-      .filter((pattern) => pattern.did.trim() !== "")
-      .sort((a, b) => a.did.localeCompare(b.did, undefined, { numeric: true }))
-      .map((pattern) => {
-        const tracks =
-          pattern.trackNumber === 12 ? [1, 2] : [pattern.trackNumber];
-        const stops = routeStops(pattern.route);
-        let connections: MapLine["connections"] = [];
-        if (stops === null) {
-          missingRoutes = true;
-        } else {
-          const result = resolveStops(stops, groupLines, segments, tracks);
-          if (result.incomplete) missingRoutes = true;
-          connections = result.connections;
-        }
-        return {
-          name: pattern.did,
-          color: pattern.color,
-          tracks,
-          connections,
-        };
-      }) ?? [];
+  const routes: MapNetwork["lines"] = [...patterns]
+    .sort((a, b) => a.did.localeCompare(b.did, undefined, { numeric: true }))
+    .map((pattern) => {
+      const tracks =
+        pattern.trackNumber === 12 ? [1, 2] : [pattern.trackNumber];
+      const stops = routeStops(pattern.route);
+      let connections: MapLine["connections"] = [];
+      if (stops === null) {
+        missingRoutes = true;
+      } else {
+        const result = resolveStops(stops, groupLines, segments, tracks);
+        if (result.incomplete) missingRoutes = true;
+        connections = result.connections;
+      }
+      return {
+        name: pattern.did,
+        color: pattern.color,
+        tracks,
+        connections,
+      };
+    });
 
   return {
     lines: routes,
     closedLine: closedStretchLine(scenario.covers, routes),
     missingRoutes: missingRoutes || routes.length === 0,
+    trainCounts: perDid(patterns, (pattern) => pattern.maximumTrains),
+    headways: perDid(patterns, (pattern) => pattern.headwaySeconds),
+    routeCodes: perDid(patterns, (pattern) => pattern.routeCode),
   };
 }
