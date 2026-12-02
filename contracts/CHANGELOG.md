@@ -1,5 +1,14 @@
 # Scenario State Contract Changelog
 
+## 9.2.0 - 2026-12-05
+
+Additive. Added the ability to read events from an incident (MET-A-024, #364).
+
+- Added a new `GET /api/v1/activations/{activationId}/events` that returns the events of an activation, ordered by `sequence`, or returns an empty array if the activation has no events.
+- Only `ANALYST` can use it.
+- An unknown activation or one in another line group than the one the analyst-user belongs to, answers 404 `E0004`.
+- `info.version` in `openapi.yaml` is now 9.2.0.
+
 ## 9.1.0 - 2026-12-05
 
 Additive. Reduce the minimum password length for user creation and password updates from 12 to 8 characters (MET-A-030, #552).
