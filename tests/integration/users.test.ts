@@ -169,6 +169,8 @@ test("the list has every account in the contract's shape, without passwords", as
     ours.map((user) => user.username),
     [
       `${PREFIX}admin`,
+      `${PREFIX}analyst`,
+      `${PREFIX}analyst-m3m4`,
       `${PREFIX}operator`,
       `${PREFIX}operator-m3m4`,
       `${PREFIX}steward`,

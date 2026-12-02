@@ -10,11 +10,17 @@ import {
 } from "@jest/globals";
 import { useScenarioBuilder } from "../../web/src/useScenarioBuilder";
 import { useNetwork } from "../../web/src/data/useNetwork";
-import { postJson } from "../../web/src/get-json";
+import { ApiError, postJson } from "../../web/src/get-json";
+import { fetchScenario, fetchScenarioVersion } from "../../web/src/scenarios";
+import type { Scenario } from "../../shared/types/v1/scenario";
 import { getLines, getStation } from "../../mockData/data";
 
 jest.mock("../../web/src/components/ScenarioStaffingControls.css", () => ({}));
 jest.mock("../../web/src/components/StationSelect.css", () => ({}));
+jest.mock("../../web/src/scenarios", () => ({
+  fetchScenario: jest.fn(),
+  fetchScenarioVersion: jest.fn(),
+}));
 jest.mock("../../web/src/data/useNetwork", () => ({ useNetwork: jest.fn() }));
 jest.mock("../../web/src/get-json", () => {
   const actual = jest.requireActual<typeof import("../../web/src/get-json")>(
@@ -78,6 +84,8 @@ describe("scenario editor state", () => {
       retry: jest.fn(),
     });
     jest.mocked(postJson).mockReset();
+    jest.mocked(fetchScenario).mockReset();
+    jest.mocked(fetchScenarioVersion).mockReset();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -101,18 +109,18 @@ describe("scenario editor state", () => {
     await act(async () => state.navigate("group"));
     expect(window.location.pathname).toBe("/admin/scenarios/new");
     await act(async () => state.selectGroup("M1/M2"));
-    expect(window.location.pathname).toBe("/admin/scenarios/new/M1_M2");
+    expect(window.location.pathname).toBe("/admin/scenarios/editor/M1_M2");
     await act(async () => state.startLine("VAN"));
     expect(new URLSearchParams(window.location.search).get("line")).toBe("new");
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(true);
     await act(async () => {
       window.history.replaceState(null, "", "/admin/scenarios/new");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
+    await act(async () => state.answerDiscard(true));
     expect(state.view).toBe("group");
     await act(async () => state.navigate("home"));
+    await act(async () => state.answerDiscard(true));
     expect(window.location.pathname).toBe("/admin");
-    confirm.mockRestore();
   });
   it("restores the editor and its draft when the line-group URL reloads", async () => {
     await act(async () => state.selectGroup("M1/M2"));
@@ -124,90 +132,94 @@ describe("scenario editor state", () => {
     expect(state.lineGroup).toBe("M1/M2");
     expect(state.scenarioId).toBe("VAN-FB");
   });
+  it("continues to open drafts using the old editor URL", async () => {
+    await act(async () => state.selectGroup("M1/M2"));
+    await act(async () => state.setScenarioId("LEGACY"));
+    await act(async () => root.unmount());
+    window.history.replaceState(null, "", "/admin/scenarios/new/M1_M2");
+    root = createRoot(container);
+    await act(async () => root.render(<View />));
+    expect(state.view).toBe("editor");
+    expect(state.scenarioId).toBe("LEGACY");
+  });
   it("confirms before discarding a draft from the dashboard button", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     await createLine();
     await act(async () => state.navigate("home"));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(state.pendingDiscard).not.toBeNull();
+    await act(async () => state.answerDiscard(false));
     expect(state.view).toBe("editor");
     expect(state.routes).toHaveLength(1);
-    expect(window.location.pathname).toBe("/admin/scenarios/new/M1_M2");
-    confirm.mockReturnValue(true);
+    expect(window.location.pathname).toBe("/admin/scenarios/editor/M1_M2");
     await act(async () => state.navigate("home"));
+    await act(async () => state.answerDiscard(true));
     expect(state.view).toBe("home");
     expect(state.routes).toHaveLength(0);
     expect(window.location.pathname).toBe("/admin");
-    confirm.mockRestore();
   });
 
   it("confirms and clears the draft before choosing a line group again", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     await createLine();
     await act(async () => state.navigate("group"));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(state.pendingDiscard).not.toBeNull();
+    await act(async () => state.answerDiscard(false));
     expect(state.view).toBe("editor");
     expect(state.routes).toHaveLength(1);
     expect(state.scenarioId).toBe("SCENARIO");
-    confirm.mockReturnValue(true);
     await act(async () => state.navigate("group"));
+    await act(async () => state.answerDiscard(true));
     expect(state.view).toBe("group");
     expect(state.routes).toHaveLength(0);
     expect(state.scenarioId).toBe("");
     expect(window.location.pathname).toBe("/admin/scenarios/new");
-    confirm.mockRestore();
   });
 
   it("protects the draft when browser back returns to line-group selection", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     await createLine();
     const editorUrl = window.location.href;
     await act(async () => {
       window.history.replaceState(null, "", "/admin/scenarios/new");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
+    await act(async () => state.answerDiscard(false));
     expect(state.view).toBe("editor");
     expect(state.routes).toHaveLength(1);
     expect(window.location.href).toBe(editorUrl);
-    confirm.mockReturnValue(true);
     await act(async () => {
       window.history.replaceState(null, "", "/admin/scenarios/new");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
+    await act(async () => state.answerDiscard(true));
     expect(state.view).toBe("group");
     expect(state.routes).toHaveLength(0);
     expect(state.scenarioId).toBe("");
-    confirm.mockRestore();
   });
 
   it("keeps the draft and URL when browser back is cancelled", async () => {
-    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
     await createLine();
     const editorUrl = window.location.href;
     await act(async () => {
       window.history.replaceState(null, "", "/admin");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(state.pendingDiscard).not.toBeNull();
+    await act(async () => state.answerDiscard(false));
     expect(state.view).toBe("editor");
     expect(state.routes).toHaveLength(1);
     expect(window.location.href).toBe(editorUrl);
-    confirm.mockReturnValue(true);
     await act(async () => {
       window.history.replaceState(null, "", "/admin");
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
+    await act(async () => state.answerDiscard(true));
     expect(state.view).toBe("home");
     expect(state.routes).toHaveLength(0);
-    confirm.mockRestore();
   });
 
   it("leaves an empty scenario without confirmation", async () => {
-    const confirm = jest.spyOn(window, "confirm");
     await act(async () => state.navigate("group"));
     await act(async () => state.navigate("home"));
-    expect(confirm).not.toHaveBeenCalled();
+    expect(state.pendingDiscard).toBeNull();
     expect(state.view).toBe("home");
-    confirm.mockRestore();
   });
 
   it("creates, edits and saves a line without losing its stops or staffing", async () => {
@@ -256,6 +268,208 @@ describe("scenario editor state", () => {
     await act(async () => state.createAnother());
     expect(state.view).toBe("group");
     expect(state.routes).toHaveLength(0);
+  });
+  it("shows and reserves turnbacks beyond the passenger stops", async () => {
+    await act(async () => state.selectGroup("M3/M4"));
+    await act(async () => state.setScenarioName("Turnback"));
+    await act(async () => state.setScenarioId("TURN"));
+    await act(async () => state.startLine("MOP"));
+    await act(async () => state.selectStation("EBR"));
+    expect(state.type).toBe("ROUNDTRIP");
+    expect(state.roundtripAllowed).toBe(true);
+    expect(
+      state.mapTurnbackExtensions.map(({ from, toward }) => [from, toward]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["MOP", "NEL"],
+        ["EBR", "HOL"],
+      ]),
+    );
+    expect(state.selectedStops).toEqual(["MOP", "EBR"]);
+    await act(async () => state.setDid("D"));
+    await act(async () => state.setMaximumTrains("2"));
+    await act(async () => state.addLine(submit()));
+    expect(state.routes[0].stops).toEqual(["MOP", "EBR"]);
+    expect(state.mapTurnbackExtensions).toHaveLength(2);
+    for (const [a, b] of [
+      ["NEL", "MOP"],
+      ["EBR", "HOL"],
+    ]) {
+      expect(
+        state.mapCrossovers.find(
+          (crossover) =>
+            [a, b].includes(crossover.stationA) &&
+            [a, b].includes(crossover.stationB),
+        )?.color,
+      ).toBe(state.routes[0].color);
+    }
+    const network = jest.mocked(useNetwork).mock.results[0].value.network!;
+    const reserved = network.segments
+      .filter((segment) =>
+        [
+          ["NEL", "MOP"],
+          ["EBR", "HOL"],
+        ].some(
+          ([a, b]) =>
+            [a, b].includes(segment.stationA) &&
+            [a, b].includes(segment.stationB),
+        ),
+      )
+      .map((segment) => segment.id);
+    expect(reserved).toHaveLength(4);
+    jest.mocked(postJson).mockResolvedValue({ scenarioId: "TURN" });
+    await act(async () => state.saveScenario());
+    const body = jest.mocked(postJson).mock.calls[0][3] as {
+      coveredSegmentIds: number[];
+      patterns: { stops: string[] }[];
+    };
+    expect(body.patterns[0].stops).toEqual(["MOP", "EBR"]);
+    expect(body.coveredSegmentIds.some((id) => reserved.includes(id))).toBe(
+      false,
+    );
+  });
+  it("edits a selected historical version against the current version", async () => {
+    const historical = {
+      scenarioId: "HISTORY",
+      name: "History",
+      lineGroup: "M1_M2",
+      currentVersion: "1",
+      covers: [],
+      versions: [
+        {
+          version: "1",
+          operatingPlan: {
+            patterns: [
+              {
+                operationType: "PENDULUM",
+                trackNumber: 1,
+                routeCode: "VAN-LIT",
+                maximumTrains: 2,
+                did: "OLD",
+                color: "#008D40",
+                route: [
+                  { sequence: 1, station: "VAN" },
+                  { sequence: 2, station: "LIT" },
+                ],
+              },
+            ],
+          },
+          stationRequirements: [],
+        },
+      ],
+    } as Scenario;
+    jest
+      .mocked(fetchScenario)
+      .mockResolvedValue({ ...historical, currentVersion: "2" });
+    jest.mocked(fetchScenarioVersion).mockResolvedValue(historical);
+    jest.mocked(postJson).mockResolvedValue({ scenarioId: "HISTORY" });
+    await act(async () => state.beginEdit("HISTORY", 42));
+    expect(window.location.pathname).toBe("/admin/scenarios/editor/M1_M2");
+    expect(state.routes[0].did).toBe("OLD");
+    await act(async () => state.saveScenario());
+    expect(postJson).toHaveBeenCalledWith(
+      "/api/v1/scenarios/HISTORY/versions",
+      token,
+      expect.any(Function),
+      expect.objectContaining({ expectedVersion: "2", sourceVersionId: 42 }),
+    );
+  });
+  it("shows useful guidance when an edit is rejected", async () => {
+    await createLine();
+    jest.mocked(postJson).mockRejectedValue(new ApiError("invalid", 400));
+    await act(async () => state.saveScenario());
+    expect(state.saveError).toContain("Kontrollér linjer og bemanding");
+  });
+  it("shows the connected prefix without guessing a turnback at an unknown endpoint", async () => {
+    jest.mocked(fetchScenario).mockResolvedValue({
+      scenarioId: "PARTIAL",
+      name: "Partial route",
+      lineGroup: "M3_M4",
+      currentVersion: "1",
+      covers: [],
+      versions: [
+        {
+          version: "1",
+          operatingPlan: {
+            patterns: [
+              {
+                operationType: "ROUNDTRIP",
+                trackNumber: 12,
+                routeCode: "MOP-UNKNOWN",
+                maximumTrains: 2,
+                did: "D",
+                color: "#008D40",
+                route: [
+                  { sequence: 1, station: "MOP" },
+                  { sequence: 2, station: "SLU" },
+                  { sequence: 3, station: "EBR" },
+                  { sequence: 4, station: "UNKNOWN" },
+                ],
+              },
+            ],
+          },
+          stationRequirements: [],
+        },
+      ],
+    } as Scenario);
+    await act(async () => state.beginEdit("PARTIAL"));
+    expect(state.view).toBe("editor");
+    expect(state.routes[0].stations).toEqual(["MOP", "SLU", "EBR"]);
+    expect(state.routes[0].stops).toEqual(["MOP", "SLU", "EBR", "UNKNOWN"]);
+    expect(state.unshownRoutes).toEqual([1]);
+    expect(state.mapTurnbackExtensions).toEqual([]);
+    expect(
+      state.mapLines.find((line) => line.name === "route-0")?.connections,
+    ).toEqual([
+      ["MOP", "SLU"],
+      ["SLU", "EBR"],
+    ]);
+    jest.mocked(postJson).mockResolvedValue({ scenarioId: "PARTIAL" });
+    await act(async () => state.saveScenario());
+    const body = jest.mocked(postJson).mock.calls[0][3] as {
+      patterns: Record<string, unknown>[];
+    };
+    expect(body.patterns[0]).toEqual({
+      index: 0,
+      did: "D",
+      color: "#008D40",
+      maximumTrains: 2,
+    });
+  });
+  it("does not display a turnback through an unavailable track when editing", async () => {
+    jest.mocked(fetchScenario).mockResolvedValue({
+      scenarioId: "TURN",
+      name: "Turnback",
+      lineGroup: "M3_M4",
+      currentVersion: "1",
+      covers: [{ trackNumber: 1, stationA: "NEL", stationB: "MOP" }],
+      versions: [
+        {
+          version: "1",
+          operatingPlan: {
+            patterns: [
+              {
+                operationType: "ROUNDTRIP",
+                routeCode: "MOP-EBR",
+                trackNumber: 12,
+                maximumTrains: 2,
+                did: "D",
+                color: "#008D40",
+                route: [
+                  { sequence: 1, station: "MOP" },
+                  { sequence: 2, station: "EBR" },
+                ],
+              },
+            ],
+          },
+          stationRequirements: [],
+        },
+      ],
+    } as Scenario);
+    await act(async () => state.beginEdit("TURN"));
+    expect(
+      state.mapTurnbackExtensions.map(({ from, toward }) => [from, toward]),
+    ).toEqual([["EBR", "HOL"]]);
   });
   it("orders stops along the route from the selected start and saves that order", async () => {
     await act(async () => state.selectGroup("M1/M2"));

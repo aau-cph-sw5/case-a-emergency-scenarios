@@ -1,5 +1,39 @@
 # Scenario State Contract Changelog
 
+## 8.18.0 - 2026-12-01
+
+Additive. An operating pattern in `scenario.schema.json` has an optional `headwaySeconds`, the seconds between trains (#508). Metro's M1/M2 operating plans give it, and the seed loader requires it for every M1/M2 pattern, so M1/M2 seed files without it no longer load. M3/M4 patterns and scenarios made in the admin editor have none, and the field is then left out.
+- `info.version` in `openapi.yaml` is now 8.18.0.
+
+## 8.17.0 - 2026-12-01
+
+Additive. Global chat: operators send one-way announcements to all stewards in their line group (MET-A-032, #505).
+
+- New `GET /api/v1/announcements` lists the line group's announcements, newest first, for stewards and operators. They belong to the line group, not to an activation, so they work outside a scenario.
+- New `POST /api/v1/announcements` lets an operator send one, with the same `clientMessageId` retry rules as station messages. Stewards get 403.
+- New `announcement.schema.json` and `announcement-request.schema.json`.
+- An accepted announcement is pushed as the `announcement` Socket.IO event to the line group's operators and stewards, and written to the incident log as `ANNOUNCEMENT_SENT`.
+
+## 8.16.0 - 2026-12-01
+
+- Reject non-ring roundtrip patterns without a turnback at each end.
+
+## 8.15.0 - 2026-12-01
+
+- Check inferred turnback segments are available when creating roundtrip patterns.
+- Allow administrators to list, delete and restore inactive scenarios. Deleted scenarios are hidden from operators.
+- Allow administrators to save scenario edits as a new version.
+- Allow administrators to list, preview and select existing scenario versions.
+
+## 8.14.0 - 2026-11-30
+
+Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).
+
+- `role` in `login-response.schema.json` and `me.schema.json` can now be `ANALYST`.
+- `role` in `user.schema.json`, `user-create.schema.json` and `user-update.schema.json` can now be `ANALYST`.
+- Like the other users, an analyst belongs to one line group and only sees that line group's data.
+- `info.version` in `openapi.yaml` is now 8.14.0.
+
 ## 8.13.0 - 2026-11-24
 
 Additive. Steward phones register for push notifications (MET-A-018, ADR 0014).

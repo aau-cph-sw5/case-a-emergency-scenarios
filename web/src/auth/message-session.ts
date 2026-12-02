@@ -4,6 +4,11 @@ import {
 } from "../../../shared/station-messages/validate";
 import type { StationMessage } from "../../../shared/types/v1/station-message";
 
+// One operator's read and pinned state for one activation.
+export function messageSessionKey(userId: string, activationId: number) {
+  return `metro-station-messages:${encodeURIComponent(userId)}:${activationId}`;
+}
+
 export function loadMessageSession(key: string | null, activationId?: number) {
   const empty = {
     readIds: new Set<number>(),

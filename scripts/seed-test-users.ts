@@ -19,6 +19,12 @@ const m1m2Users = [
     role: "OPERATOR",
     lineGroup: "M1_M2",
   },
+  {
+    username: "analyst",
+    password: "analyst123",
+    role: "ANALYST",
+    lineGroup: "M1_M2",
+  },
 ] as const;
 
 const adminAccount = {

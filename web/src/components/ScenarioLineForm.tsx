@@ -3,6 +3,7 @@ import { StationSelect } from "./StationSelect";
 import { routeColors, routeColorNames } from "../admin-line-colors";
 
 type Props = {
+  editingScenario?: boolean;
   from: string;
   to: string;
   stations: string[];
@@ -26,10 +27,12 @@ type Props = {
   roundtripAllowed: boolean;
   turnbacks: { start: boolean; end: boolean };
   editingRouteId: number | null;
+  lineHasChanges: boolean;
   addLine: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
 };
 export function ScenarioLineForm({
+  editingScenario,
   from,
   to,
   stations,
@@ -53,12 +56,14 @@ export function ScenarioLineForm({
   roundtripAllowed,
   turnbacks,
   editingRouteId,
+  lineHasChanges,
   addLine,
   onCancel,
 }: Props) {
   return (
     <form className="admin-line-form" onSubmit={addLine}>
       <StationSelect
+        disabled={editingScenario}
         label="Fra station"
         value={from}
         stations={stations.filter((station) => station !== to)}
@@ -68,6 +73,7 @@ export function ScenarioLineForm({
         }}
       />
       <StationSelect
+        disabled={editingScenario}
         label="Til station"
         value={to}
         stations={stations.filter((station) => station !== from)}
@@ -76,7 +82,7 @@ export function ScenarioLineForm({
           updateSelectedStops(from ? [from, station] : [station]);
         }}
       />
-      <fieldset className="admin-choice-field">
+      <fieldset disabled={editingScenario} className="admin-choice-field">
         <legend>Driftstype</legend>
         <div className="admin-choice">
           {(["PENDULUM", "ROUNDTRIP"] as const).map((operation) => (
@@ -95,7 +101,7 @@ export function ScenarioLineForm({
         </div>
       </fieldset>
       {type === "PENDULUM" && (
-        <fieldset className="admin-choice-field">
+        <fieldset disabled={editingScenario} className="admin-choice-field">
           <legend>Spor</legend>
           <div className="admin-choice">
             {([1, 2] as const).map((number) => (
@@ -171,39 +177,47 @@ export function ScenarioLineForm({
           </select>
         </label>
       )}
-      {type === "ROUNDTRIP" && path && !roundtripAllowed && (
-        <p className="admin-notice admin-line-wide" role="status">
-          Tosporsdrift kræver et sporskifte på strækningen lige ved begge
-          endestationer. Der mangler sporskifte ved{" "}
-          {[!turnbacks.start && from, !turnbacks.end && to]
-            .filter(Boolean)
-            .join(" og ")}
-          .
-        </p>
-      )}
-      {routeRepeatsStations && (
+      {!editingScenario &&
+        type === "ROUNDTRIP" &&
+        path &&
+        !roundtripAllowed && (
+          <p className="admin-notice admin-line-wide" role="status">
+            Tosporsdrift kræver et sporskifte på strækningen lige ved begge
+            endestationer. Der mangler sporskifte ved{" "}
+            {[!turnbacks.start && from, !turnbacks.end && to]
+              .filter(Boolean)
+              .join(" og ")}
+            .
+          </p>
+        )}
+      {!editingScenario && routeRepeatsStations && (
         <p className="admin-notice admin-line-wide" role="status">
           Ruten passerer en station mere end én gang. Vælg en anden kombination
           af stop.
         </p>
       )}
-      {from && to && choices.length === 0 && !routeRepeatsStations && (
-        <p className="admin-notice admin-line-wide">
-          Vælg to forskellige stationer med en forbindelse.
-        </p>
-      )}
+      {!editingScenario &&
+        from &&
+        to &&
+        choices.length === 0 &&
+        !routeRepeatsStations && (
+          <p className="admin-notice admin-line-wide">
+            Vælg to forskellige stationer med en forbindelse.
+          </p>
+        )}
       <div className="admin-form-actions admin-line-wide">
         <button
           type="submit"
           className="admin-primary"
           disabled={
+            (editingRouteId !== null && !lineHasChanges) ||
             !path ||
             !did.trim() ||
             maximumTrains === "" ||
             !Number.isInteger(Number(maximumTrains)) ||
             Number(maximumTrains) < 0 ||
             Number(maximumTrains) > 2147483647 ||
-            (type === "ROUNDTRIP" && !roundtripAllowed)
+            (!editingScenario && type === "ROUNDTRIP" && !roundtripAllowed)
           }
         >
           {editingRouteId === null ? "Tilføj linje" : "Gem ændringer"}
