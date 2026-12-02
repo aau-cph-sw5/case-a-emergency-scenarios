@@ -72,7 +72,7 @@ test("findScenario rebuilds the current version with its requirements", async ()
       {
         station: "Station G",
         placement: "Streetlevel, near the escalators",
-        minimumStaffing: 1,
+        minimumStaffing: 2,
         activeDuring: [
           { dayPattern: "MON-THU", startTime: "07:00", endTime: "09:00" },
         ],
