@@ -236,24 +236,50 @@ descriptions it was chosen on. The code is in
   the same score counts as ahead of it, so a tie is never won by the order of
   the ids.
 - **Correct "none"** counts vague descriptions where the operator gets the full
-  list. BM25 uses the threshold of 0.15. The station filter has no threshold
-  of its own: it answers none when its top score is 0, that is, when the
-  description names no station that a scenario covers.
+  list.
 
-|                | Top-one     | Top-three    | Correct "none" |
-| -------------- | ----------- | ------------ | -------------- |
-| BM25           | 9/12 (75 %) | 9/12 (75 %)  | 3/5 (60 %)     |
-| Station filter | 1/12 (8 %)  | 11/12 (92 %) | 4/5 (80 %)     |
+Ranking and the decision to suggest are measured apart, so a threshold that
+gives up isn't counted as a worse order.
+
+**Ranking**, with threshold 0 for both, so only a score of 0 gives the full
+list:
+
+|                | Top-one      | Top-three    |
+| -------------- | ------------ | ------------ |
+| BM25           | 11/12 (92 %) | 11/12 (92 %) |
+| Station filter | 1/12 (8 %)   | 11/12 (92 %) |
+
+**The decision** to suggest or give the full list. BM25 suggests above its
+threshold, shown for several values. The station filter has no threshold of
+its own: it answers none when its top score is 0, that is, when the
+description names no station that a scenario covers.
+
+|                         | Top-one      | Top-three    | Correct "none" |
+| ----------------------- | ------------ | ------------ | -------------- |
+| BM25, 0 to 0.05         | 11/12 (92 %) | 11/12 (92 %) | 2/5 (40 %)     |
+| BM25, 0.10              | 10/12 (83 %) | 10/12 (83 %) | 2/5 (40 %)     |
+| BM25, 0.15 (current)    | 9/12 (75 %)  | 9/12 (75 %)  | 3/5 (60 %)     |
+| BM25, 0.20              | 9/12 (75 %)  | 9/12 (75 %)  | 3/5 (60 %)     |
+| BM25, 0.25              | 9/12 (75 %)  | 9/12 (75 %)  | 4/5 (80 %)     |
+| BM25, 0.30              | 7/12 (58 %)  | 7/12 (58 %)  | 4/5 (80 %)     |
+| Station filter          | 1/12 (8 %)   | 11/12 (92 %) | 4/5 (80 %)     |
 
 What it shows:
 
-- **BM25 adds the track.** It put the right scenario first for every
-  description that named a place and a track. The station filter ties both
-  tracks of a segment, so it puts the right scenario second.
-- **BM25 gives up on long descriptions.** For "Nødbremse aktiveret på Forum…"
-  and the long message about Christianshavn and Amagerbro, words that match
-  nothing pull the score below the threshold, and the operator gets the full
-  list. The station filter still finds the place.
+- **BM25 ranks better.** It put the right scenario first for every
+  description that named a place, the lowercase codes excepted. The station
+  filter finds the place as often, but it ties both tracks of a segment, so it
+  puts the right scenario second.
+- **BM25's misses come from the threshold, not the ranking.** For
+  "Nødbremse aktiveret på Forum…" and the long message about Christianshavn
+  and Amagerbro, BM25 ranks the right scenario first, but words that match
+  nothing pull the score below 0.15, and the operator gets the full list.
+- **The threshold is a trade-off.** Below 0.10, BM25 suggests for both long
+  descriptions, but also for "Spor 2 er lukket". On this set, 0.25 kept every
+  right first suggestion of 0.15 and gave the full list for one more vague
+  description. These are the descriptions 0.15 was chosen on, so a new
+  threshold should be checked on other descriptions before it replaces 0.15
+  (ADR 0014).
 - **Neither tells the kind of incident apart.** Both suggest a track scenario
   for "Elevatoren på Nørreport er i stykker", and both miss lowercase codes.
   BM25 also suggests one of 21 tied scenarios for "Spor 1".
@@ -265,8 +291,12 @@ Limitations:
 - Every invented scenario covers two stations. With real scenarios that cover
   several segments, the station filter would tie a long scenario with the
   short ones it overlaps.
-- 17 descriptions are few: one description is 8 percentage points of top-one.
+- The set is small. Top-one is counted over 12 descriptions, so one
+  description more or less moves it by about 8 percentage points.
 - Only M1/M2.
+- All descriptions use the station names and codes from the station list. An
+  operator who writes an everyday name, such as "Hovedbanegården" for
+  København H, gets no match, and the set doesn't test that.
 
 ## Open questions
 
@@ -274,6 +304,7 @@ Limitations:
   consistent name or in a field of their own. Without it, the search can't
   tell apart scenarios on the same stretch.
 - Whether M3/M4 scenarios can be converted with more information, such as what kind of problem they cover. If they can, the search can match on it, and the findings above should be checked again.
-- Whether a station and track filter in the scenario list would serve
-  operators as well as free text. The evaluation shows that the place and the
-  track decide most of the ranking, but it doesn't test what operators prefer.
+- Whether selecting a location on the map would serve operators better than
+  describing the incident in text. This was asked of Metro Service at the
+  sprint 5 review. The evaluation shows that the place and the track decide
+  most of the ranking, but it doesn't test what operators prefer.
