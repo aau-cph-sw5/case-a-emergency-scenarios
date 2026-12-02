@@ -142,6 +142,7 @@ jest.mock("../../mobile/src/offline/position-report-delivery-instance", () => ({
       rejected: 0,
       pending: 0,
       superseded: [],
+      full: [],
     })),
   },
 }));
@@ -428,6 +429,27 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
     ).toBeTruthy();
     expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
     await waitFor(() => expect(screen.queryByText("PÅ VEJ")).toBeNull());
+  });
+
+  // #507: another steward filled the station first.
+  it("names the full station and fetches the scenario again when it is refused", async () => {
+    rejection.mockResolvedValue({
+      httpStatus: 409,
+      code: ERROR_CODES.STATION_FULLY_STAFFED,
+    });
+    showView({ status: "live", notices: [], snapshot });
+    await renderView();
+
+    await chooseStation("Station B");
+
+    expect(
+      screen.getByText(
+        "Station B har allerede nok stewards. Vælg en anden station.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Positionen blev ikke modtaget.")).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
   });
 
   it("keeps the status from a waiting report when the saved copy is loaded again", async () => {

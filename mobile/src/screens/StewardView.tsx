@@ -8,7 +8,7 @@ import { useActiveScenario } from "../../../shared/offline/use-active-scenario";
 import { useSocketState } from "../../../shared/socket/useSocketState";
 import { colors, palette, text } from "../../../shared/Theme";
 import { apiBaseUrl } from "../api-base-url";
-import { reportErrorMessage } from "../api/position-report";
+import { fullStationMessage, reportErrorMessage } from "../api/position-report";
 import { StewardStatusControl } from "../components/StewardStatusControl";
 import { animateNextLayout } from "../motion";
 import {
@@ -67,6 +67,16 @@ export function supersededMessage(
   return reports.length === 1
     ? `Din position ved ${stations} blev afvist, fordi scenariet blev stoppet eller skiftet, efter du sendte den.`
     : `${reports.length} positioner (${stations}) blev afvist, fordi scenariet blev stoppet eller skiftet, efter du sendte dem.`;
+}
+
+// Tells the steward which queued reports were refused because other stewards
+// filled the station before they arrived (#507).
+export function fullMessage(reports: FlushResult["full"]): string | null {
+  if (reports.length === 0) return null;
+  const stations = reports.map((report) => report.station).join(", ");
+  return reports.length === 1
+    ? `Din position ved ${stations} blev afvist, fordi ${stations} allerede havde nok stewards. Vælg en anden station.`
+    : `${reports.length} positioner (${stations}) blev afvist, fordi stationerne allerede havde nok stewards. Vælg en anden station.`;
 }
 
 // online is false when the phone has no connection or the session could not
@@ -216,14 +226,16 @@ export function StewardView({
     try {
       const result = await positionReportDelivery.flush(owner, token);
       const refused =
-        result.rejected > result.superseded.length
+        result.rejected > result.superseded.length + result.full.length
           ? "Positionen blev ikke modtaget."
           : null;
       // A delivered or refused report changes the server's copy, so it is fetched again.
       if (result.acknowledged > 0 || result.rejected > 0) void refresh();
-      const lines = [supersededMessage(result.superseded), refused].filter(
-        (line) => line !== null,
-      );
+      const lines = [
+        supersededMessage(result.superseded),
+        fullMessage(result.full),
+        refused,
+      ].filter((line) => line !== null);
       return {
         message: lines.length > 0 ? lines.join("\n") : null,
         blocked: result.blockedBy !== undefined,
@@ -345,7 +357,10 @@ export function StewardView({
       setReportStatus(null);
       return {
         ok: false,
-        message: reportErrorMessage(rejection.code),
+        message:
+          rejection.code === ERROR_CODES.STATION_FULLY_STAFFED
+            ? fullStationMessage(station)
+            : reportErrorMessage(rejection.code),
         ...(rejection.code === undefined ? {} : { code: rejection.code }),
       };
     }
@@ -389,7 +404,13 @@ export function StewardView({
       } else setStatusError(result.message);
       // The server or the app's own check refused the change, so the app's
       // status is out of date (#310): a new copy brings the server's.
-      if (!result.ok && result.code === ERROR_CODES.INVALID_STATUS_TRANSITION) {
+      // So does a station other stewards filled first (#507): the new copy
+      // greys it out in the list.
+      if (
+        !result.ok &&
+        (result.code === ERROR_CODES.INVALID_STATUS_TRANSITION ||
+          result.code === ERROR_CODES.STATION_FULLY_STAFFED)
+      ) {
         void refresh();
       }
     } finally {
