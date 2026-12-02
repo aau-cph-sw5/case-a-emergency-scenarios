@@ -300,12 +300,57 @@ describe("MetroMap", () => {
     expect(strokes).toContain(mapLines[1].color);
     expect(screen.UNSAFE_queryAllByType(Line)).toHaveLength(68);
     expect(screen.getByText("Metrolinjer:")).toBeTruthy();
+    expect(screen.getByText("DID TEST")).toBeTruthy();
+    expect(screen.getByText("DID TEST-2")).toBeTruthy();
     expect(markedDots().length).toBeGreaterThan(0);
     const fullView = viewBox();
     fireEvent.press(screen.getByText("Zoom ind"));
     expect(viewBox()).toBe(areaAroundStations(["ISB", "UNI"], 160));
     fireEvent.press(screen.getByText("Zoom ud"));
     expect(viewBox()).toBe(fullView);
+  });
+
+  it("shows the maximum number of trains next to each destination ID", () => {
+    const counted: Scenario = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern, index) => ({
+            ...pattern,
+            maximumTrains: [12, 0][index] ?? pattern.maximumTrains,
+          })),
+        },
+      })),
+    };
+    render(withScenario(counted.scenarioId, async () => counted, counted));
+    expect(screen.getByText("12 tog")).toBeTruthy();
+    expect(screen.getByText("0 tog")).toBeTruthy();
+  });
+
+  it("shows the headway next to a destination ID only when it has one", () => {
+    const withHeadway: Scenario = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern, index) =>
+            index === 0 ? { ...pattern, headwaySeconds: 880 } : pattern,
+          ),
+        },
+      })),
+    };
+    render(
+      withScenario(
+        withHeadway.scenarioId,
+        async () => withHeadway,
+        withHeadway,
+      ),
+    );
+    expect(screen.getByText("1 tog 880 sekunder headway")).toBeTruthy();
+    expect(screen.getByText("1 tog")).toBeTruthy();
   });
 
   it("draws the saved colour of each route when coloured by destination ID", () => {

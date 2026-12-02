@@ -80,6 +80,7 @@ const makeRoute = (...stations) =>
 const makePattern = (did, trackNumber, route, extra = {}) => ({
   did,
   trackNumber,
+  maximumTrains: 1,
   route,
   ...extra,
 });
@@ -227,6 +228,9 @@ test("scenarioLines returns empty routes, null closedLine, and missingRoutes fal
     lines: [],
     closedLine: null,
     missingRoutes: false,
+    trainCounts: {},
+    headways: {},
+    routeCodes: {},
   });
 });
 
@@ -273,6 +277,9 @@ test("scenarioLines reports missingRoutes for empty patterns or missing current 
       lines: [],
       closedLine: expectedClosedLine,
       missingRoutes: true,
+      trainCounts: {},
+      headways: {},
+      routeCodes: {},
     },
   );
 
@@ -290,8 +297,71 @@ test("scenarioLines reports missingRoutes for empty patterns or missing current 
       lines: [],
       closedLine: expectedClosedLine,
       missingRoutes: true,
+      trainCounts: {},
+      headways: {},
+      routeCodes: {},
     },
   );
+});
+
+test("scenarioLines gives the maximum trains per DID of the current version, without blank DIDs or missing counts", () => {
+  const scenario = makeScenario({
+    currentVersion: "2",
+    versions: [
+      {
+        version: "1",
+        operatingPlan: {
+          patterns: [
+            makePattern("99", 1, makeRoute("VAN", "FL"), { maximumTrains: 5 }),
+          ],
+        },
+      },
+      {
+        version: "2",
+        operatingPlan: {
+          patterns: [
+            makePattern("234", 1, makeRoute("VAN", "FL"), {
+              maximumTrains: 1,
+            }),
+            makePattern("250", 12, makeRoute("FOR", "ISB"), {
+              maximumTrains: 12,
+            }),
+            makePattern("1", 2, makeRoute("FB", "FOR"), { maximumTrains: 0 }),
+            makePattern(" ", 1, makeRoute("VAN", "FL"), { maximumTrains: 3 }),
+            // Like the steward's offline copy, which keeps no train count.
+            makePattern("7", 1, makeRoute("VAN", "FL"), {
+              maximumTrains: undefined,
+            }),
+          ],
+        },
+      },
+    ],
+  });
+
+  // Version 1 and the blank DID are not drawn, and DID 7 has no count, so
+  // none of them is listed; 0 is kept.
+  assert.deepEqual(scenarioLines(scenario, m1m2Lines, segments).trainCounts, {
+    234: 1,
+    250: 12,
+    1: 0,
+  });
+});
+
+test("scenarioLines gives the headway per DID only for the patterns that have one", () => {
+  const scenario = makeScenario({
+    patterns: [
+      makePattern("234", 1, makeRoute("VAN", "FL"), { headwaySeconds: 880 }),
+      makePattern("250", 12, makeRoute("FOR", "ISB"), { headwaySeconds: 220 }),
+      // Like an M3/M4 pattern or one made in the admin editor.
+      makePattern("1", 2, makeRoute("FB", "FOR")),
+      makePattern(" ", 1, makeRoute("VAN", "FL"), { headwaySeconds: 60 }),
+    ],
+  });
+
+  assert.deepEqual(scenarioLines(scenario, m1m2Lines, segments).headways, {
+    234: 880,
+    250: 220,
+  });
 });
 
 test("routeColor returns the single matching Metro line colour regardless of direction", () => {
