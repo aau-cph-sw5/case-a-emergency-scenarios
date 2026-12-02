@@ -216,25 +216,36 @@ describe("Global chat in the steward app", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("counts the history as read on a phone that has never opened Global chat", async () => {
+  it("on a new phone, counts announcements from the last 12 hours as new and older ones as read", async () => {
+    const hoursAgo = (hours: number) =>
+      new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
     fetchMock.mockResolvedValue(
-      answer(200, [announcement(3, "Tredje."), announcement(2, "Anden.")]),
+      answer(200, [
+        announcement(3, "Lige før vagten.", hoursAgo(1)),
+        announcement(2, "I går.", hoursAgo(13)),
+      ]),
     );
     await renderGlobalChat();
 
     await waitFor(async () =>
-      expect(await lastReadAnnouncementId("7")).toBe(3),
+      expect(await lastReadAnnouncementId("7")).toBe(2),
     );
-    expect(screen.getByLabelText("Åbn global chat")).toBeTruthy();
-    expect(screen.queryByTestId("global-chat-notice")).toBeNull();
+    expect(
+      screen.getByLabelText("Åbn global chat, 1 ny meddelelse"),
+    ).toBeTruthy();
+    expect(screen.getByTestId("global-chat-notice")).toBeTruthy();
+    expect(screen.getByText("Lige før vagten.")).toBeTruthy();
+  });
 
-    // What arrives after that is new.
-    await act(async () => {
-      emit("announcement", {
-        announcement: announcement(4, "Fjerde."),
-        sentAt: t0820,
-      });
-    });
+  it("on a new phone with nothing older than 12 hours, saves a marker so every announcement stays new", async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, [announcement(1, "Nyt.", new Date().toISOString())]),
+    );
+    await renderGlobalChat();
+
+    await waitFor(async () =>
+      expect(await lastReadAnnouncementId("7")).toBe(0),
+    );
     expect(
       screen.getByLabelText("Åbn global chat, 1 ny meddelelse"),
     ).toBeTruthy();

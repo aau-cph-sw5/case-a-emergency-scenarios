@@ -36,6 +36,8 @@ import {
 import { socket } from "../socket";
 import { useSlideInPanel } from "../useSlideInPanel";
 
+const UNREAD_ON_NEW_PHONE_MS = 12 * 60 * 60 * 1000;
+
 // Global chat: announcements from the control room to all stewards of the line group.
 export function GlobalChat({
   token,
@@ -127,11 +129,17 @@ export function GlobalChat({
         setLoaded(true);
         if (result.ok) {
           setLoadError(null);
-          const newest = Math.max(0, ...result.value.map((item) => item.id));
-          if (readUpToRef.current === null && userId !== null && newest > 0) {
-            readUpToRef.current = newest;
-            setReadUpTo(newest);
-            void markGlobalChatRead(userId, newest);
+          if (readUpToRef.current === null && userId !== null) {
+            const cutoff = Date.now() - UNREAD_ON_NEW_PHONE_MS;
+            const baseline = Math.max(
+              0,
+              ...result.value
+                .filter((item) => Date.parse(item.receivedAt) < cutoff)
+                .map((item) => item.id),
+            );
+            readUpToRef.current = baseline;
+            setReadUpTo(baseline);
+            void markGlobalChatRead(userId, baseline);
           }
           add(result.value);
         } else setLoadError(result.message);
