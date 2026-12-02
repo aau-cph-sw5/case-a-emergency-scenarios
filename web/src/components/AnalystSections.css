@@ -1,0 +1,20 @@
+/* Analyst-page specific styling. */
+/* The top bar and the incident list comes from OperatorSections.css,
+so that they match the other web-pages. */
+.analyst-sections {
+  display: flex;
+  justify-content: center;
+  padding: 20px;
+  height: calc(100dvh - 88px);
+  min-height: 500px;
+}
+.analyst-timeline-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1200px;
+  padding: 16px;
+  background: white;
+  border: 1px solid #1e1e1e;
+  border-radius: 15px;
+}

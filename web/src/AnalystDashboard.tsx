@@ -1,7 +1,6 @@
-import { View } from "react-native";
-import { colors, panelRadius, spacing } from "../../shared/Theme";
 import "./components/OperatorSections.css";
 import { IncidentTimeline } from "./components/IncidentTimeline";
+import { AnalystSections } from "./components/AnalystSections";
 
 // The analyst page, with the incident timeline (From MET-A-024)
 export function AnalystDashboard({
@@ -31,21 +30,7 @@ export function AnalystDashboard({
         </div>
       </header>
 
-      <View style={{ padding: spacing.large, alignItems: "center" }}>
-        <View
-          style={{
-            width: "100%",
-            maxWidth: 900,
-            padding: spacing.large,
-            backgroundColor: colors.background,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: panelRadius,
-          }}
-        >
-          <IncidentTimeline token={token} />
-        </View>
-      </View>
+      <AnalystSections timeline={<IncidentTimeline token={token} />} />
     </main>
   );
 }
