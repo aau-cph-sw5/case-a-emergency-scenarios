@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { postJson, userMessage } from "./get-json";
+import { logError, postJson, userMessage } from "./get-json";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state";
 import { isScenarioState } from "./scenario-state";
 import type { ScenarioSummary } from "./scenarios";
@@ -54,7 +54,7 @@ export function useActivation({
       setActivation({ status: "done", scenarioId: state.scenarioId });
       onActivated(state.scenarioId);
     } catch (error) {
-      console.error(error);
+      logError(error);
       setActivation({
         status: "error",
         message: `Kunne ikke aktivere scenariet: ${userMessage(error)}`,
@@ -79,7 +79,7 @@ export function useActivation({
       setActivation({ status: "stood-down" });
       onStoodDown();
     } catch (error) {
-      console.error(error);
+      logError(error);
       setActivation({
         status: "error",
         message: `Kunne ikke deaktivere scenariet: ${userMessage(error)}`,
