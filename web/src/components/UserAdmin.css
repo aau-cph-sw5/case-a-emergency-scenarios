@@ -58,11 +58,8 @@
   gap: 8px;
 }
 /* Disabled accounts remain visible in the table. */
-.user-disabled td {
+.user-disabled td:not(:last-child) {
   opacity: 0.5;
-}
-.user-disabled .user-actions {
-  opacity: 1;
 }
 /* User creation and editing forms */
 .user-form {
@@ -115,32 +112,14 @@
   gap: 8px;
 }
 /* Buttons */
-.user-admin-dashboard .user-admin button {
-  padding: 10px 14px;
-  border: 1px solid var(--operator-ink);
-  border-radius: var(--operator-radius-control);
-  background: var(--operator-white);
-  color: var(--operator-ink);
-  font: inherit;
-  font-weight: var(--operator-weight-bold);
+/* User management actions */
+
+.user-actions .user-delete {
+  color: var(--operator-red-text);
 }
-.user-admin-dashboard .user-admin button:not(:disabled):hover {
-  background: var(--operator-well);
-}
-/* Primary actions */
-.user-admin-dashboard .user-form button[type="submit"],
-.user-admin-dashboard .user-admin > button:first-of-type {
-  border-color: var(--operator-ink);
-  background: var(--operator-ink);
-  color: var(--operator-white);
-}
-.user-admin-dashboard .user-form button[type="submit"]:not(:disabled):hover,
-.user-admin-dashboard .user-admin > button:first-of-type:not(:disabled):hover {
-  background: var(--operator-ink-hover);
-}
-.user-admin-dashboard .user-admin button:disabled {
-  opacity: var(--operator-opacity-disabled);
-  cursor: default;
+
+.user-actions .user-delete:not(:disabled):hover {
+  border-color: var(--operator-red-text);
 }
 /* Responsive layout */
 @media (max-width: 600px) {
@@ -158,13 +137,4 @@
   .user-admin td {
     padding: 12px 8px;
   }
-}
-/* Accessibility */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
 }

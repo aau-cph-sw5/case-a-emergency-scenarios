@@ -124,7 +124,11 @@ export function UserAdmin({
       {message && <p role="status">{message}</p>}
 
       {form === null && (
-        <button type="button" onClick={() => open({ kind: "create" })}>
+        <button
+          className="admin-primary"
+          type="button"
+          onClick={() => open({ kind: "create" })}
+        >
           Ny bruger
         </button>
       )}
@@ -158,11 +162,11 @@ export function UserAdmin({
         <table>
           <thead>
             <tr>
-              <th>Brugernavn</th>
-              <th>Rolle</th>
-              <th>Linjegruppe</th>
-              <th>Status</th>
-              <th>
+              <th scope="col">Brugernavn</th>
+              <th scope="col">Rolle</th>
+              <th scope="col">Linjegruppe</th>
+              <th scope="col">Status</th>
+              <th scope="col">
                 <span className="visually-hidden">Handlinger</span>
               </th>
             </tr>
@@ -178,27 +182,35 @@ export function UserAdmin({
                 <td>{ROLE_LABELS[user.role]}</td>
                 <td>{LINE_GROUP_LABELS[user.lineGroup]}</td>
                 <td>{user.disabled ? "Deaktiveret" : "Aktiv"}</td>
-                <td className="user-actions">
-                  <button
-                    type="button"
-                    onClick={() => open({ kind: "edit", user })}
-                  >
-                    Rediger
-                  </button>
-                  {/* An admin cannot disable or delete their own account. */}
-                  {user.userId !== ownId && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void setDisabled(user, !user.disabled)}
-                      >
-                        {user.disabled ? "Aktivér" : "Deaktivér"}
-                      </button>
-                      <button type="button" onClick={() => void remove(user)}>
-                        Slet
-                      </button>
-                    </>
-                  )}
+                <td>
+                  <div className="user-actions">
+                    <button
+                      className="admin-secondary"
+                      type="button"
+                      onClick={() => open({ kind: "edit", user })}
+                    >
+                      Rediger
+                    </button>
+                    {/* An admin cannot disable or delete their own account. */}
+                    {user.userId !== ownId && (
+                      <>
+                        <button
+                          className="admin-secondary"
+                          type="button"
+                          onClick={() => void setDisabled(user, !user.disabled)}
+                        >
+                          {user.disabled ? "Aktivér" : "Deaktivér"}
+                        </button>
+                        <button
+                          className="admin-secondary user-delete"
+                          type="button"
+                          onClick={() => void remove(user)}
+                        >
+                          Slet
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

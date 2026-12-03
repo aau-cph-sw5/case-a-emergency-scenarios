@@ -34,7 +34,7 @@ export function AdminDashboard({
           type="button"
           onClick={() => setPage("home")}
         >
-          Tilbage
+          <span aria-hidden="true">←</span> Tilbage
         </button>
         <UserAdmin token={token} onLogout={onLogout} />
       </div>
