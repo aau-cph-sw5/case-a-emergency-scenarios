@@ -114,7 +114,9 @@ export function OperatorSections({
             <div ref={setActionsSlot} className="operator-actions-slot" />
             {(statusPopup || messagePanel) && (
               <div className="operator-status-footer">
-                <div className="status-popup">{statusPopup}</div>
+                {statusPopup && (
+                  <div className="status-popup">{statusPopup}</div>
+                )}
                 {messagePanel}
               </div>
             )}

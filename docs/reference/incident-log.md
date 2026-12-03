@@ -164,6 +164,7 @@ version.
 | `POSITION_REPORTED` | 3 | `position-report` | `stationId`, `taskDone`, `event` (`EN_ROUTE`, `ARRIVED`, `CANCELLED` or `CHECKED_OUT`, as stored with the report, MET-A-015) | `savePositionReport` in `src/services/position-report-service.ts` |
 | `STATION_MESSAGE_WRITTEN` | 1 | `station-message` | `station`, `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/services/station-message-service.ts` via `appendSystemEvent` (`SYSTEM` actor `"station-thread"` so no steward identity is logged) |
 | `STATION_MESSAGE_WRITTEN` | 2 | `station-message` | `station`, `sender` (`STATION` or `CONTROL_ROOM`), `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/services/station-message-service.ts` via `appendSystemEvent` |
+| `ANNOUNCEMENT_SENT` | 1 | `announcement` | `text`, `writtenAt`, `receivedAt` (MET-A-032). No `activationId`: a global chat announcement belongs to the line group, which is in `line` | `createAnnouncement` in `src/services/announcement-service.ts` via `appendEvent` (the operator is the `USER` actor) |
 
 ## Payload rules
 
@@ -171,7 +172,8 @@ version.
   e.g. `stationId`, `scenarioId`. Reuse an existing key before inventing one,
   so events can be queried across types and incidents.
 - Ids and fixed codes only, e.g. `"EN_ROUTE"`, except `STATION_MESSAGE_WRITTEN`
-  which logs station-thread free text by contract (MET-A-029). Never store
+  and `ANNOUNCEMENT_SENT`, which log station-thread and global chat free text by
+  contract (MET-A-029, MET-A-032). Never store
   steward identities or personal metadata: an event can never be removed again.
 - Point to versioned ids when the thing referred to can change.
 - Don't repeat what the columns already hold. In particular, never put an actor

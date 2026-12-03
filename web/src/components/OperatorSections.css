@@ -790,6 +790,11 @@ body {
 .operator-messages {
   position: relative;
 }
+/* Without an active scenario there is no Status button, so Beskeder (with the
+   global chat) takes the whole footer instead of leaving an empty half. */
+.operator-status-footer > .operator-messages:only-child {
+  grid-column: 1 / -1;
+}
 .operator-messages button,
 .operator-messages textarea {
   font: inherit;
@@ -978,6 +983,44 @@ body {
 }
 .operator-thread-list li button:focus-visible {
   outline-offset: -3px;
+}
+/* Global chat: above the station chats, marked with the action colour
+   so it is never mistaken for a conversation with one station. */
+.operator-globalchat-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--message-ink);
+  border-inline-start: 4px solid var(--message-action);
+  background: var(--message-background);
+  color: inherit;
+  text-align: left;
+}
+.operator-globalchat-button:is(:hover, [aria-pressed="true"]) {
+  background: var(--message-selected);
+}
+.operator-globalchat-button span {
+  font-size: 0.85em;
+}
+.operator-globalchat {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.operator-globalchat h3 {
+  border-inline-start: 4px solid var(--message-action);
+}
+.operator-globalchat > p {
+  margin: 10px 14px;
+}
+.operator-globalchat-note {
+  font-size: 0.9em;
 }
 .station-thread-unread {
   padding: 2px 7px;
