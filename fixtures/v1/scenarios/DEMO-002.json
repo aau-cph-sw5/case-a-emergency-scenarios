@@ -29,7 +29,7 @@
         {
           "station": "Station G",
           "placement": "Streetlevel, near the escalators",
-          "minimumStaffing": 1,
+          "minimumStaffing": 2,
           "activeDuring": [
             {
               "dayPattern": "MON-THU",

@@ -8,6 +8,8 @@ import {
   type ReportEvent,
   type StoredPositionReport,
 } from "../repositories/position-report-repository.js";
+import { findActivation } from "../repositories/activation-repository.js";
+import { hasFreePlace } from "../../shared/scenario/staffing.js";
 import type { AuthUser } from "./auth-service.js";
 import { appendEvent } from "./incident-log-service.js";
 
@@ -101,7 +103,8 @@ export type RecordResult =
   | { kind: "saved" }
   | { kind: "repeat" }
   | { kind: "conflict" }
-  | { kind: "invalid"; latestStation: string | undefined };
+  | { kind: "invalid"; latestStation: string | undefined }
+  | { kind: "full" };
 
 type Latest = Pick<StoredPositionReport, "station" | "event" | "taskDone">;
 
@@ -148,8 +151,32 @@ export function checkTransition(
   }
 }
 
-// The lock makes a steward's requests wait for each other, so a double tap
-// sees the first one as stored and is a repeat.
+// Whether the station still has room for one more steward on the way (#507).
+// The lock makes reservations for the same station wait for each other, and
+// the activation is read after it, so the second of two simultaneous
+// reservations sees the first as stored. Stewards already holding a place are
+// never removed, even when the station has more than it requires. A place the
+// steward holds there already is theirs, so only other stewards count.
+async function stationHasRoom(
+  tx: Db,
+  activationId: number,
+  station: string,
+  staff: string,
+): Promise<boolean> {
+  await tx`SELECT pg_advisory_xact_lock(hashtext(${`station:${activationId}:${station}`}))`;
+  const activation = await findActivation(activationId, tx);
+  const required =
+    activation?.staffing.find((s) => s.station === station)?.required ?? 0;
+  const others = (activation?.deployments ?? []).filter(
+    (d) => d.staff !== staff,
+  );
+  return hasFreePlace(others, station, required);
+}
+
+// The steward lock makes a steward's requests wait for each other, so a double
+// tap sees the first one as stored and is a repeat. A new reservation also
+// takes the station's lock, always after the steward's, so the two locks are
+// always taken in the same order.
 export function recordPositionReport(
   user: AuthUser,
   report: NewPositionReport,
@@ -166,6 +193,14 @@ export function recordPositionReport(
       return { kind: "invalid", latestStation: latest?.station };
     }
     if (check === "repeat") return { kind: "repeat" };
+    const reserves =
+      report.taskDone !== true && (report.event ?? "EN_ROUTE") === "EN_ROUTE";
+    if (
+      reserves &&
+      !(await stationHasRoom(tx, report.activationId, report.station, staff))
+    ) {
+      return { kind: "full" };
+    }
     await savePositionReport(tx, user, report, clientTime);
     return { kind: "saved" };
   });
