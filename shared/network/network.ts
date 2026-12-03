@@ -68,6 +68,7 @@ export type MapNetwork = {
     connectionTracks?: Record<string, number[]>;
   }[];
   segments: Network["segments"];
+  crossovers?: { stationA: string; stationB: string; position: number }[];
   incomplete: boolean;
   ringStations: string[];
 };

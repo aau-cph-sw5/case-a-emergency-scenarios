@@ -31,6 +31,8 @@ export type MapCrossover = {
   stationA: string;
   stationB: string;
   color: string;
+
+  position?: number;
 };
 
 export type MapTurnbackExtension = {
@@ -920,7 +922,7 @@ export default function MapRender({
             </G>
           );
         })}
-        {displayedCrossovers.map(({ stationA, stationB, color }) => {
+        {displayedCrossovers.map(({ stationA, stationB, color, position: along = 0.5}) => {
           const a = position(stationA);
           const b = position(stationB);
           const visibleSegment =
@@ -942,8 +944,9 @@ export default function MapRender({
           const length = Math.hypot(dx, dy);
           if (length === 0) return null;
           const delta = Math.min(12 / length, 0.28);
-          const first = 0.5 - delta;
-          const last = 0.5 + delta;
+          const centre = Math.min(Math.max(along, delta), 1 - delta);
+          const first = centre - delta;
+          const last = centre + delta;
           const { ox, oy } = GetOffset(...a, ...b, 6);
           const negativeCurve =
             ringCurve(stationA, stationB, -6, ringStations, position) ??
