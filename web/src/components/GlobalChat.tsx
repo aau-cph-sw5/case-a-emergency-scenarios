@@ -8,6 +8,7 @@ import {
 import type { AnnouncementRequest } from "../../../shared/types/v1/announcement-request";
 import { announcementError } from "../announcements";
 import { useAnnouncements } from "../data/useAnnouncements";
+import { useAutoGrow } from "./useAutoGrow";
 import { ApiError } from "../get-json";
 
 const writtenDateTime = new Intl.DateTimeFormat("da-DK", {
@@ -21,9 +22,14 @@ const writtenDateTime = new Intl.DateTimeFormat("da-DK", {
 export function GlobalChat({
   token,
   canSend,
+  draft = null,
+  onSent,
 }: {
   token: string;
   canSend: boolean;
+  // Text placed in the composer, for example when a scenario starts.
+  draft?: string | null;
+  onSent?: () => void;
 }) {
   const { announcements, error, reload, send } = useAnnouncements(token);
   const listRef = useRef<HTMLOListElement>(null);
@@ -72,7 +78,14 @@ export function GlobalChat({
           ))}
         </ol>
       )}
-      <AnnouncementComposer canSend={canSend} send={send} />
+      {/* A new draft starts a fresh composer with the draft as its text */}
+      <AnnouncementComposer
+        key={draft ?? ""}
+        canSend={canSend}
+        send={send}
+        initialDraft={draft}
+        onSent={onSent}
+      />
     </div>
   );
 }
@@ -80,14 +93,20 @@ export function GlobalChat({
 function AnnouncementComposer({
   canSend,
   send,
+  initialDraft,
+  onSent,
 }: {
   canSend: boolean;
   send: (request: AnnouncementRequest) => Promise<unknown>;
+  initialDraft: string | null;
+  onSent?: () => void;
 }) {
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft ?? "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastRequestRef = useRef<AnnouncementRequest | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useAutoGrow(textareaRef, draft);
   const tooLong = messageLength(draft) > MAX_MESSAGE_LENGTH;
   const ready = canSend && !sending && isSendableText(draft);
 
@@ -106,6 +125,7 @@ function AnnouncementComposer({
       await send(request);
       lastRequestRef.current = null;
       setDraft("");
+      onSent?.();
     } catch (e) {
       if (
         e instanceof FormatError ||
@@ -122,10 +142,11 @@ function AnnouncementComposer({
   return (
     <form onSubmit={(event) => void submit(event)}>
       <textarea
+        ref={textareaRef}
         aria-label="Meddelelse til alle stewards"
         aria-invalid={tooLong}
         placeholder="Skriv til alle stewards…"
-        rows={2}
+        rows={1}
         value={draft}
         disabled={sending}
         onChange={(event) => {
