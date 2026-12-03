@@ -95,6 +95,32 @@
           }
         }
       }
+    },
+    "crossovers": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "requried":[
+        "id",
+        "fromSegmentId",
+        "fromPosition",
+        "toSegmentId",
+        "toPosition",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "id": {"type": "integer" },
+        "fromSegmentId": { "type": "integer" },
+        "fromPosition": { "type": "number", "minimum": 0, "maximum": 1},
+        "toSegmentId": { "type": "integer" },
+        "toPosition": { "type": "number", "minimum": 0, "maximum": 1},
+        "x": { "type": ["number", "null"] },
+        "y": { "type": ["number", "null"] }
+      }
     }
   }
+  }
+
+  
 }
