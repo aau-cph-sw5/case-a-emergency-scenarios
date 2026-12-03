@@ -147,6 +147,14 @@ const MESSAGE_BY_STATUS: Record<number, string> = {
   409: ALREADY_ACTIVE,
 };
 
+// Logs a failed request on one line. The error text can carry server data, so
+// line breaks are removed to stop it from faking extra console lines.
+export function logError(error: unknown): void {
+  const text =
+    error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  console.error(text.replaceAll(/[\r\n]+/g, " "));
+}
+
 // The code decides the text; an unknown or missing code falls back on the
 // status, so a new server code still gets a sensible text.
 export function userMessage(error: unknown): string {
