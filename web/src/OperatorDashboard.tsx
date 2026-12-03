@@ -25,7 +25,8 @@ export function OperatorDashboard({
   // The map and requirements preview share the selected scenario.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { counts: testNotifications, clearStatus } = useTestNotifications();
-  // Suggested global chat text after a scenario starts, until sent or closed.
+  // Suggested global chat text after a scenario starts, until it is sent.
+  // Closing Beskeder keeps it, with the operator's edits, for when it reopens.
   const [chatDraft, setChatDraft] = useState<string | null>(null);
   const {
     ownLineGroup,
@@ -76,10 +77,7 @@ export function OperatorDashboard({
           showMessages && (
             <OperatorMessagePanel
               open={openPopup === "messages"}
-              onOpenChange={(open) => {
-                setOpenPopup(open ? "messages" : null);
-                if (!open) setChatDraft(null);
-              }}
+              onOpenChange={(open) => setOpenPopup(open ? "messages" : null)}
               token={token}
               lineGroup={ownLineGroup}
               testNotificationCount={testNotifications?.messages}

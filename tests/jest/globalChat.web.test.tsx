@@ -256,3 +256,27 @@ it("opens global chat in the message panel when a draft arrives", async () => {
   expect(container.querySelector("h3")?.textContent).toBe("Global chat");
   expect(container.querySelector("textarea")!.value).toBe(draft);
 });
+
+it("keeps the operator's edits to a draft when the panel closes and reopens", async () => {
+  const draft = scenarioStartDraft("Signalfejl");
+  function panel(open: boolean) {
+    return (
+      <OperatorMessagePanel
+        token="t"
+        lineGroup="M1_M2"
+        open={open}
+        chatDraft={draft}
+      />
+    );
+  }
+  await act(async () => root.render(panel(true)));
+  await type(`${draft} Mød op senest kl. 14.`);
+
+  await act(async () => root.render(panel(false)));
+  await act(async () => root.render(panel(true)));
+
+  expect(container.querySelector("h3")?.textContent).toBe("Global chat");
+  expect(container.querySelector("textarea")!.value).toBe(
+    `${draft} Mød op senest kl. 14.`,
+  );
+});

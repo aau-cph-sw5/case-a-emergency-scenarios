@@ -237,12 +237,13 @@ it("opens Beskeder with a drafted global chat message when a scenario starts", a
     "Scenariet “Signalfejl” er aktiveret. Følg instruktionerne for jeres station.",
   );
 
-  // Sending or closing the panel drops the draft.
-  await act(async () => byId("draft-sent").click());
-  expect(byId("chat-draft").textContent).toBe("none");
-  await act(async () => byId("activate").click());
+  // Closing the panel keeps the draft; sending it drops it.
   await act(async () => byId("close-messages").click());
   expect(byId("messages-open").textContent).toBe("false");
+  expect(byId("chat-draft").textContent).toBe(
+    "Scenariet “Signalfejl” er aktiveret. Følg instruktionerne for jeres station.",
+  );
+  await act(async () => byId("draft-sent").click());
   expect(byId("chat-draft").textContent).toBe("none");
   await view.unmount();
 });
