@@ -30,11 +30,11 @@ export function AdminDashboard({
       <TopBar name="Admin" onLogout={onLogout} />
       <div className="user-admin-card">
         <button
-          className="admin-back"
+          className="admin-back user-admin-back"
           type="button"
           onClick={() => setPage("home")}
         >
-          <span aria-hidden="true">←</span> Tilbage
+          Tilbage
         </button>
         <UserAdmin token={token} onLogout={onLogout} />
       </div>
