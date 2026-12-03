@@ -29,16 +29,15 @@ import { useStationMessageRetry } from "../offline/useStationMessageRetry";
 import { reportRejection, waitingReport } from "../offline/waiting-report";
 import { socket } from "../socket";
 import { useAppActive } from "../useAppActive";
+import { GlobalChat } from "./GlobalChat";
 import { liveNotices, NoticeStack, stoodDownNotice } from "./Notice";
 import { OfflineBanner } from "./OfflineBanner";
 import { withOwnStatus } from "./own-assignment";
 import { RoleView } from "./RoleView";
 import { StationChat } from "./StationChat";
-import {
-  oneRowPerStation,
-  ScenarioMap,
-  ScenarioOverview,
-} from "./ScenarioOverview";
+import { StewardMapOverlay } from "./StewardMapOverlay";
+import { ScenarioMap, ScenarioOverview } from "./ScenarioOverview";
+import { deriveStewardMapModel, oneRowPerStation } from "./steward-map-data";
 import { useNetwork } from "../network/useNetwork";
 
 // Shown on the saved copy, where only going on the way can be reported.
@@ -495,11 +494,37 @@ export function StewardView({
         ? chatClosedSwitched(shown.scenario.name)
         : CHAT_CLOSED_CHECKED_OUT;
   const refreshScenario = useCallback(() => void refresh(), [refresh]);
-  // While the chat is open it covers the view, which a screen reader skips.
+  const checkedOutStation =
+    own?.status === "CHECKED_OUT" ? own.station : undefined;
+  const mapModel =
+    shown !== null && network !== null
+      ? deriveStewardMapModel(
+          counted ?? shown,
+          network,
+          ownStation,
+          checkedOutStation,
+        )
+      : null;
+  // While the chat or full-line map overlay is open it covers the view,
+  // which a screen reader skips.
   const [chatOpen, setChatOpen] = useState(false);
+  const [globalChatOpen, setGlobalChatOpen] = useState(false);
+  const [stationNoticeHeight, setStationNoticeHeight] = useState(0);
+  const [mapOpen, setMapOpen] = useState(false);
+  if (mapOpen && mapModel === null) setMapOpen(false);
+  const closeMap = useCallback(() => setMapOpen(false), []);
+  const handleChatOpenChange = useCallback((open: boolean) => {
+    setChatOpen(open);
+    if (open) setMapOpen(false);
+  }, []);
+  const handleGlobalChatOpenChange = useCallback((open: boolean) => {
+    setGlobalChatOpen(open);
+    if (open) setMapOpen(false);
+  }, []);
+  const obscured = chatOpen || globalChatOpen || mapOpen;
 
   return (
-    <RoleView title="Steward" onLogout={onLogout} obscured={chatOpen}>
+    <RoleView title="Steward" onLogout={onLogout} obscured={obscured}>
       {/* Activated and switched show over the screen and move nothing;
           stood down turns the status card (closed, below). */}
       <NoticeStack
@@ -513,8 +538,8 @@ export function StewardView({
           status, the map and the one control), the station list under it. */}
       <View
         style={styles.content}
-        accessibilityElementsHidden={chatOpen}
-        importantForAccessibility={chatOpen ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={obscured}
+        importantForAccessibility={obscured ? "no-hide-descendants" : "auto"}
       >
         {view.status === "loading" && (
           <Text style={styles.message}>Henter aktiv hændelse…</Text>
@@ -587,13 +612,13 @@ export function StewardView({
               shown && (
                 <ScenarioMap
                   snapshot={counted ?? shown}
+                  model={mapModel}
                   network={network}
                   networkIsCached={usingCached}
                   networkStatus={networkStatus}
                   assignedStation={ownStation}
-                  checkedOutStation={
-                    own?.status === "CHECKED_OUT" ? own.station : undefined
-                  }
+                  checkedOutStation={checkedOutStation}
+                  onExpand={() => setMapOpen(true)}
                 />
               )
             }
@@ -640,14 +665,34 @@ export function StewardView({
           <Text style={styles.report}>{reportStatus}</Text>
         )}
       </View>
-      {/* Over the whole view, header included, so it is the last child. */}
+      {/* Full-line map sits over the view and under StationChat so the chat
+          tab and incoming control-room notices stay visible and reachable. */}
+      {mapOpen && shown !== null && mapModel !== null && (
+        <StewardMapOverlay
+          key={activationId}
+          snapshot={counted ?? shown}
+          model={mapModel}
+          networkIsCached={usingCached}
+          networkStatus={networkStatus}
+          onClose={closeMap}
+        />
+      )}
       <StationChat
         token={token}
         station={chatStation}
         activationId={activationId}
         closedReason={chatClosedReason}
         onClosedByServer={refreshScenario}
-        onOpenChange={setChatOpen}
+        onOpenChange={handleChatOpenChange}
+        onNoticeHeight={setStationNoticeHeight}
+      />
+      {/* Announcements to all stewards, with or without a scenario. Drawn
+          after the station chat, so open it covers the station chat's tab. */}
+      <GlobalChat
+        token={token}
+        hideTab={chatOpen}
+        onOpenChange={handleGlobalChatOpenChange}
+        noticeOffset={stationNoticeHeight}
       />
     </RoleView>
   );

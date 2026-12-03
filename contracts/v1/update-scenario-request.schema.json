@@ -1,0 +1,113 @@
+{
+  "$id": "update-scenario-request.schema.json",
+  "title": "Update Scenario Request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["expectedVersion", "name", "patterns", "stationRequirements"],
+  "properties": {
+    "expectedVersion": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "sourceVersionId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Historical version used as the basis for this edit."
+    },
+    "patterns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "did", "maximumTrains", "color"],
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "did": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "maximumTrains": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "description": "Display color for this operating pattern."
+          }
+        }
+      }
+    },
+    "stationRequirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "station",
+          "placement",
+          "minimumStaffing",
+          "actions",
+          "activeDuring"
+        ],
+        "properties": {
+          "station": {
+            "type": "string",
+            "minLength": 1
+          },
+          "placement": {
+            "type": "string"
+          },
+          "minimumStaffing": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "\\S"
+            }
+          },
+          "activeDuring": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["dayPattern", "startTime", "endTime"],
+              "properties": {
+                "dayPattern": {
+                  "type": "string",
+                  "minLength": 1,
+                  "pattern": "\\S"
+                },
+                "startTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "endTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S",
+      "description": "Scenario name shared by its versions."
+    }
+  }
+}

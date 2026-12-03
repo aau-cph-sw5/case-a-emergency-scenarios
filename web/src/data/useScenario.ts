@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scenario } from "../../../shared/types/v1/scenario";
-import { userMessage } from "../get-json";
+import { logError, userMessage } from "../get-json";
 import { useLiveContext } from "./liveData";
 
 type Result =
@@ -35,7 +35,7 @@ export function useScenario(scenarioId: string | null): {
       },
       (e: unknown) => {
         if (!wanted) return;
-        console.error(e);
+        logError(e);
         setResult({ scenarioId, error: userMessage(e) });
       },
     );
