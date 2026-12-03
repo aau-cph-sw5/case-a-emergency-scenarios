@@ -87,6 +87,8 @@ export default function App() {
       void stationMessageQueueStore.clear().catch(() => undefined);
       void forgetOwnMessages();
       void clearStationChatRead().catch(() => undefined);
+      // The Global chat read marker stays, so a steward who logs in again
+      // does not see everything already read as new.
     }
   }, [state.status]);
 

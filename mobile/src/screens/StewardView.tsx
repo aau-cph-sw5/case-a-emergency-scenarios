@@ -29,6 +29,7 @@ import { useStationMessageRetry } from "../offline/useStationMessageRetry";
 import { reportRejection, waitingReport } from "../offline/waiting-report";
 import { socket } from "../socket";
 import { useAppActive } from "../useAppActive";
+import { GlobalChat } from "./GlobalChat";
 import { liveNotices, NoticeStack, stoodDownNotice } from "./Notice";
 import { OfflineBanner } from "./OfflineBanner";
 import { withOwnStatus } from "./own-assignment";
@@ -507,6 +508,8 @@ export function StewardView({
   // While the chat or full-line map overlay is open it covers the view,
   // which a screen reader skips.
   const [chatOpen, setChatOpen] = useState(false);
+  const [globalChatOpen, setGlobalChatOpen] = useState(false);
+  const [stationNoticeHeight, setStationNoticeHeight] = useState(0);
   const [mapOpen, setMapOpen] = useState(false);
   if (mapOpen && mapModel === null) setMapOpen(false);
   const closeMap = useCallback(() => setMapOpen(false), []);
@@ -514,7 +517,11 @@ export function StewardView({
     setChatOpen(open);
     if (open) setMapOpen(false);
   }, []);
-  const obscured = chatOpen || mapOpen;
+  const handleGlobalChatOpenChange = useCallback((open: boolean) => {
+    setGlobalChatOpen(open);
+    if (open) setMapOpen(false);
+  }, []);
+  const obscured = chatOpen || globalChatOpen || mapOpen;
 
   return (
     <RoleView title="Steward" onLogout={onLogout} obscured={obscured}>
@@ -677,6 +684,15 @@ export function StewardView({
         closedReason={chatClosedReason}
         onClosedByServer={refreshScenario}
         onOpenChange={handleChatOpenChange}
+        onNoticeHeight={setStationNoticeHeight}
+      />
+      {/* Announcements to all stewards, with or without a scenario. Drawn
+          after the station chat, so open it covers the station chat's tab. */}
+      <GlobalChat
+        token={token}
+        hideTab={chatOpen}
+        onOpenChange={handleGlobalChatOpenChange}
+        noticeOffset={stationNoticeHeight}
       />
     </RoleView>
   );

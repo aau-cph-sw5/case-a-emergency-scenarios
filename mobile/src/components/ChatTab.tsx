@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { GestureResponderHandlers } from "react-native";
+import type { DimensionValue, GestureResponderHandlers } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors, panelRadius, steward, text } from "../../../shared/Theme";
 
@@ -8,43 +8,75 @@ import { colors, panelRadius, steward, text } from "../../../shared/Theme";
 const TAB_WIDTH = 32;
 const TAB_SLOP = 16;
 
-// The black tab on the right edge of the steward's screen that opens the
-// station's chat (MET-A-029, #335). A tap opens it; dragHandlers let the
-// screen pull the chat in while the tab is dragged to the left. A red badge
-// counts the messages from the control room the steward has not opened yet
-// (MET-A-029, #336); the screen reader hears the count in the tab's name.
+// Material Symbols' "chat" and "campaign", filled, as Metro uses its icons.
+const CHAT_ICON =
+  "M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z";
+export const MEGAPHONE_ICON =
+  "M720-440v-80h160v80H720Zm48 280-128-96 48-64 128 96-48 64Zm-80-480-48-64 128-96 48 64-128 96ZM200-200v-160h-40q-33 0-56.5-23.5T80-440v-80q0-33 23.5-56.5T160-600h160l200-120v480L320-360h-40v160h-80Zm360-146v-268q27 24 43.5 58.5T620-480q0 41-16.5 75.5T560-346Z";
+
+// The two tabs differ only in these. Global chat's is blue and sits above the
+// station chat's black one, so the two are told apart.
+const VARIANTS = {
+  station: {
+    name: "chat med kontrolrummet",
+    one: "ny besked",
+    many: "nye beskeder",
+    label: "CHAT",
+    icon: CHAT_ICON,
+    background: steward.black,
+    top: "58%" as DimensionValue,
+    testID: "chat",
+  },
+  global: {
+    name: "global chat",
+    one: "ny meddelelse",
+    many: "nye meddelelser",
+    label: "ALLE",
+    icon: MEGAPHONE_ICON,
+    background: steward.globalChat.accent,
+    top: "40%" as DimensionValue,
+    testID: "global-chat",
+  },
+};
+
 export function ChatTab({
   onPress,
   dragHandlers,
   unread = 0,
+  variant = "station",
 }: {
   onPress: () => void;
   dragHandlers: GestureResponderHandlers;
   unread?: number;
+  variant?: keyof typeof VARIANTS;
 }) {
+  const tab = VARIANTS[variant];
   return (
-    <View style={styles.tab} {...dragHandlers}>
+    <View
+      style={[styles.tab, { backgroundColor: tab.background, top: tab.top }]}
+      {...dragHandlers}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
           unread === 0
-            ? "Åbn chat med kontrolrummet"
-            : `Åbn chat med kontrolrummet, ${unread} ${unread === 1 ? "ny besked" : "nye beskeder"}`
+            ? `Åbn ${tab.name}`
+            : `Åbn ${tab.name}, ${unread} ${unread === 1 ? tab.one : tab.many}`
         }
         onPress={onPress}
         // Narrow so it keeps clear of the list's text, but as easy to hit as
         // a 48 wide button.
         hitSlop={{ left: TAB_SLOP }}
         style={styles.press}
-        testID="chat-tab"
+        testID={`${tab.testID}-tab`}
       >
-        <ChatIcon />
-        <Text style={styles.label}>CHAT</Text>
+        <TabIcon path={tab.icon} />
+        <Text style={styles.label}>{tab.label}</Text>
       </Pressable>
       {unread > 0 && (
         <View
           style={styles.unread}
-          testID="chat-unread"
+          testID={`${tab.testID}-unread`}
           importantForAccessibility="no-hide-descendants"
         >
           <Text style={styles.unreadText}>{unread > 9 ? "9+" : unread}</Text>
@@ -54,21 +86,17 @@ export function ChatTab({
   );
 }
 
-// Material Symbols' "chat", filled, as Metro uses its icons.
-function ChatIcon() {
+export function TabIcon({ path, size = 20 }: { path: string; size?: number }) {
   return (
-    <Svg width={20} height={20} viewBox="0 -960 960 960">
-      <Path
-        d="M240-400h320v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM80-80v-720q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H240L80-80Z"
-        fill={colors.textInverse}
-      />
+    <Svg width={size} height={size} viewBox="0 -960 960 960">
+      <Path d={path} fill={colors.textInverse} />
     </Svg>
   );
 }
 
 const styles = StyleSheet.create({
   // Sits on the tab's top left corner, outlined in white so it stands out
-  // against both the black tab and the white screen.
+  // against the tab and the white screen.
   unread: {
     alignItems: "center",
     backgroundColor: steward.chat.controlRoom,
@@ -89,13 +117,11 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   tab: {
-    backgroundColor: steward.black,
     borderBottomLeftRadius: panelRadius,
     borderTopLeftRadius: panelRadius,
     height: 96,
     position: "absolute",
     right: 0,
-    top: "58%",
     width: TAB_WIDTH,
   },
   press: {

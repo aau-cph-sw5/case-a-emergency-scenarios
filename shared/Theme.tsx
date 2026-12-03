@@ -68,6 +68,9 @@ export const palette = {
   // over a darker one, which read as brown; it stands out less from the card
   // (1.3:1) than the 3:1 that WCAG 1.4.11 asks of graphics.
   stewardYellowOnYellow: "#FFEAA6",
+  // Global chat: a dark blue no status or station chat uses.
+  stewardGlobalChat: "#1F4E79",
+  stewardGlobalChatTint: "#E8EEF4",
 };
 
 export const colors = {
@@ -395,6 +398,12 @@ export const steward = {
     onColleague: palette.metroBlack,
     // The outline of the box the steward writes in, and its selection.
     inputBorder: palette.stewardInputBorder,
+  },
+  // Global chat: its tab, header and announcements are dark blue.
+  globalChat: {
+    accent: palette.stewardGlobalChat,
+    onAccent: palette.metroWhite,
+    tint: palette.stewardGlobalChatTint,
   },
   // The status card takes the colour of the status (#376): black without a
   // station, yellow on the way, green once arrived. text is the station name,

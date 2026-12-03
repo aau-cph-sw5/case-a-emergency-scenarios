@@ -4,6 +4,7 @@ import { ERROR_CODES, errorBody } from "../../shared/error-codes.js";
 import type { AnnouncementRequest } from "../../shared/types/v1/announcement-request.js";
 import { emitAnnouncement } from "../realtime/announcements.js";
 import type { AuthUser } from "../services/auth-service.js";
+import { notifyAnnouncement } from "../services/push-service.js";
 import {
   createAnnouncement,
   readAnnouncements,
@@ -35,6 +36,7 @@ export async function postAnnouncement(request: Request, response: Response) {
   if (result.kind === "created") {
     const io = request.app.locals.io as Server | undefined;
     if (io) emitAnnouncement(io, result.lineGroup, result.announcement);
+    void notifyAnnouncement(result.lineGroup);
   }
 
   return response
