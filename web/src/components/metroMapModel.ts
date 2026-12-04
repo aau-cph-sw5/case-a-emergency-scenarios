@@ -152,7 +152,12 @@ export function legendEntriesFor(
 
 type MapTurnbacks = {
   extensions: { from: string; toward: string; color: string }[];
-  crossovers: { stationA: string; stationB: string; color: string; position?: number }[];
+  crossovers: {
+    stationA: string;
+    stationB: string;
+    color: string;
+    position?: number;
+  }[];
 };
 
 function addTurnback(

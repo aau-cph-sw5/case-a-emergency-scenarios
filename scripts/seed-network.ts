@@ -21,7 +21,7 @@ export interface NetworkSeed {
     color: string;
     stops: string[];
   }[];
-  crossovers?: { stationA: string; stationB: string; position: number}[];
+  crossovers?: { stationA: string; stationB: string; position: number }[];
 }
 
 // Check the complete input before opening a transaction or changing data.
@@ -99,22 +99,22 @@ export function validateNetwork(data: NetworkSeed): string[] {
       crossover.position > 1
     ) {
       errors.push(
-          `crossovers[${index}] needs two different known stations and a position from 0 to 1.`,
+        `crossovers[${index}] needs two different known stations and a position from 0 to 1.`,
       );
-      return
-    };
-    const [firstStation, secondStation] = 
-     crossover.stationA < crossover.stationB
-      ? [crossover.stationA, crossover.stationB]
-      : [crossover.stationB, crossover.stationA]
+      return;
+    }
+    const [firstStation, secondStation] =
+      crossover.stationA < crossover.stationB
+        ? [crossover.stationA, crossover.stationB]
+        : [crossover.stationB, crossover.stationA];
     const onTrack = (trackNumber: number) =>
       segmentKeys.has(
         JSON.stringify([trackNumber, firstStation, secondStation]),
       );
     if (!onTrack(1) || !onTrack(2))
       errors.push(
-        `crossovers[${index}] must lie on a stretch with both track 1 and track 2.`
-    );
+        `crossovers[${index}] must lie on a stretch with both track 1 and track 2.`,
+      );
   });
 
   const patternKeys = new Set<string>();
@@ -154,19 +154,17 @@ async function findSegment(
   trackNumber: 1 | 2,
   a: number,
   b: number,
-){
+) {
   const result = await client.query(
     `SELECT id, station_a_id FROM track_segments
     Where track_number = $1
       AND ((station_a_id = $2 AND station_b_id = $3)
         OR (station_a_id = $3 AND station_b_id =$2))`,
-    [trackNumber, a, b]
+    [trackNumber, a, b],
   );
   const row = result.rows[0];
-  return { id: row.id as number, sameDirection: row.station_a_id === a};
+  return { id: row.id as number, sameDirection: row.station_a_id === a };
 }
-
-
 
 export async function seedNetwork(
   client: pg.Client,
@@ -218,12 +216,12 @@ export async function seedNetwork(
         ? crossover.position
         : 1 - crossover.position;
 
-        const existing = await client.query(
-          `SELECT id FROM crossovers
+      const existing = await client.query(
+        `SELECT id FROM crossovers
           WHERE from_track_segment_id = $1 AND to_track_segment_id = $2
             AND from_position = $3 AND to_position = $4`,
-          [from.id, to.id, fromPosition, toPosition],
-        );
+        [from.id, to.id, fromPosition, toPosition],
+      );
       if (!existing.rowCount)
         await client.query(
           `INSERT INTO crossovers (from_track_segment_id, from_position, to_track_segment_id, to_position)
@@ -231,7 +229,6 @@ export async function seedNetwork(
           [from.id, fromPosition, to.id, toPosition],
         );
     }
-
 
     for (const pattern of data.normalPatterns) {
       const existing = await client.query(

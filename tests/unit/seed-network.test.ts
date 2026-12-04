@@ -79,7 +79,6 @@ test("requires a six-digit hex color for each normal pattern", () => {
   }
 });
 
-
 test("accepts a crossover on a stretch with both tracks", () => {
   const data = demo();
   data.crossovers = [{ stationA: "A", stationB: "B", position: 0.5 }];

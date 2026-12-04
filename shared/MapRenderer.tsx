@@ -922,73 +922,75 @@ export default function MapRender({
             </G>
           );
         })}
-        {displayedCrossovers.map(({ stationA, stationB, color, position: along = 0.5}) => {
-          const a = position(stationA);
-          const b = position(stationB);
-          const visibleSegment =
-            turnbackExtensions.some(
-              (turn) =>
-                connectionKey(turn.from, turn.toward) ===
-                connectionKey(stationA, stationB),
-            ) ||
-            visible.some((line) =>
-              line.connections.some(
-                ([first, second]) =>
-                  (first === stationA && second === stationB) ||
-                  (first === stationB && second === stationA),
-              ),
+        {displayedCrossovers.map(
+          ({ stationA, stationB, color, position: along = 0.5 }) => {
+            const a = position(stationA);
+            const b = position(stationB);
+            const visibleSegment =
+              turnbackExtensions.some(
+                (turn) =>
+                  connectionKey(turn.from, turn.toward) ===
+                  connectionKey(stationA, stationB),
+              ) ||
+              visible.some((line) =>
+                line.connections.some(
+                  ([first, second]) =>
+                    (first === stationA && second === stationB) ||
+                    (first === stationB && second === stationA),
+                ),
+              );
+            if (!a || !b || !visibleSegment) return null;
+            const dx = b[0] - a[0];
+            const dy = b[1] - a[1];
+            const length = Math.hypot(dx, dy);
+            if (length === 0) return null;
+            const delta = Math.min(12 / length, 0.28);
+            const centre = Math.min(Math.max(along, delta), 1 - delta);
+            const first = centre - delta;
+            const last = centre + delta;
+            const { ox, oy } = GetOffset(...a, ...b, 6);
+            const negativeCurve =
+              ringCurve(stationA, stationB, -6, ringStations, position) ??
+              ringCurve(stationB, stationA, -6, ringStations, position);
+            const positiveCurve =
+              ringCurve(stationA, stationB, 6, ringStations, position) ??
+              ringCurve(stationB, stationA, 6, ringStations, position);
+            const point = (t: number, side: -1 | 1): [number, number] => {
+              const curve = side === -1 ? negativeCurve : positiveCurve;
+              return curve
+                ? curvePoint(curve, t)
+                : [a[0] + dx * t + side * ox, a[1] + dy * t + side * oy];
+            };
+            const [x1, y1] = point(first, -1);
+            const [x2, y2] = point(last, 1);
+            const [x3, y3] = point(first, 1);
+            const [x4, y4] = point(last, -1);
+            return (
+              <G
+                key={`${stationA}-${stationB}`}
+                testID={`crossover-${stationA}-${stationB}`}
+                accessibilityLabel={`Sporskifte mellem ${stationA} og ${stationB}`}
+              >
+                <Line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={color}
+                  strokeWidth={3}
+                />
+                <Line
+                  x1={x3}
+                  y1={y3}
+                  x2={x4}
+                  y2={y4}
+                  stroke={color}
+                  strokeWidth={3}
+                />
+              </G>
             );
-          if (!a || !b || !visibleSegment) return null;
-          const dx = b[0] - a[0];
-          const dy = b[1] - a[1];
-          const length = Math.hypot(dx, dy);
-          if (length === 0) return null;
-          const delta = Math.min(12 / length, 0.28);
-          const centre = Math.min(Math.max(along, delta), 1 - delta);
-          const first = centre - delta;
-          const last = centre + delta;
-          const { ox, oy } = GetOffset(...a, ...b, 6);
-          const negativeCurve =
-            ringCurve(stationA, stationB, -6, ringStations, position) ??
-            ringCurve(stationB, stationA, -6, ringStations, position);
-          const positiveCurve =
-            ringCurve(stationA, stationB, 6, ringStations, position) ??
-            ringCurve(stationB, stationA, 6, ringStations, position);
-          const point = (t: number, side: -1 | 1): [number, number] => {
-            const curve = side === -1 ? negativeCurve : positiveCurve;
-            return curve
-              ? curvePoint(curve, t)
-              : [a[0] + dx * t + side * ox, a[1] + dy * t + side * oy];
-          };
-          const [x1, y1] = point(first, -1);
-          const [x2, y2] = point(last, 1);
-          const [x3, y3] = point(first, 1);
-          const [x4, y4] = point(last, -1);
-          return (
-            <G
-              key={`${stationA}-${stationB}`}
-              testID={`crossover-${stationA}-${stationB}`}
-              accessibilityLabel={`Sporskifte mellem ${stationA} og ${stationB}`}
-            >
-              <Line
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-                stroke={color}
-                strokeWidth={3}
-              />
-              <Line
-                x1={x3}
-                y1={y3}
-                x2={x4}
-                y2={y4}
-                stroke={color}
-                strokeWidth={3}
-              />
-            </G>
-          );
-        })}
+          },
+        )}
         {/* Stations and labels sit above every track, including shared lines. */}
         {orderedStations.map((station) => {
           const isHighlighted = highlightedSet.has(station);

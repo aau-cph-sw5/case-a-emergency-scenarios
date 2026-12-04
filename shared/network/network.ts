@@ -187,14 +187,14 @@ export function buildMapNetwork(network: Network): MapNetwork {
   const crossovers = (network.crossovers ?? []).flatMap((crossover) => {
     const segment = segmentsById.get(crossover.fromSegmentId);
     return segment
-    ? [
-      {
-        stationA: segment.stationA,
-        stationB: segment.stationB,
-        position: crossover.fromPosition,
-      },
-    ]
-    : [];
+      ? [
+          {
+            stationA: segment.stationA,
+            stationB: segment.stationB,
+            position: crossover.fromPosition,
+          },
+        ]
+      : [];
   });
   return {
     stationNames,
