@@ -29,6 +29,9 @@
 /* User table */
 .user-admin {
   min-width: 0;
+}
+
+.user-table-scroll {
   overflow-x: auto;
 }
 .user-admin table {
