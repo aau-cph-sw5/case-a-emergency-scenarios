@@ -250,6 +250,25 @@ export const disabledOpacity = 0.45;
 // One steward cell in a station row (kept small so it reads as a person, not a
 // station).
 export const stewardCell = { flex: 1, maxWidth: 16, height: 14 } as const;
+// A steward above what the station requires (#541): the status colour with a
+// dark outline, so an extra steward is told apart without relying on colour.
+export const extraStewardCell = {
+  borderWidth: 2,
+  borderColor: colors.border,
+} as const;
+
+// The operator's plus and minus buttons for a station's required staffing
+// (#541): a square control with 4 px corners, big enough to hit in a hurry.
+export const stepperButton = {
+  width: 28,
+  height: 28,
+  borderRadius: controlRadius,
+  borderWidth: 1,
+  borderColor: colors.border,
+  backgroundColor: colors.background,
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
 
 // A station's cell in the coverage overview: fills its row (no max width), 4 px
 // corners like anything pressed or marked (Operator Design Guide).

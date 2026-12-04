@@ -11,6 +11,8 @@ import {
   card,
   colors,
   coverageColors,
+  disabledOpacity,
+  extraStewardCell,
   legendSquare,
   mutedOpacity,
   rowDensity,
@@ -18,8 +20,10 @@ import {
   spacing,
   statusColors,
   statusLabels,
+  stepperButton,
   stewardCell,
   text,
+  weightBold,
 } from "../Theme";
 import type { Scenario } from "../types/v1/scenario";
 import {
@@ -27,6 +31,7 @@ import {
   getStationState,
   type ActiveDeployments,
   type Density,
+  type StaffingChange,
 } from "./stationState";
 
 export type StationRequirement =
@@ -41,6 +46,8 @@ type Props =
       operatorLayout?: boolean;
       // How tight the operator rows are, so every station fits at once.
       density?: Density;
+      // The operator's plus and minus buttons (#541).
+      onChangeStaffing?: StaffingChange;
     };
 
 // One card per station, as in the wireframe: arrived against needed, how many
@@ -67,6 +74,7 @@ export default function StationRow(props: Props) {
         requirement={requirement}
         deployments={props.deployments}
         density={props.density}
+        onChangeStaffing={props.onChangeStaffing}
       />
     );
   return (
@@ -221,6 +229,8 @@ function Marker({
 const arrivedWord = statusLabels.arrived.toLowerCase();
 const onTheWayWord = statusLabels.onTheWay.toLowerCase();
 const missingWord = statusLabels.missing.toLowerCase();
+// A steward above what the station requires (#541).
+const extraWord = "ekstra";
 
 // Up to this many stewards a station shows one cell each; above it the cells
 // would be too small to read, so it falls back to the counts.
@@ -230,94 +240,120 @@ const MAX_CELLS = 10;
 // the station, then one cell per steward it needs: green for each that has
 // arrived, yellow for each on the way and red for each still missing. Above
 // MAX_CELLS it shows the three counts instead. A station that needs 12, with 2
-// arrived and 2 on the way, shows 8 in red.
+// arrived and 2 on the way, shows 8 in red. Stewards above what the station
+// requires, for example after the operator lowered it, get a cell each with a
+// dark outline and are named as extra (#541). With onChangeStaffing the row
+// has the operator's plus and minus buttons; they sit beside the pressable
+// part, so a button is never inside another button.
 function OperatorStationRow({
   requirement,
   deployments,
   density = "roomy",
+  onChangeStaffing,
 }: {
   requirement: StationRequirement;
   deployments: ActiveDeployments;
   density?: Density;
+  onChangeStaffing?: StaffingChange;
 }) {
   const needed = requirement.minimumStaffing;
-  const { current, enRoute } = getStationState(
+  const { current, enRoute, extra } = getStationState(
     deployments,
     requirement.station,
     needed,
   );
   const missing = Math.max(0, needed - current - enRoute);
   const [open, setOpen] = useState(false);
+  const summary = `${current} ${arrivedWord}, ${enRoute} ${onTheWayWord}, ${missing} ${missingWord}${extra > 0 ? `, ${extra} ${extraWord}` : ""}`;
+  // A cell for every steward needed, and one for every extra steward.
+  const cells = needed + extra;
 
   return (
-    <Pressable
-      testID="station-row"
-      accessibilityRole="button"
-      accessibilityLabel={`${requirement.station}: ${current} ${arrivedWord}, ${enRoute} ${onTheWayWord}, ${missing} ${missingWord}`}
-      accessibilityState={{ expanded: open }}
-      onPress={() => setOpen(!open)}
+    <View
       style={[
         styles.operatorRow,
         { paddingVertical: rowDensity[density].paddingVertical },
       ]}
     >
       <View style={styles.line}>
-        <Text
-          style={[
-            styles.operatorName,
-            { fontSize: rowDensity[density].nameSize },
-          ]}
-          numberOfLines={1}
+        <Pressable
+          testID="station-row"
+          accessibilityRole="button"
+          accessibilityLabel={`${requirement.station}: ${summary}`}
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          style={[styles.line, styles.grow]}
         >
-          {requirement.station}
-        </Text>
-        {needed <= MAX_CELLS ? (
-          <View
-            testID="station-cells"
-            accessible
-            accessibilityLabel={`${current} ${arrivedWord}, ${enRoute} ${onTheWayWord}, ${missing} ${missingWord}`}
-            style={styles.cells}
+          <Text
+            style={[
+              styles.operatorName,
+              { fontSize: rowDensity[density].nameSize },
+            ]}
+            numberOfLines={1}
           >
-            {Array.from({ length: needed }, (_, index) => {
-              const status =
-                index < current
-                  ? "MANNED"
-                  : index < current + enRoute
-                    ? "PENDING"
-                    : "UNMANNED";
-              return (
-                <View
-                  key={index}
-                  testID={`station-slot-${status}`}
-                  style={[
-                    styles.cell,
-                    { backgroundColor: statusColors[status] },
-                  ]}
-                />
-              );
-            })}
-          </View>
-        ) : (
-          <View testID="station-counts" style={styles.markers}>
-            <Marker
-              color={statusColors.MANNED}
-              textColor={colors.statusGreen}
-              count={current}
-              label={arrivedWord}
-            />
-            <Marker
-              color={statusColors.PENDING}
-              textColor={colors.statusYellowText}
-              count={enRoute}
-              label={onTheWayWord}
-            />
-            <Marker
-              color={statusColors.UNMANNED}
-              textColor={colors.statusRedText}
-              count={missing}
-              label={missingWord}
-            />
-          </View>
+            {requirement.station}
+          </Text>
+          {extra > 0 && (
+            <Text testID="station-extra" style={styles.extraText}>
+              +{extra} {extraWord}
+            </Text>
+          )}
+          {cells <= MAX_CELLS ? (
+            <View
+              testID="station-cells"
+              accessible
+              accessibilityLabel={summary}
+              style={styles.cells}
+            >
+              {Array.from({ length: cells }, (_, index) => {
+                const status =
+                  index < current
+                    ? "MANNED"
+                    : index < current + enRoute
+                      ? "PENDING"
+                      : "UNMANNED";
+                return (
+                  <View
+                    key={index}
+                    testID={`station-slot-${status}`}
+                    style={[
+                      styles.cell,
+                      { backgroundColor: statusColors[status] },
+                      index >= needed && styles.extraCell,
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          ) : (
+            <View testID="station-counts" style={styles.markers}>
+              <Marker
+                color={statusColors.MANNED}
+                textColor={colors.statusGreen}
+                count={current}
+                label={arrivedWord}
+              />
+              <Marker
+                color={statusColors.PENDING}
+                textColor={colors.statusYellowText}
+                count={enRoute}
+                label={onTheWayWord}
+              />
+              <Marker
+                color={statusColors.UNMANNED}
+                textColor={colors.statusRedText}
+                count={missing}
+                label={missingWord}
+              />
+            </View>
+          )}
+        </Pressable>
+        {onChangeStaffing && (
+          <StaffingStepper
+            station={requirement.station}
+            required={needed}
+            onChange={onChangeStaffing}
+          />
         )}
       </View>
       {open && (
@@ -326,7 +362,76 @@ function OperatorStationRow({
           textStyle={styles.operatorDetail}
         />
       )}
-    </Pressable>
+    </View>
+  );
+}
+
+// The most stewards the operator can ask for, as the contract allows.
+const MAX_STAFFING = 99;
+
+// Minus, how many the station requires, plus (#541). Minus stops at 0. While
+// a change is on its way both buttons wait, so two quick presses never send
+// the same number twice; the new number comes back with the activation.
+function StaffingStepper({
+  station,
+  required,
+  onChange,
+}: {
+  station: string;
+  required: number;
+  onChange: StaffingChange;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const change = (next: number) => {
+    setBusy(true);
+    setFailed(false);
+    onChange(station, next)
+      .catch(() => setFailed(true))
+      .finally(() => setBusy(false));
+  };
+  const canLower = !busy && required > 0;
+  const canRaise = !busy && required < MAX_STAFFING;
+
+  return (
+    <View style={styles.stepperColumn}>
+      <View testID="staffing-stepper" style={styles.stepper}>
+        <Pressable
+          testID="staffing-minus"
+          accessibilityRole="button"
+          accessibilityLabel={`Færre stewards på ${station}`}
+          accessibilityState={{ disabled: !canLower }}
+          disabled={!canLower}
+          onPress={() => change(required - 1)}
+          style={[stepperButton, !canLower && styles.disabled]}
+        >
+          <Text style={styles.stepperSign}>−</Text>
+        </Pressable>
+        <Text
+          testID="staffing-required"
+          accessibilityLabel={`${required} kræves`}
+          style={styles.stepperCount}
+        >
+          {required}
+        </Text>
+        <Pressable
+          testID="staffing-plus"
+          accessibilityRole="button"
+          accessibilityLabel={`Flere stewards på ${station}`}
+          accessibilityState={{ disabled: !canRaise }}
+          disabled={!canRaise}
+          onPress={() => change(required + 1)}
+          style={[stepperButton, !canRaise && styles.disabled]}
+        >
+          <Text style={styles.stepperSign}>+</Text>
+        </Pressable>
+      </View>
+      {failed && (
+        <Text role="alert" style={styles.stepperError}>
+          Kunne ikke ændre bemandingen. Prøv igen.
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -365,6 +470,24 @@ const styles = StyleSheet.create({
     gap: spacing.s3,
   },
   cell: stewardCell,
+  extraCell: extraStewardCell,
+  extraText: {
+    ...text.operatorBody,
+    fontWeight: weightBold,
+    color: colors.text,
+  },
+  grow: { flex: 1 },
+  stepperColumn: { alignItems: "flex-end", gap: spacing.small },
+  stepper: { flexDirection: "row", alignItems: "center", gap: spacing.s6 },
+  stepperSign: { ...text.operatorMarkerCount, color: colors.text },
+  stepperCount: {
+    ...text.operatorMarkerCount,
+    color: colors.text,
+    minWidth: 22,
+    textAlign: "center",
+  },
+  stepperError: { ...text.operatorBody, color: colors.statusRedText },
+  disabled: { opacity: disabledOpacity },
   marker: { flexDirection: "row", alignItems: "center", gap: spacing.s5 },
   markerZero: { opacity: mutedOpacity },
   square: { width: legendSquare, height: legendSquare },
