@@ -99,7 +99,7 @@ export function validateNetwork(data: NetworkSeed): string[] {
       crossover.position > 1
     ) {
       errors.push(
-        `crossovers[${index}] needs two different known stations and position from 0 to 1`,
+          `crossovers[${index}] needs two different known stations and a position from 0 to 1.`,
       );
       return
     };

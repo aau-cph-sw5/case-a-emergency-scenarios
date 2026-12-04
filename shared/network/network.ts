@@ -50,7 +50,28 @@ export function isNetwork(value: unknown): value is Network {
           pattern.trackNumber === 12) &&
         Array.isArray(pattern.stops) &&
         pattern.stops.every((stop: unknown) => typeof stop === "string"),
-    )
+    ) &&
+    (value.crossovers === undefined ||
+      (Array.isArray(value.crossovers) &&
+        value.crossovers.every(
+          (crossover: unknown) =>
+            object(crossover) &&
+            Number.isInteger(crossover.id) &&
+            Number.isInteger(crossover.fromSegmentId) &&
+            Number.isInteger(crossover.toSegmentId) &&
+            typeof crossover.fromPosition === "number" &&
+            crossover.fromPosition >= 0 &&
+            crossover.fromPosition <= 1 &&
+            typeof crossover.toPosition === "number" &&
+            crossover.toPosition >= 0 &&
+            crossover.toPosition <= 1 &&
+            (crossover.x === null ||
+              (typeof crossover.x === "number" &&
+                Number.isFinite(crossover.x))) &&
+            (crossover.y === null ||
+              (typeof crossover.y === "number" &&
+                Number.isFinite(crossover.y))),
+        )))
   );
 }
 

@@ -126,3 +126,61 @@ test("network seeding is repeatable and keeps station and segment identities", a
     await client.end();
   }
 });
+
+
+test("network seeding stores each crossover once, counted from the stored station order", async () => {
+  const data: NetworkSeed = {
+    stations: [
+      { code: "CROSS-TEST-A", name: "Cross A", x: 10, y: 20 },
+      { code: "CROSS-TEST-B", name: "Cross B", x: 30, y: 40 },
+    ],
+    segments: [
+      { trackNumber: 1, stationA: "CROSS-TEST-A", stationB: "CROSS-TEST-B" },
+      // Stored the other way round, so its position must be flipped.
+      { trackNumber: 2, stationA: "CROSS-TEST-B", stationB: "CROSS-TEST-A" },
+    ],
+    normalPatterns: [],
+    crossovers: [
+      { stationA: "CROSS-TEST-A", stationB: "CROSS-TEST-B", position: 0.3 },
+    ],
+  };
+  const client = new pg.Client({
+    connectionString: process.env.OWNER_DATABASE_URL,
+  });
+  await client.connect();
+  try {
+    await seedNetwork(client, data);
+    await seedNetwork(client, data);
+    const stored = await client.query(
+      `SELECT c.from_position::float AS "fromPosition",
+              c.to_position::float AS "toPosition",
+              f.track_number AS "fromTrack", t.track_number AS "toTrack"
+       FROM crossovers c
+       JOIN track_segments f ON f.id = c.from_track_segment_id
+       JOIN track_segments t ON t.id = c.to_track_segment_id
+       WHERE f.station_a_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%')`,
+    );
+    assert.deepEqual(stored.rows, [
+      { fromPosition: 0.3, toPosition: 0.7, fromTrack: 1, toTrack: 2 },
+    ]);
+    const response = await getNetwork();
+    assert.deepEqual(validate(response, "network.schema.json"), []);
+    const segment = response.segments.find(
+      (item) => item.trackNumber === 1 && item.stationA === "CROSS-TEST-A",
+    );
+    const crossover = response.crossovers?.find(
+      (item) => item.fromSegmentId === segment?.id,
+    );
+    assert.equal(crossover?.fromPosition, 0.3);
+    assert.equal(crossover?.x, null);
+  } finally {
+    await client.query(
+      "DELETE FROM crossovers WHERE from_track_segment_id IN (SELECT id FROM track_segments WHERE station_a_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%'))",
+    );
+    await client.query(
+      "DELETE FROM track_segments WHERE station_a_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%') OR station_b_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%')",
+    );
+    await client.query("DELETE FROM stations WHERE code LIKE 'CROSS-TEST-%'");
+    await client.end();
+  }
+});

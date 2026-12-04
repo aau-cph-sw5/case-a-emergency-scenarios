@@ -78,3 +78,39 @@ test("requires a six-digit hex color for each normal pattern", () => {
     assert.match(validateNetwork(data).join("\n"), /hex color/);
   }
 });
+
+
+test("accepts a crossover on a stretch with both tracks", () => {
+  const data = demo();
+  data.crossovers = [{ stationA: "A", stationB: "B", position: 0.5 }];
+  assert.deepEqual(validateNetwork(data), []);
+});
+
+test("rejects a crossover with an unknown station or a position outside 0 to 1", () => {
+  for (const crossover of [
+    { stationA: "A", stationB: "X", position: 0.5 },
+    { stationA: "A", stationB: "A", position: 0.5 },
+    { stationA: "A", stationB: "B", position: 1.5 },
+    { stationA: "A", stationB: "B", position: -0.1 },
+  ]) {
+    const data = demo();
+    data.crossovers = [crossover];
+    assert.match(
+      validateNetwork(data).join("\n"),
+      /two different known stations and a position from 0 to 1/,
+    );
+  }
+});
+
+test("rejects a crossover on a stretch without both tracks", () => {
+  const data = demo();
+  data.segments = data.segments.filter((segment) => segment.trackNumber === 1);
+  data.crossovers = [{ stationA: "A", stationB: "B", position: 0.5 }];
+  assert.match(validateNetwork(data).join("\n"), /both track 1 and track 2/);
+});
+
+test("rejects crossovers that are not an array", () => {
+  const data = demo();
+  (data as { crossovers: unknown }).crossovers = "A-B";
+  assert.match(validateNetwork(data).join("\n"), /must be an array/);
+});
