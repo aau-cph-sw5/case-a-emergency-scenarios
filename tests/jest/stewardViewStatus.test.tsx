@@ -142,6 +142,7 @@ jest.mock("../../mobile/src/offline/position-report-delivery-instance", () => ({
       rejected: 0,
       pending: 0,
       superseded: [],
+      full: [],
     })),
   },
 }));
@@ -168,11 +169,18 @@ const activeScenario = useActiveScenario as jest.MockedFunction<
   typeof useActiveScenario
 >;
 
+// Steward 7 is on the way to Station B in the fixture. These tests let
+// steward 9 go there too, so Station B requires two (#507).
+const roomyState: ScenarioState = {
+  ...(activeState as ScenarioState),
+  staffing: [{ station: "Station B", required: 2 }],
+};
+
 // User 9 has no deployment in the fixture, so the steward starts with no status.
 const snapshot = buildSnapshot(
   {
     active: true,
-    state: activeState as ScenarioState,
+    state: roomyState,
     scenario: scenario as Scenario,
   },
   "9",
@@ -195,7 +203,7 @@ const arrivedOnServer = buildSnapshot(
   {
     active: true,
     state: {
-      ...(activeState as ScenarioState),
+      ...roomyState,
       deployments: [
         {
           status: "MANNED",
@@ -423,6 +431,27 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
     await waitFor(() => expect(screen.queryByText("PÅ VEJ")).toBeNull());
   });
 
+  // #507: another steward filled the station first.
+  it("names the full station and fetches the scenario again when it is refused", async () => {
+    rejection.mockResolvedValue({
+      httpStatus: 409,
+      code: ERROR_CODES.STATION_FULLY_STAFFED,
+    });
+    showView({ status: "live", notices: [], snapshot });
+    await renderView();
+
+    await chooseStation("Station B");
+
+    expect(
+      screen.getByText(
+        "Station B har allerede nok stewards. Vælg en anden station.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Positionen blev ikke modtaget.")).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
+  });
+
   it("keeps the status from a waiting report when the saved copy is loaded again", async () => {
     waiting.mockResolvedValue(queuedReport);
     showView({ status: "copy", snapshot, reason: "offline" });
@@ -521,7 +550,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
     const onTheWay = buildSnapshot(
       {
         active: true,
-        state: activeState as ScenarioState,
+        state: roomyState,
         scenario: scenario as Scenario,
       },
       "7",
@@ -588,6 +617,64 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
 
   // The same login checked out on another phone. The next copy of the
   // scenario must win over what this phone remembers (#310).
+  // #507, found in review: a chosen station that fills up and frees again
+  // must not come back chosen by itself.
+  it("does not choose a station again when it frees up after filling", async () => {
+    // Station B requires one; steward 7 is on the way in the fixture.
+    const withB = (deployments: ScenarioState["deployments"]) =>
+      buildSnapshot(
+        {
+          active: true,
+          state: {
+            ...(activeState as ScenarioState),
+            staffing: [{ station: "Station B", required: 1 }],
+            deployments,
+          },
+          scenario: scenario as Scenario,
+        },
+        "9",
+        new Date(),
+      );
+    const element = () => (
+      <StewardView
+        token="token"
+        online
+        onLogout={jest.fn()}
+        onUnauthorized={jest.fn()}
+      />
+    );
+    // 1. Station B is free and steward 9 chooses it without sliding.
+    showView({ status: "live", notices: [], snapshot: withB([]) });
+    const view = render(element());
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Vælg Station B"));
+    });
+    expect(screen.getByLabelText("Vælg Station B")).toBeSelected();
+
+    // 2. Another steward goes on the way there, so it is full.
+    const taken = withB([
+      {
+        status: "PENDING",
+        staff: "7",
+        fulfills: "Station B",
+        reportedAt: "2026-12-04T10:00:00Z",
+        arrivedAt: null,
+      },
+    ]);
+    showView({ status: "live", notices: [], snapshot: taken });
+    view.rerender(element());
+    await act(async () => {});
+    expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
+
+    // 3. The other steward cancels, so it is free again, but not chosen.
+    showView({ status: "live", notices: [], snapshot: withB([]) });
+    view.rerender(element());
+    await act(async () => {});
+    expect(screen.getByLabelText("Vælg Station B")).not.toBeSelected();
+    expect(screen.getByText("Vælg en station")).toBeTruthy();
+  });
+
   it("follows a change made on another phone with the same login", async () => {
     showView({ status: "live", notices: [], snapshot });
     // A new element each time, so React renders again with the new copy.
@@ -613,7 +700,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       {
         active: true,
         state: {
-          ...(activeState as ScenarioState),
+          ...roomyState,
           deployments: [
             {
               status: "CHECKED_OUT",
@@ -761,7 +848,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       {
         active: true,
         state: {
-          ...(activeState as ScenarioState),
+          ...roomyState,
           activationId: 2,
           deployments: [],
         },

@@ -9,9 +9,9 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
 import { CardButton } from "./CardButton";
 import { DoubleArrow } from "./DoubleArrow";
+import { Padlock } from "./Padlock";
 import { DARK_DIM, LIGHT_DIM, ShineText } from "./ShineText";
 import { Swap } from "./Swap";
 import {
@@ -308,18 +308,7 @@ export function SlideToConfirm({
             style={[styles.knob, { transform: [{ translateX: offset }] }]}
           >
             {locked ? (
-              <Svg
-                width={24}
-                height={24}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={steward.black}
-                strokeWidth={2.2}
-                testID="slide-lock"
-              >
-                <Rect x={5} y={11} width={14} height={9} rx={2} />
-                <Path d="M8 11V8a4 4 0 0 1 8 0v3" />
-              </Svg>
+              <Padlock testID="slide-lock" />
             ) : spinner && held ? (
               <ActivityIndicator color={look.track} testID="slide-spinner" />
             ) : (

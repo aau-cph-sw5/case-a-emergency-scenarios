@@ -108,6 +108,7 @@ jest.mock("../../mobile/src/offline/position-report-delivery-instance", () => ({
       rejected: 0,
       pending: 0,
       superseded: [],
+      full: [],
     })),
   },
 }));
