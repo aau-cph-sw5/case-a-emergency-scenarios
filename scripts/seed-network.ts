@@ -21,7 +21,7 @@ export interface NetworkSeed {
     color: string;
     stops: string[];
   }[];
-  crossovers?: { stationA: string; stationB: string; position: number; x: number; y: number;}[];
+  crossovers?: { stationA: string; stationB: string; position: number}[];
 }
 
 // Check the complete input before opening a transaction or changing data.
@@ -96,12 +96,10 @@ export function validateNetwork(data: NetworkSeed): string[] {
       crossover.stationA === crossover.stationB ||
       !Number.isFinite(crossover.position) ||
       crossover.position < 0 ||
-      crossover.position > 1 ||
-      !Number.isFinite(crossover.x) ||
-      !Number.isFinite(crossover.y)
+      crossover.position > 1
     ) {
       errors.push(
-        `crossovers[${index}] needs two different known stations and position from 0 to 1 and finite xy positions.`,
+        `crossovers[${index}] needs two different known stations and position from 0 to 1`,
       );
       return
     };
@@ -226,22 +224,12 @@ export async function seedNetwork(
             AND from_position = $3 AND to_position = $4`,
           [from.id, to.id, fromPosition, toPosition],
         );
-        let id: number;
-        if (existing.rowCount) {
-          id = existing.rows[0].id;
-        } else {
-          const created = await client.query(
-            `INSERT INTO crossovers (from_track_segment_id, from_position, to_track_segment_id, to_position)
-            Values ($1, $2, $3, $4) RETURNING id`,
-            [from.id, fromPosition, to.id, toPosition]
-          );
-          id = created.rows[0].id;
-        }
+      if (!existing.rowCount)
         await client.query(
-          `INSERT INTO crossover_map_positions (crossover_id, x, y) VALUES ($1, $2, $3)
-          ON CONFLICT (crossover_id) DO UPDATE SET x = EXCLUDED.x, y = EXCLUDED.y`,
-          [id, crossover.x, crossover.y],
-        )
+          `INSERT INTO crossovers (from_track_segment_id, from_position, to_track_segment_id, to_position)
+           VALUES ($1, $2, $3, $4)`,
+          [from.id, fromPosition, to.id, toPosition],
+        );
     }
 
 

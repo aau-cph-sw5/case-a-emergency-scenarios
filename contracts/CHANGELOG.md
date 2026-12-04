@@ -1,5 +1,14 @@
 # Scenario State Contract Changelog
 
+## 8.19.0 - 2026-12-04
+
+Additive. `GET /api/v1/network` now returns `crossovers`.
+
+- `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.
+- The field is optional, so a network saved before this change is still valid.
+- `info.version` in `openapi.yaml` is now 8.x.0.
+
+
 ## 8.18.0 - 2026-12-01
 
 Additive. An operating pattern in `scenario.schema.json` has an optional `headwaySeconds`, the seconds between trains (#508). Metro's M1/M2 operating plans give it, and the seed loader requires it for every M1/M2 pattern, so M1/M2 seed files without it no longer load. M3/M4 patterns and scenarios made in the admin editor have none, and the field is then left out.
