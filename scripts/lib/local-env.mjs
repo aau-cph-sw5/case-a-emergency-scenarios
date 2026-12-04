@@ -99,7 +99,8 @@ export function ensureEnvFile() {
 export function ensureJwtSecret(dir = root) {
   const envFile = path.join(dir, ".env");
   const env = readFileSync(envFile, "utf8");
-  const match = /^JWT_SECRET\s*=\s*(.*)$/m.exec(env);
+  // [ \t] and not \s, so an empty value does not take the next line as its own.
+  const match = /^JWT_SECRET[ \t]*=(.*)$/m.exec(env);
 
   if (match && match[1].trim() !== "") {
     note("JWT_SECRET already exists, leaving it untouched.");

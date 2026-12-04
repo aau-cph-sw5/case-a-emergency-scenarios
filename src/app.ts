@@ -12,6 +12,10 @@ import { stationMessageRouter } from "./routes/station-message-routes.js";
 
 export const app = express();
 
+// Express names itself in an X-Powered-By header, which tells an attacker
+// which framework and known flaws to try.
+app.disable("x-powered-by");
+
 app.use(express.json());
 app.use(healthRouter);
 app.use(authRouter);

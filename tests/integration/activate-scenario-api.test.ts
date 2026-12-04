@@ -7,7 +7,11 @@ import { getDatabase } from "../../src/db/client.js";
 import { ERROR_CODES } from "../../shared/error-codes.js";
 import { validate } from "../../src/validation/contract-validator.js";
 import { seedTestUsers } from "../../scripts/seed-test-users.js";
-import { seedTestScenarios } from "./helpers.js";
+import {
+  closeOwnerDatabase,
+  getOwnerDatabase,
+  seedTestScenarios,
+} from "./helpers.js";
 
 // The same rules as activate-scenario.test.mjs, against the real app.
 let server: Server;
@@ -29,6 +33,7 @@ before(async () => {
 after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   await getDatabase().end();
+  await closeOwnerDatabase();
 });
 
 async function tokenFor(
@@ -123,6 +128,40 @@ test("the current scenario state is the active activation", async () => {
     await listActivations(token, "?status=ACTIVE")
   ).json()) as unknown[];
   assert.deepEqual(active, [state]);
+});
+
+test("the active scenario states each station's required staffing", async () => {
+  const token = await tokenFor(OPERATOR_USERNAME, "operator123", "web");
+  const state = await (
+    await fetch(`${baseUrl}/api/v1/scenario-state`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  ).json();
+  // DEMO-001 requires one steward at Station B.
+  assert.deepEqual(state.staffing, [{ station: "Station B", required: 1 }]);
+});
+
+test("a station required twice in a version adds up its staffing", async () => {
+  const token = await tokenFor(OPERATOR_USERNAME, "operator123", "web");
+  // The seed import allows a station twice in a version, so the server sums.
+  const owner = getOwnerDatabase();
+  const [added] = await owner<{ id: number }[]>`
+    INSERT INTO station_requirements
+      (scenario_version_id, station_id, placement, minimum_staffing)
+    SELECT r.scenario_version_id, r.station_id, 'Second entrance', 2
+    FROM station_requirements r
+    JOIN scenarios s ON s.current_version_id = r.scenario_version_id
+    WHERE s.scenario_id = 'DEMO-001'
+    RETURNING id
+  `;
+  try {
+    const [state] = (await (
+      await listActivations(token, "?status=ACTIVE")
+    ).json()) as { staffing: unknown }[];
+    assert.deepEqual(state.staffing, [{ station: "Station B", required: 3 }]);
+  } finally {
+    await owner`DELETE FROM station_requirements WHERE id = ${added.id}`;
+  }
 });
 
 test("activating another scenario while one is active is refused", async () => {

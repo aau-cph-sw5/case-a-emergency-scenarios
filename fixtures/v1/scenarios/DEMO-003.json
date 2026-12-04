@@ -30,7 +30,7 @@
         {
           "station": "Station C",
           "placement": "Platform 1, near the stairs",
-          "minimumStaffing": 1,
+          "minimumStaffing": 2,
           "activeDuring": [
             {
               "dayPattern": "MON-THU",

@@ -74,6 +74,23 @@
         }
       }
     },
+    "staffing": {
+      "type": "array",
+      "description": "How many stewards each station in the activation requires (#507): the scenario version's minimumStaffing, summed per station. A steward can only go on the way to a station while fewer stewards than required are on the way to it, arrived at it or done there (E1008 otherwise). The server always sends it from 8.19.0. It is optional so that a copy of the scenario state saved before then stays valid; clients then use minimumStaffing.",
+      "items": {
+        "type": "object",
+        "required": ["station", "required"],
+        "properties": {
+          "station": {
+            "type": "string"
+          },
+          "required": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
     "lineGroup": {
       "type": "string",
       "enum": ["M1_M2", "M3_M4"]

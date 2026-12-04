@@ -24,10 +24,12 @@ import type { NetworkStatus } from "../network/useNetwork";
 import { getStationState } from "../../../shared/components/stationState";
 import { zoomedViewBox } from "./map-zoom";
 import { MapNotes, StewardMap } from "./StewardMap";
+import { Padlock } from "../components/Padlock";
 import {
   deriveStewardMapModel,
-  oneRowPerStation,
+  fullStations,
   ownStations,
+  requiredRows,
   type StationRequirement,
   type StewardMapModel,
 } from "./steward-map-data";
@@ -82,6 +84,10 @@ function TaskRow({
 // still fit); the own or the chosen row keeps steward.ownRowHeight.
 const ROW_HEIGHT = 48;
 const ROW_MIN = 34;
+// After the staffing words of a station nobody else can go to (#507). Not
+// "dækket": covered means enough stewards have arrived (ADR 0015), and a
+// station is already full when they are on the way.
+const FULL_WORDS = "nok stewards";
 
 // The map of the affected stretch (#376). It sits in the status card under
 // the status and is always shown; its box sets its size, and it zooms in on
@@ -245,8 +251,11 @@ export function ScenarioOverview({
   const { scenario, state } = snapshot;
   // Every requirement row, for the tasks of the own station.
   const requirements = scenario.versions[0]?.stationRequirements ?? [];
-  // One row per station, for the list.
-  const rows = oneRowPerStation(requirements);
+  // One row per station, for the list, with what each requires now.
+  const rows = requiredRows(snapshot);
+  // Stations other stewards already have enough of (#507): greyed out and
+  // not selectable, since the server would refuse them.
+  const full = fullStations(snapshot);
   const { ownStation, leftStation } = ownStations(
     snapshot,
     assignedStation,
@@ -325,18 +334,23 @@ export function ScenarioOverview({
     const chosen = !own && row.station === selected;
     const coverage = coverageOf(row);
     const onGreen = own && ownArrived;
+    const isFull = !own && full.has(row.station);
     // Two colours only (#375): red when nobody is there or on the way, black
-    // otherwise; a highlighted row uses dark or white text instead.
+    // otherwise; a highlighted row uses dark or white text instead. A full
+    // station is greyed out (#507).
     const countColor = onGreen
       ? colors.textInverse
-      : own || chosen || coverage.current + coverage.enRoute > 0
-        ? colors.text
-        : steward.nobody;
-    const sub =
+      : isFull
+        ? steward.muted
+        : own || chosen || coverage.current + coverage.enRoute > 0
+          ? colors.text
+          : steward.nobody;
+    const words =
       row.station === leftStation && !own
         ? "Tjekket ud herfra"
         : staffingWords(coverage.current, coverage.enRoute);
-    const selectable = onSelect !== undefined && !own;
+    const sub = isFull ? `${words} · ${FULL_WORDS}` : words;
+    const selectable = onSelect !== undefined && !own && !isFull;
     // One row in every state, keyed by the station, so a chosen station that
     // becomes the own station stays the same element (#376).
     return (
@@ -358,6 +372,7 @@ export function ScenarioOverview({
             (own || chosen) && {
               backgroundColor: onGreen ? steward.green : steward.yellow,
             },
+            isFull && styles.fullRow,
           ]}
         >
           <View style={styles.grow}>
@@ -366,6 +381,7 @@ export function ScenarioOverview({
                 styles.name,
                 (own || chosen) && styles.bigName,
                 onGreen && styles.inverse,
+                isFull && styles.fullName,
               ]}
               numberOfLines={1}
             >
@@ -376,6 +392,9 @@ export function ScenarioOverview({
             </Swap>
           </View>
           {chosen && <Text style={styles.chosenMark}>✓</Text>}
+          {isFull && (
+            <Padlock size={16} color={steward.muted} testID="station-full" />
+          )}
           <Text style={[styles.count, { color: countColor }]}>
             {coverage.current}/{row.minimumStaffing}
             {coverage.current >= row.minimumStaffing ? " ✓" : ""}
@@ -531,6 +550,10 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 16, fontWeight: "700" },
   bigName: { fontSize: 22 },
+  // A station nobody else can go to (#507): the list's grey strip colour and
+  // muted text, which still reads at 6:1 on it.
+  fullRow: { backgroundColor: steward.strip },
+  fullName: { color: steward.muted },
   sub: { color: steward.muted, fontSize: 12 },
   inverse: {
     color: colors.textInverse,

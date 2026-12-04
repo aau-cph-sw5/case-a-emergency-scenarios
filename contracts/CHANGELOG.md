@@ -1,5 +1,6 @@
 # Scenario State Contract Changelog
 
+<<<<<<< HEAD
 ## 8.19.0 - 2026-12-04
 
 Additive. `GET /api/v1/network` now returns `crossovers`.
@@ -8,10 +9,21 @@ Additive. `GET /api/v1/network` now returns `crossovers`.
 - The field is optional, so a network saved before this change is still valid.
 - `info.version` in `openapi.yaml` is now 8.x.0.
 
+=======
+## 8.19.0 - 2026-12-02
+
+Additive. Stations can no longer be overstaffed by accident (#507, #540). In the usability test of MET-A-027, two stewards could reserve a station that required one.
+
+- `scenario-state.schema.json` has an optional `staffing` list: each station in the activation with the number of stewards it `required`, the scenario version's `minimumStaffing` summed per station. The server always sends it. It is optional so that a scenario state saved on a phone before this version stays valid; clients then use `minimumStaffing`.
+- `POST /api/v1/position-reports` rejects `EN_ROUTE` with 409 `E1008` when the stewards on the way to the station, arrived at it or done there already reach its required staffing. Simultaneous reports for one station are decided one at a time. Stewards already at a full station keep their place, and a repeated `EN_ROUTE` from a steward already on the way there is still a harmless repeat.
+- Before this version, a steward who reported for a full station got an extra deployment. Activations that were overstaffed before the change still show every steward.
+- `info.version` in `openapi.yaml` is now 8.19.0. It skips 8.18.0, which the changelog lists but `openapi.yaml` never got.
+>>>>>>> origin/dev
 
 ## 8.18.0 - 2026-12-01
 
 Additive. An operating pattern in `scenario.schema.json` has an optional `headwaySeconds`, the seconds between trains (#508). Metro's M1/M2 operating plans give it, and the seed loader requires it for every M1/M2 pattern, so M1/M2 seed files without it no longer load. M3/M4 patterns and scenarios made in the admin editor have none, and the field is then left out.
+
 - `info.version` in `openapi.yaml` is now 8.18.0.
 
 ## 8.17.0 - 2026-12-01

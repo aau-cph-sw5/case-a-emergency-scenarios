@@ -22,6 +22,9 @@ export type FlushResult = {
   blockedBy?: ReportDeliveryResult;
   // Rejected in this flush with E1003: the scenario changed after the report was made.
   superseded: QueuedPositionReport[];
+  // Rejected in this flush with E1008: other stewards filled the station
+  // before the report arrived (#507).
+  full: QueuedPositionReport[];
 };
 
 export function createPositionReportDelivery(
@@ -34,6 +37,7 @@ export function createPositionReportDelivery(
     let rejected = 0;
     let blockedBy: ReportDeliveryResult | undefined;
     const superseded: QueuedPositionReport[] = [];
+    const full: QueuedPositionReport[] = [];
 
     for (const report of reports) {
       const result = await sender(token, report);
@@ -49,6 +53,7 @@ export function createPositionReportDelivery(
         });
         rejected++;
         if (code === ERROR_CODES.SCENARIO_STOOD_DOWN) superseded.push(report);
+        if (code === ERROR_CODES.STATION_FULLY_STAFFED) full.push(report);
       } else {
         blockedBy = result;
         break;
@@ -60,6 +65,7 @@ export function createPositionReportDelivery(
       rejected,
       pending: (await queue.getPending(userId)).length,
       superseded,
+      full,
       ...(blockedBy ? { blockedBy } : {}),
     };
   }
