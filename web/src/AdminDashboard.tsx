@@ -28,7 +28,7 @@ export function AdminDashboard({
       style={operatorCssVars}
     >
       <TopBar name="Admin" onLogout={onLogout} />
-      <div className="user-admin-card">
+      <div className="admin-content">
         <button
           className="admin-back user-admin-back"
           type="button"
