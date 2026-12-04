@@ -27,12 +27,12 @@
 
 .admin-dashboard button:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: var(--operator-opacity-disabled);
 }
 
-.admin-dashboard :is(button, input, [tabindex]):focus-visible {
-  outline: 3px solid var(--operator-focus);
-  outline-offset: 3px;
+.admin-dashboard :is(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: var(--operator-focus-width) solid var(--operator-focus);
+  outline-offset: var(--operator-focus-width);
 }
 .admin-content {
   min-width: 0;
