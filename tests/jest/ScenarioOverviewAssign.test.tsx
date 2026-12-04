@@ -442,11 +442,14 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
     expect(screen.getByText("Påvirkede stationer")).toBeTruthy();
   });
 
-  it("shows the tasks only after check in", () => {
+  // The tasks show as soon as the steward is on the way, so they can prepare
+  // before they arrive, and stay after check in (#510).
+  it("shows the tasks on the way and after check in", () => {
     render(
       <ScenarioOverview snapshot={snapshot} assignedStation="Station B" />,
     );
-    expect(screen.queryByText("Opgaver på Station B")).toBeNull();
+    expect(screen.getByText("Opgaver på Station B")).toBeTruthy();
+    expect(screen.getByLabelText("Din opgave")).toBeTruthy();
     screen.unmount();
     render(
       <ScenarioOverview
@@ -534,13 +537,14 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
     expect(screen.getByText("0/1")).toHaveStyle({ color: steward.nobody });
   });
 
-  // The own row is filled yellow on the way and green after check in.
-  // On the way the own row is the yellow one; after check in the same card
-  // shows the tasks of the own station instead of the stations (#376).
+  // The own row is filled yellow on the way and green after check in. On the
+  // way the card already shows the tasks (#510), and the stations, with the
+  // yellow own row, open on request; after check in the tasks stay (#376).
   it("shows the own row on the way and the tasks after check in", () => {
     render(
       <ScenarioOverview snapshot={snapshot} assignedStation="Station B" />,
     );
+    fireEvent.press(screen.getByText("Vis alle 1"));
     expect(screen.getByText("0/1")).toHaveStyle({ color: colors.text });
     screen.unmount();
     render(
