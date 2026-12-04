@@ -94,10 +94,6 @@
   color: var(--operator-muted);
   opacity: 1;
 }
-.user-form select:focus-visible {
-  outline: 3px solid var(--operator-focus);
-  outline-offset: 3px;
-}
 .user-form [role="alert"] {
   margin: 0;
   color: var(--operator-red-text);
