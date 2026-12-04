@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.19.0
+  version: 8.20.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -974,6 +974,114 @@ paths:
                 error:
                   code: "E1003"
                   message: "'1' is already stood down"
+
+  /api/v1/activations/{activationId}/staffing/{station}:
+    put:
+      summary: Set how many stewards a station requires in the active scenario
+      description: >
+        Requires the OPERATOR role (#541). Sets the required staffing of one
+        station in the operator's own line group's active activation, for
+        the plus and minus buttons in the control room. The number replaces
+        the scenario's minimumStaffing for that station in staffing in the
+        scenario state, so POST /api/v1/position-reports takes more stewards
+        when it goes up and refuses new ones with E1008 when it goes down.
+        Lowering it never removes a steward who is on the way, arrived or
+        done there; the stewards above the new number are extra. Each change
+        is written to the incident log as STAFFING_CHANGED with the
+        operator, the server time, the station, the previous and the new
+        number. Setting the number the station already requires changes
+        nothing and writes no event. After a change the server sends
+        activations-changed to the line group's operators and stewards.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: activationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: station
+          in: path
+          required: true
+          description: The station code, as in staffing in the scenario state.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./staffing-change-request.schema.json"
+            example:
+              required: 2
+      responses:
+        "200":
+          description: Set. The activation with the new staffing.
+          content:
+            application/json:
+              schema:
+                $ref: "./scenario-state.schema.json"
+        "400":
+          description: >
+            The body is not a whole number from 0 to 99 (E0006)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0006"
+                  message: "Request body does not match contract schema"
+        "401":
+          description: Missing, invalid or expired bearer token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0001"
+                  message: "Invalid or expired token"
+        "403":
+          description: The signed-in role may not change the staffing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0002"
+                  message: "The authenticated user's role does not permit this action"
+        "404":
+          description: No activation with this id, or it belongs to another line group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0004"
+                  message: "The requested resource does not exist"
+        "409":
+          description: >
+            The activation is stood down (E1003), or the station is not
+            part of it (E1004).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                stoodDown:
+                  value:
+                    error:
+                      code: "E1003"
+                      message: "The scenario has been stood down"
+                stationNotInScenario:
+                  value:
+                    error:
+                      code: "E1004"
+                      message: "The station is not part of the active scenario"
 
   /api/v1/station-threads:
     get:
