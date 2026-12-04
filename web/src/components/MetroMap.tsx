@@ -11,6 +11,7 @@ import {
 } from "../../../shared/scenario/affected-stations";
 import type { LineGroupLabel } from "../../../shared/auth/line-groups";
 import {
+  liveRequirements,
   stationCoverage,
   type ActiveDeployments,
 } from "../../../shared/components/stationState";
@@ -60,10 +61,14 @@ export function mapView(
     )
     .flat();
   const markedStations = scenario === null ? [] : requiredStations(scenario);
-  const requirements =
+  const planned =
     scenario?.versions.find(
       (version) => version.version === scenario.currentVersion,
     )?.stationRequirements ?? [];
+  // While the scenario is active, the numbers on the map are what each
+  // station requires now, which the operator can change (#541).
+  const requirements =
+    deployments === null ? planned : liveRequirements(planned, deployments);
 
   return {
     initiallyHidden:

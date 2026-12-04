@@ -1,5 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { describe, expect, it } from "@jest/globals";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import { describe, expect, it, jest } from "@jest/globals";
 import { StyleSheet } from "react-native";
 import { colors } from "../../shared/Theme";
 import StationRow, {
@@ -52,8 +58,133 @@ describe("StationRow", () => {
       slots.map((slot) => StyleSheet.flatten(slot.props.style).backgroundColor),
     ).toEqual([colors.statusGreen, colors.statusYellow, colors.statusRed]);
     view.rerender(row("MANNED", "MANNED", "MANNED", "PENDING"));
-    expect(screen.getAllByTestId(/^station-slot-/)).toHaveLength(3);
+    // The fourth steward is above the three required, so an extra cell (#541).
+    expect(screen.getAllByTestId(/^station-slot-/)).toHaveLength(4);
     expect(screen.getAllByTestId("station-slot-MANNED")).toHaveLength(3);
+  });
+
+  it("shows stewards above the requirement as extra, with an outlined cell each", () => {
+    render(
+      <StationRow
+        requirement={{ ...requirement, minimumStaffing: 1 }}
+        deployments={deployments("MANNED", "PENDING", "PENDING")}
+        operatorLayout
+      />,
+    );
+    const slots = screen.getAllByTestId(/^station-slot-/);
+    expect(slots.map((slot) => slot.props.testID)).toEqual([
+      "station-slot-MANNED",
+      "station-slot-PENDING",
+      "station-slot-PENDING",
+    ]);
+    const outlined = slots.map(
+      (slot) => StyleSheet.flatten(slot.props.style).borderWidth ?? 0,
+    );
+    expect(outlined).toEqual([0, 2, 2]);
+    expect(screen.getByTestId("station-extra")).toHaveTextContent("+2 ekstra");
+    expect(
+      screen.getByLabelText(
+        "Station A: 1 ankommet, 2 på vej, 0 mangler, 2 ekstra",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("shows extra stewards at a station that requires nobody", () => {
+    render(
+      <StationRow
+        requirement={{ ...requirement, minimumStaffing: 0 }}
+        deployments={deployments("MANNED")}
+        operatorLayout
+      />,
+    );
+    expect(screen.getAllByTestId(/^station-slot-/)).toHaveLength(1);
+    expect(screen.getByTestId("station-extra")).toHaveTextContent("+1 ekstra");
+  });
+
+  it("has no staffing buttons without a handler", () => {
+    render(
+      <StationRow
+        requirement={requirement}
+        deployments={deployments()}
+        operatorLayout
+      />,
+    );
+    expect(screen.queryByTestId("staffing-stepper")).toBeNull();
+    expect(screen.queryByTestId("station-extra")).toBeNull();
+  });
+
+  it("raises and lowers the required staffing with plus and minus", async () => {
+    const onChangeStaffing = jest.fn(async () => {});
+    render(
+      <StationRow
+        requirement={requirement}
+        deployments={deployments()}
+        operatorLayout
+        onChangeStaffing={onChangeStaffing}
+      />,
+    );
+    expect(screen.getByTestId("staffing-required")).toHaveTextContent("2");
+
+    fireEvent.press(screen.getByLabelText("Flere stewards på Station A"));
+    await waitFor(() =>
+      expect(onChangeStaffing).toHaveBeenLastCalledWith("Station A", 3),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText("Færre stewards på Station A"),
+      ).toBeEnabled(),
+    );
+    fireEvent.press(screen.getByLabelText("Færre stewards på Station A"));
+    await waitFor(() =>
+      expect(onChangeStaffing).toHaveBeenLastCalledWith("Station A", 1),
+    );
+    // The buttons do not open the station's details.
+    expect(screen.queryByText("Platform 1, near the elevators")).toBeNull();
+  });
+
+  it("cannot go below zero", () => {
+    const onChangeStaffing = jest.fn(async () => {});
+    render(
+      <StationRow
+        requirement={{ ...requirement, minimumStaffing: 0 }}
+        deployments={deployments()}
+        operatorLayout
+        onChangeStaffing={onChangeStaffing}
+      />,
+    );
+    const minus = screen.getByLabelText("Færre stewards på Station A");
+    expect(minus).toBeDisabled();
+    fireEvent.press(minus);
+    expect(onChangeStaffing).not.toHaveBeenCalled();
+  });
+
+  it("waits for one change before the next and says when it failed", async () => {
+    let fail: (error: Error) => void = () => {};
+    const onChangeStaffing = jest.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    render(
+      <StationRow
+        requirement={requirement}
+        deployments={deployments()}
+        operatorLayout
+        onChangeStaffing={onChangeStaffing}
+      />,
+    );
+    const plus = screen.getByLabelText("Flere stewards på Station A");
+    fireEvent.press(plus);
+    expect(plus).toBeDisabled();
+    fireEvent.press(plus);
+    expect(onChangeStaffing).toHaveBeenCalledTimes(1);
+
+    await act(async () => fail(new Error("refused")));
+    expect(
+      await screen.findByText("Kunne ikke ændre bemandingen. Prøv igen."),
+    ).toBeTruthy();
+    expect(plus).toBeEnabled();
   });
 
   it("falls back to the three counts above ten stewards, with the missing ones in red", () => {
