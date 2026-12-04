@@ -100,7 +100,7 @@
     "type": "array",
     "items": {
       "type": "object",
-      "requried":[
+      "required":[
         "id",
         "fromSegmentId",
         "fromPosition",

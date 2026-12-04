@@ -159,11 +159,28 @@ export function buildMapNetwork(network: Network): MapNetwork {
   }
   if (["M1", "M2", "M3", "M4"].some((line) => !lines.has(line)))
     incomplete = true;
+
+  const segmentsById = new Map(
+    network.segments.map((segment) => [segment.id, segment]),
+  );
+  const crossovers = (network.crossovers ?? []).flatMap((crossover) => {
+    const segment = segmentsById.get(crossover.fromSegmentId);
+    return segment
+    ? [
+      {
+        stationA: segment.stationA,
+        stationB: segment.stationB,
+        position: crossover.fromPosition,
+      },
+    ]
+    : [];
+  });
   return {
     stationNames,
     positions,
     lines: [...lines.values()],
     segments: network.segments,
+    crossovers,
     incomplete,
     ringStations:
       lines.get("M3")?.connections.map(([station]) => station) ?? [],
