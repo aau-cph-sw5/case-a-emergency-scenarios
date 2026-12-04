@@ -365,7 +365,7 @@ paths:
   /api/v1/network:
     get:
       summary: Get the shared metro network
-      description: Returns stations, schematic positions, physical segments and normal-service patterns and crossovers.
+      description: Returns stations, schematic positions, physical segments, normal-service patterns and crossovers.
       security:
         - bearerAuth: []
       responses:
@@ -440,6 +440,12 @@ paths:
         EN_ROUTE to another station while on the way frees the old station,
         as with CANCELLED. After arriving or task done it is rejected with
         E1006: the steward checks out first.
+        EN_ROUTE is only accepted while fewer stewards than the station
+        requires (staffing in the scenario state) are on the way to it,
+        arrived at it or done there; otherwise it is rejected with E1008
+        (#507). Simultaneous reports for the same station are decided one at
+        a time, so they cannot overstaff it. Stewards already at a station
+        keep their place when it is full.
         An optional client-generated id (UUID) identifies the original action
         across offline retries (MET-A-006). Repeating an accepted request with
         the same id and original action data returns 202 without creating
@@ -515,8 +521,9 @@ paths:
             station does not require manning in that activation (E1004), or task done or the event
             is not allowed from the steward's current status (E1006), for
             example EN_ROUTE to another station after arriving, before
-            checking out. A client report ID reused for different action
-            data is rejected with E0007.
+            checking out. EN_ROUTE to a station that already has the
+            stewards it requires is rejected with E1008. A client report ID
+            reused for different action data is rejected with E0007.
           content:
             application/json:
               schema:
@@ -542,6 +549,11 @@ paths:
                     error:
                       code: "E1006"
                       message: "The status change is not permitted from the steward's current status"
+                stationFullyStaffed:
+                  value:
+                    error:
+                      code: "E1008"
+                      message: "The station already has the stewards it requires"
                 conflictingClientReportId:
                   value:
                     error:

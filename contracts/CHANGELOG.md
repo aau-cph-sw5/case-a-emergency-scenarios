@@ -1,15 +1,13 @@
 # Scenario State Contract Changelog
 
-<<<<<<< HEAD
-## 8.19.0 - 2026-12-04
+## 8.20.0 - 2026-12-04
 
 Additive. `GET /api/v1/network` now returns `crossovers`.
 
 - `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.
 - The field is optional, so a network saved before this change is still valid.
-- `info.version` in `openapi.yaml` is now 8.x.0.
+- `info.version` in `openapi.yaml` is now 8.20.0.
 
-=======
 ## 8.19.0 - 2026-12-02
 
 Additive. Stations can no longer be overstaffed by accident (#507, #540). In the usability test of MET-A-027, two stewards could reserve a station that required one.
@@ -18,7 +16,6 @@ Additive. Stations can no longer be overstaffed by accident (#507, #540). In the
 - `POST /api/v1/position-reports` rejects `EN_ROUTE` with 409 `E1008` when the stewards on the way to the station, arrived at it or done there already reach its required staffing. Simultaneous reports for one station are decided one at a time. Stewards already at a full station keep their place, and a repeated `EN_ROUTE` from a steward already on the way there is still a harmless repeat.
 - Before this version, a steward who reported for a full station got an extra deployment. Activations that were overstaffed before the change still show every steward.
 - `info.version` in `openapi.yaml` is now 8.19.0. It skips 8.18.0, which the changelog lists but `openapi.yaml` never got.
->>>>>>> origin/dev
 
 ## 8.18.0 - 2026-12-01
 
