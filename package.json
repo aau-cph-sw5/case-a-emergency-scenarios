@@ -51,6 +51,7 @@
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "start": "node dist/src/server.js",
     "measure": "tsx --env-file=.env scripts/measure-latency.mjs",
+    "eval:suggestion": "tsx scripts/evaluate-scenario-suggestion.ts",
     "seed:network": "tsx --env-file=.env scripts/seed-network.ts"
   },
   "dependencies": {
