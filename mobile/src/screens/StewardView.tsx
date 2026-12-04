@@ -433,6 +433,16 @@ export function StewardView({
   // A chosen station that a new copy of the scenario no longer has is
   // dropped, so the slide cannot assign a station that is not there. So is
   // one that other stewards have filled meanwhile (#507).
+  // A chosen station that other stewards fill is let go of for good, not just
+  // hidden while it is full, so it does not come back chosen, with BEKRÆFT
+  // ready, when one of them cancels (#507).
+  if (
+    selected !== undefined &&
+    shown !== null &&
+    fullStations(shown).has(selected)
+  ) {
+    setSelected(undefined);
+  }
   const chosen =
     selected !== undefined &&
     shown !== null &&

@@ -617,6 +617,64 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
 
   // The same login checked out on another phone. The next copy of the
   // scenario must win over what this phone remembers (#310).
+  // #507, found in review: a chosen station that fills up and frees again
+  // must not come back chosen by itself.
+  it("does not choose a station again when it frees up after filling", async () => {
+    // Station B requires one; steward 7 is on the way in the fixture.
+    const withB = (deployments: ScenarioState["deployments"]) =>
+      buildSnapshot(
+        {
+          active: true,
+          state: {
+            ...(activeState as ScenarioState),
+            staffing: [{ station: "Station B", required: 1 }],
+            deployments,
+          },
+          scenario: scenario as Scenario,
+        },
+        "9",
+        new Date(),
+      );
+    const element = () => (
+      <StewardView
+        token="token"
+        online
+        onLogout={jest.fn()}
+        onUnauthorized={jest.fn()}
+      />
+    );
+    // 1. Station B is free and steward 9 chooses it without sliding.
+    showView({ status: "live", notices: [], snapshot: withB([]) });
+    const view = render(element());
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Vælg Station B"));
+    });
+    expect(screen.getByLabelText("Vælg Station B")).toBeSelected();
+
+    // 2. Another steward goes on the way there, so it is full.
+    const taken = withB([
+      {
+        status: "PENDING",
+        staff: "7",
+        fulfills: "Station B",
+        reportedAt: "2026-12-04T10:00:00Z",
+        arrivedAt: null,
+      },
+    ]);
+    showView({ status: "live", notices: [], snapshot: taken });
+    view.rerender(element());
+    await act(async () => {});
+    expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
+
+    // 3. The other steward cancels, so it is free again, but not chosen.
+    showView({ status: "live", notices: [], snapshot: withB([]) });
+    view.rerender(element());
+    await act(async () => {});
+    expect(screen.getByLabelText("Vælg Station B")).not.toBeSelected();
+    expect(screen.getByText("Vælg en station")).toBeTruthy();
+  });
+
   it("follows a change made on another phone with the same login", async () => {
     showView({ status: "live", notices: [], snapshot });
     // A new element each time, so React renders again with the new copy.
