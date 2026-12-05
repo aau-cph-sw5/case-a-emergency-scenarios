@@ -249,7 +249,14 @@ export const disabledOpacity = 0.45;
 
 // One steward cell in a station row (kept small so it reads as a person, not a
 // station).
-export const stewardCell = { flex: 1, maxWidth: 16, height: 14 } as const;
+// The cells are dimmed a little so the row reads calmer (#541 review). At 0.7
+// green and red still reach 3:1 against white (WCAG 1.4.11); lower they don't.
+export const stewardCell = {
+  flex: 1,
+  maxWidth: 16,
+  height: 14,
+  opacity: 0.7,
+} as const;
 // A steward above what the station requires (#541): the status colour with a
 // dark outline, so an extra steward is told apart without relying on colour.
 export const extraStewardCell = {
