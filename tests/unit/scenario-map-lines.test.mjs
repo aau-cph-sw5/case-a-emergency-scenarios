@@ -4,6 +4,7 @@ import { connectionKey } from "../../shared/network/network.ts";
 import {
   CLOSED_LINE,
   closedStretchLine,
+  mappedStops,
   routeColor,
   routeStops,
   scenarioLines,
@@ -255,6 +256,58 @@ test("scenarioLines reports missingRoutes for short, invalid, and unresolvable r
     { name: "1", color: undefined, tracks: [1], connections: [] },
     { name: "2", color: undefined, tracks: [1], connections: [] },
     { name: "3", color: undefined, tracks: [1], connections: [] },
+  ]);
+});
+
+test("mappedStops drops stops off the network and keeps the order of the rest", () => {
+  assert.deepEqual(mappedStops(["VAN", "SBD", "FB", "KGN"], m1m2Lines), [
+    "VAN",
+    "FB",
+    "KGN",
+  ]);
+  assert.equal(mappedStops(["VAN", "SBD"], m1m2Lines), null);
+  assert.equal(mappedStops(null, m1m2Lines), null);
+});
+
+test("scenarioLines bridges a shaft in the middle of a route", () => {
+  const withShaft = makeScenario({
+    patterns: [
+      makePattern("1", 12, makeRoute("VAN", "FB", "SBD", "KGN", "ISB")),
+    ],
+  });
+  const withoutShaft = makeScenario({
+    patterns: [makePattern("1", 12, makeRoute("VAN", "FB", "KGN", "ISB"))],
+  });
+
+  const result = scenarioLines(withShaft, m1m2Lines, segments);
+
+  assert.equal(result.missingRoutes, false);
+  assert.deepEqual(
+    result.lines,
+    scenarioLines(withoutShaft, m1m2Lines, segments).lines,
+  );
+  assert.deepEqual(result.lines[0].connections, [
+    ["VAN", "FL"],
+    ["FL", "FB"],
+    ["FB", "FOR"],
+    ["FOR", "KGN"],
+    ["KGN", "ISB"],
+  ]);
+});
+
+test("scenarioLines ends a route that turns back at a shaft at the station before it", () => {
+  const scenario = makeScenario({
+    patterns: [makePattern("1", 1, makeRoute("VAN", "FB", "KGN", "SBD"))],
+  });
+
+  const result = scenarioLines(scenario, m1m2Lines, segments);
+
+  assert.equal(result.missingRoutes, false);
+  assert.deepEqual(result.lines[0].connections, [
+    ["VAN", "FL"],
+    ["FL", "FB"],
+    ["FB", "FOR"],
+    ["FOR", "KGN"],
   ]);
 });
 
