@@ -1,11 +1,9 @@
 import type { Announcement } from "../types/v1/announcement.js";
 import type { Scenario } from "../types/v1/scenario.js";
-import type { PositionReport } from "../types/v1/position-report.js";
 import type { StationMessage } from "../types/v1/station-message.js";
 import type { StationThread } from "../types/v1/station-thread.js";
 
-// Events the server pushes: activations to stewards, position reports and the
-// "activations changed" signal to operators, and station messages to both.
+// Events the server pushes: activations to stewards, and signals and station messages to both roles.
 export interface ServerToClientEvents {
   welcome: (message: string) => void;
   "scenario-activated": (activation: ScenarioActivated) => void;
@@ -15,9 +13,6 @@ export interface ServerToClientEvents {
   "scenarios-changed": () => void;
   // No payload: stewards refetch GET /api/v1/scenario-state.
   "scenario-stood-down": () => void;
-  "position-report": (
-    PositionReport: PositionReport & { sentAt: string },
-  ) => void;
   // A new message in a station's thread (MET-A-029): to operators in the
   // activation's line group and to stewards checked in at the station.
   "station-message": (event: StationMessageEvent) => void;
