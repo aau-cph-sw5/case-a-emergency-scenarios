@@ -31,6 +31,22 @@ jest.mock("../../web/src/OperatorDashboard", () => ({
     <button onClick={onLogout}>Operator log ud</button>
   ),
 }));
+jest.mock("../../web/src/AnalystDashboard", () => ({
+  AnalystDashboard: ({
+    token,
+    onLogout,
+  }: {
+    token: string;
+    onLogout: () => void;
+  }) => (
+    <div data-token={token}>
+      <div className="operator-profile">
+        <strong>Analyst</strong>
+      </div>
+      <button onClick={onLogout}>Analyst log ud</button>
+    </div>
+  ),
+}));
 jest.mock("../../web/src/socket", () => ({ socket: {} }));
 jest.mock("../../web/src/components/OperatorSections.css", () => ({}));
 jest.mock("../../web/src/ScenarioBuilder", () => ({
@@ -188,6 +204,9 @@ describe("analyst web app", () => {
     expect(
       container.querySelector(".operator-profile strong")?.textContent,
     ).toBe("Analyst");
+    expect(
+      container.querySelector("[data-token]")?.getAttribute("data-token"),
+    ).toBe(session.token);
     expect(container.textContent).not.toContain("Operator log ud");
     expect(container.querySelector("h1")?.textContent).not.toBe("Admin");
   });

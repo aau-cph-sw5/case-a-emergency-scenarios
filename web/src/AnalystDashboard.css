@@ -1,0 +1,202 @@
+/* Styles specific to the analyst page. Theme variables come from
+   operatorCssVars in shared/Theme.tsx; shared list, eyebrow and retry
+   defaults come from OperatorSections.css. */
+
+.analyst-layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px;
+  height: calc(100dvh - 88px);
+  min-height: 560px;
+  align-items: stretch;
+}
+
+.analyst-card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 20px;
+  border: 1px solid var(--operator-ink);
+  border-radius: var(--operator-radius-card);
+  background: var(--operator-white);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.analyst-card h1,
+.analyst-card h2 {
+  margin: 4px 0 16px;
+  font-size: var(--operator-text-24);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.3px;
+  overflow-wrap: anywhere;
+}
+
+.analyst-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.analyst-filters .operator-retry {
+  align-self: flex-start;
+}
+
+.analyst-filter-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.analyst-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.analyst-field label {
+  font-size: var(--operator-text-13);
+  font-weight: 700;
+  color: var(--operator-ink);
+}
+
+.analyst-field input,
+.analyst-field select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--operator-muted);
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-white);
+  color: var(--operator-ink);
+  font-size: var(--operator-text-14);
+}
+
+.scenario-option.analyst-incident-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 12px 16px;
+  font-weight: 400;
+}
+
+.analyst-incident-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.analyst-incident-name {
+  min-width: 0;
+  font-size: var(--operator-text-15);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.analyst-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.analyst-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-pressed);
+  color: var(--operator-ink);
+  font-size: var(--operator-text-12);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.analyst-badge--active {
+  border: 1px solid var(--operator-green);
+  background: var(--operator-white);
+}
+
+.analyst-active-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--operator-green);
+  flex-shrink: 0;
+}
+
+.analyst-incident-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--operator-text-13);
+  color: var(--operator-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.analyst-notice {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--operator-radius-card);
+  background: var(--operator-well);
+  font-size: var(--operator-text-14);
+  line-height: 1.5;
+  color: var(--operator-muted);
+}
+
+.analyst-notice--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 16px;
+  color: var(--operator-ink);
+}
+
+.analyst-notice--row p {
+  margin: 0;
+}
+
+.analyst-notice--error {
+  padding: 12px;
+  border: 1px solid var(--operator-red);
+  background: var(--operator-white);
+  color: var(--operator-red-text);
+}
+
+.analyst-empty-selection p {
+  margin: 0;
+  font-size: var(--operator-text-15);
+  line-height: 1.5;
+  color: var(--operator-muted);
+}
+
+@media (max-width: 960px) {
+  .analyst-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+    padding: 16px;
+  }
+
+  .analyst-card {
+    overflow-y: visible;
+  }
+}
+
+@media (max-width: 600px) {
+  .analyst-filter-dates {
+    grid-template-columns: 1fr;
+  }
+}

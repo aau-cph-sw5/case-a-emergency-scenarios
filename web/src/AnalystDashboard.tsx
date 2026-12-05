@@ -1,56 +1,51 @@
-import { View } from "react-native";
-import { Text } from "react-native";
-import { colors, panelRadius, spacing } from "../../shared/Theme";
+import { useState } from "react";
+import { operatorCssVars } from "../../shared/Theme";
+import { IncidentPicker } from "./components/IncidentPicker";
+import { TopBar } from "./components/TopBar";
+import type { Incident } from "./incidents";
 import "./components/OperatorSections.css";
+import "./AnalystDashboard.css";
 
-// Initial placeholder for the analyst page: to be implemented properly in later subissue (024).
-export function AnalystDashboard({ onLogout }: { onLogout: () => void }) {
+export function AnalystDashboard({
+  token,
+  onLogout,
+}: {
+  token: string;
+  onLogout: () => void;
+}) {
+  const [selectedIncident, setSelectedIncident] = useState<Incident | null>(
+    null,
+  );
+
   return (
-    <main className="operator-dashboard">
-      <header className="operator-topbar">
-        <div className="operator-brand">
-          <span className="brand-mark" aria-hidden="true">
-            M
-          </span>
-          <strong>Metro Service</strong>
-        </div>
-        <div className="operator-profile">
+    <main className="operator-dashboard" style={operatorCssVars}>
+      <TopBar
+        beforeName={
           <span className="operator-avatar" aria-hidden="true">
             AN
           </span>
-          <strong>Analyst</strong>
-          <button className="logout-button" onClick={onLogout} type="button">
-            Log ud
-          </button>
-        </div>
-      </header>
+        }
+        name="Analyst"
+        onLogout={onLogout}
+      />
+      <div className="analyst-layout">
+        <IncidentPicker
+          token={token}
+          selectedId={selectedIncident?.activationId ?? null}
+          onSelect={setSelectedIncident}
+        />
 
-      <View style={{ padding: spacing.large, alignItems: "center" }}>
-        <View
-          style={{
-            width: "100%",
-            maxWidth: 900,
-            minHeight: 200,
-            padding: spacing.large,
-            backgroundColor: colors.background,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: panelRadius,
-            justifyContent: "center",
-            alignItems: "center",
-          }}
+        <section
+          className="analyst-card"
+          aria-labelledby="analyst-timeline-heading"
         >
-          <Text
-            style={{
-              color: colors.text,
-              fontSize: 18,
-              textAlign: "center",
-            }}
-          >
-            Incident timeline coming soon
-          </Text>
-        </View>
-      </View>
+          <div className="analyst-empty-selection">
+            <span className="operator-eyebrow">TIDSLINJE</span>
+            <h2 id="analyst-timeline-heading">Vælg en hændelse</h2>
+            <p>Vælg en hændelse i listen for at følge dens hændelsesforløb.</p>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }
