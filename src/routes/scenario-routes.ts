@@ -11,7 +11,6 @@ import {
 import {
   activate,
   getActivations,
-  getActivationEvents,
   getCurrentScenarioState,
   getScenario,
   getScenarios,
@@ -97,10 +96,4 @@ scenarioRouter.post(
   "/api/v1/activations/:activationId/stand-down",
   requireAuth,
   standDown,
-);
-scenarioRouter.get(
-  "/api/v1/activations/:activationId/events",
-  requireAuth,
-  requireRole("ANALYST"),
-  getActivationEvents,
 );

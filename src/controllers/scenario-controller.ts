@@ -25,7 +25,6 @@ import {
 } from "../services/activation-service.js";
 import { notifyScenarioChange } from "../services/push-service.js";
 import type { ActivateRequest } from "../../shared/types/v1/activate-request.js";
-import { getIncidentTimeline } from "../services/incident-log-service.js";
 
 export async function getScenarios(_request: Request, response: Response) {
   response.json(
@@ -298,37 +297,4 @@ export async function standDown(
   void notifyScenarioChange(lineGroup, "ended", result.activation.scenarioId);
 
   response.json(result.activation);
-}
-
-// The timeline of one activation, ordered by sequence. Analysts review
-// incidents in both line groups, so there is no line group check.
-export async function getActivationEvents(
-  request: Request<{ activationId: string }>,
-  response: Response,
-) {
-  const { activationId } = request.params;
-  if (!/^[1-9]\d*$/.test(activationId)) {
-    response
-      .status(400)
-      .json(
-        errorBody(
-          ERROR_CODES.INVALID_REQUEST,
-          "activationId must be a positive integer",
-        ),
-      );
-    return;
-  }
-  const events = await getIncidentTimeline(Number(activationId));
-  if (!events) {
-    response
-      .status(404)
-      .json(
-        errorBody(
-          ERROR_CODES.NOT_FOUND,
-          `No activation with id '${activationId}' exists`,
-        ),
-      );
-    return;
-  }
-  response.json(events);
 }
