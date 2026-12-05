@@ -1351,6 +1351,13 @@ body {
   margin-bottom: 10px;
   transition: background 0.15s;
 }
+/* The plus and minus buttons (#541) are sized in Theme.tsx. Without this they
+   take the station button's padding and margin, and the margin below pushes
+   them above the middle of the row. */
+.operator-coverage-panel [data-testid="staffing-stepper"] [role="button"] {
+  padding: 0;
+  margin-bottom: 0;
+}
 .operator-coverage-panel [role="button"]:hover {
   background: var(--operator-well);
 }
