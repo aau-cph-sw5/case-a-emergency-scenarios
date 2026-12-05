@@ -1,5 +1,11 @@
 # Scenario State Contract Changelog
 
+## 9.2.0 - 2026-12-05
+
+Additive. `GET /api/v1/admin/logs` accepts optional `action` and `date` filters
+for the administration activity log (#351). Dates follow the Europe/Copenhagen
+calendar. Filters apply before pagination.
+
 ## 9.1.0 - 2026-12-05
 
 Additive. Administrators can retrieve account and scenario audit entries with

@@ -201,6 +201,11 @@ test("administration logs are admin-only and record successful account changes",
     "limit=1&limit=2",
     "beforeId=0",
     "beforeId=2147483648",
+    "action=UNKNOWN",
+    "action=ACCOUNT_UPDATED&action=ACCOUNT_CREATED",
+    "date=2026-02-29",
+    "date=2026-03-29&date=2026-03-30",
+    "date=0000-03-29",
   ]) {
     assert.equal((await request("GET", `${path}?${query}`, token)).status, 400);
   }
@@ -246,6 +251,42 @@ test("administration logs are admin-only and record successful account changes",
 
   const edit = await entry("", "ACCOUNT_UPDATED");
   await entry(`&beforeId=${edit.id}`, "ACCOUNT_CREATED");
+});
+
+test("administration log filters apply before pagination using Copenhagen calendar days", async () => {
+  const token = await adminToken();
+  const before = "view351-before-midnight";
+  const first = "view351-first-minute";
+  const last = "view351-last-minute";
+  const otherAction = "view351-other-action";
+  const after = "view351-next-midnight";
+  try {
+    // On 29 March the offset changes from +01:00 to +02:00.
+    await owner`
+      INSERT INTO administration_logs (action, actor_user_id, occurred_at, target_id)
+      VALUES
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-28T22:59:59Z', ${before}),
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-28T23:00:00Z', ${first}),
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-29T21:59:59Z', ${last}),
+        ('ACCOUNT_UPDATED', ${adminId}, '2026-03-29T21:59:59Z', ${otherAction}),
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-29T22:00:00Z', ${after})
+    `;
+    const query =
+      "/api/v1/admin/logs?action=SCENARIO_UPDATED&date=2026-03-29&limit=1";
+    const ids: string[] = [];
+    let cursor = "";
+    for (let count = 0; count < 3; count++) {
+      const response = await request("GET", query + cursor, token);
+      assert.equal(response.status, 200);
+      const [log] = (await response.json()) as AdministrationLogEntry[];
+      if (!log) break;
+      ids.push(log.targetId);
+      cursor = `&beforeId=${log.id}`;
+    }
+    assert.deepEqual(ids, [last, first]);
+  } finally {
+    await owner`DELETE FROM administration_logs WHERE target_id LIKE 'view351-%'`;
+  }
 });
 
 test("an admin creates a user who can then sign in", async () => {
