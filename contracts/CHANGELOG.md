@@ -1,5 +1,13 @@
 # Scenario State Contract Changelog
 
+## 9.3.0 - 2026-12-05
+
+Additive. Analysts list past and active incidents across both line groups (MET-A-024, #23).
+
+- New `GET /api/v1/incidents`, for `ANALYST` only, in the shape of the new `incident-list.schema.json`. It returns incidents across both line groups, newest `startedAt` first, including activations without events and soft-deleted scenarios. An incident is one activation, and `activationId` reads its timeline. `startedAt` and `endedAt` have the same names as in `scenario-state.schema.json`. `scenarioName` is the scenario's current name.
+- Optional query parameters `from` and `to` (`YYYY-MM-DD` calendar dates, whole days in Europe/Copenhagen, inclusive) match incidents whose active period overlaps the range, and `lineGroup` (`M1_M2` or `M3_M4`) narrows to one line group. Invalid or repeated parameters, or `from` after `to`, answer 400 `E0005`.
+- `info.version` in `openapi.yaml` is now 9.3.0.
+
 ## 9.2.0 - 2026-12-05
 
 Additive. Analysts read the timeline of an incident (MET-A-024, #364).

@@ -6,6 +6,7 @@ import {
 } from "./deployment-status.js";
 import type { LineGroup } from "../../shared/auth/line-groups.js";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state.js";
+import type { IncidentList } from "../../shared/types/v1/incident-list.js";
 
 // How many stewards each station requires (#507). Optional in the contract for
 // copies saved before 8.19.0, but the server always sends it.
@@ -211,4 +212,55 @@ export async function findActiveActivation(
   return (await listActivations("ACTIVE", db)).find(
     (activation) => activation.lineGroup === lineGroup,
   );
+}
+
+// from and to are calendar dates (YYYY-MM-DD), whole days in Europe/Copenhagen.
+export type IncidentListFilter = {
+  from?: string;
+  to?: string;
+  lineGroup?: LineGroup;
+};
+
+// The incidents an analyst can pick from, newest first, including incidents of
+// deleted scenarios. An incident matches when its active period overlaps the
+// days from to to.
+export async function listIncidents(
+  filter: IncidentListFilter = {},
+  db: Db = getDatabase(),
+): Promise<IncidentList> {
+  const from = filter.from ?? null;
+  const to = filter.to ?? null;
+  const lineGroup = filter.lineGroup ?? null;
+  const rows = await db<
+    {
+      id: number;
+      scenarioId: string;
+      name: string;
+      scenarioVersionId: number;
+      lineGroup: LineGroup;
+      activatedAt: Date;
+      deactivatedAt: Date | null;
+    }[]
+  >`
+    SELECT a.id, a.scenario_id, s.name, a.scenario_version_id, a.line_group,
+      a.activated_at, a.deactivated_at
+    FROM incident_activations a
+    JOIN scenarios s ON s.scenario_id = a.scenario_id
+    WHERE (${lineGroup}::text IS NULL OR a.line_group = ${lineGroup})
+      AND (${from}::date IS NULL OR a.deactivated_at IS NULL
+        OR a.deactivated_at > ${from}::date::timestamp AT TIME ZONE 'Europe/Copenhagen')
+      AND (${to}::date IS NULL
+        OR a.activated_at < (${to}::date + 1)::timestamp AT TIME ZONE 'Europe/Copenhagen')
+    ORDER BY a.activated_at DESC, a.id DESC
+  `;
+  return rows.map((row) => ({
+    activationId: row.id,
+    scenarioId: row.scenarioId,
+    scenarioName: row.name,
+    scenarioVersionId: row.scenarioVersionId,
+    lineGroup: row.lineGroup,
+    startedAt: row.activatedAt.toISOString(),
+    endedAt: row.deactivatedAt?.toISOString() ?? null,
+    status: row.deactivatedAt ? "CLOSED" : "ACTIVE",
+  }));
 }

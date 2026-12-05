@@ -1,0 +1,33 @@
+{
+  "$id": "incident-list.schema.json",
+  "title": "Incident List",
+  "description": "Incidents listed for an analyst, newest startedAt first (MET-A-024). An incident is one activation of a scenario; activationId reads its timeline at GET /api/v1/activations/{activationId}/events.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "activationId",
+      "scenarioId",
+      "scenarioName",
+      "scenarioVersionId",
+      "lineGroup",
+      "startedAt",
+      "endedAt",
+      "status"
+    ],
+    "properties": {
+      "activationId": { "type": "integer", "minimum": 1 },
+      "scenarioId": { "type": "string" },
+      "scenarioName": {
+        "type": "string",
+        "description": "The scenario's current name. A scenario renamed after the incident shows its new name."
+      },
+      "scenarioVersionId": { "type": "integer", "minimum": 1 },
+      "lineGroup": { "type": "string", "enum": ["M1_M2", "M3_M4"] },
+      "startedAt": { "type": "string", "format": "date-time" },
+      "endedAt": { "type": ["string", "null"], "format": "date-time" },
+      "status": { "type": "string", "enum": ["ACTIVE", "CLOSED"] }
+    }
+  }
+}

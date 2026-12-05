@@ -118,6 +118,13 @@ Don't insert into `incident_events` directly, and don't import
 To read the events of one activation in order, use
 `listIncidentEvents(db, activationId)`.
 
+Analysts find incidents through `GET /api/v1/incidents` (MET-A-024), which
+calls `listIncidents(filter)` in `activation-repository.ts`. It lists
+`incident_activations` in both line groups, newest first. The optional
+`lineGroup`, `from` and `to` (`YYYY-MM-DD`, whole days in Europe/Copenhagen,
+inclusive) query parameters match incidents whose active period overlaps the
+range.
+
 Analysts read an incident through `GET /api/v1/activations/{activationId}/events`
 (MET-A-024), which calls `getIncidentTimeline(activationId)`. The timeline
 is every event with the activation's id.

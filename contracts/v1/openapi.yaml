@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 9.2.0
+  version: 9.3.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -1593,6 +1593,47 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+
+  /api/v1/incidents:
+    get:
+      summary: List incidents for analysts
+      description: >
+        Requires ANALYST (MET-A-024). An incident is one activation of a
+        scenario. Lists incidents across both line groups, newest startedAt
+        first, including activations without events and soft-deleted
+        scenarios. Optional from and to (YYYY-MM-DD, Europe/Copenhagen,
+        inclusive) match overlapping active periods.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: lineGroup
+          in: query
+          schema: { type: string, enum: [M1_M2, M3_M4] }
+      responses:
+        "200":
+          description: Matching incidents, newest startedAt first
+          content:
+            application/json:
+              schema:
+                $ref: "./incident-list.schema.json"
+        "400":
+          description: Invalid or repeated query parameter, or from after to (E0005)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: The user is not an analyst
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
 
 components:
   responses:
