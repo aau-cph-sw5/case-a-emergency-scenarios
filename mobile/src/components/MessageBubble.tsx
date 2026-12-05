@@ -23,7 +23,7 @@ export type Delivery =
 
 // One message in the station's chat (MET-A-029, #335). The station's messages
 // are on the right: the steward's own black, a colleague's at the same
-// station light grey. The control room's are Metro Deep Red on the left. Each
+// station light grey, but move to the left side. The control room's are Metro Deep Red on the left. Each
 // has a word for who wrote it, so colour is not the only sign. A message that
 // was not sent is outlined and carries a warning sign, so it is not mistaken
 // for the control room. One still waiting on the phone (no connection) says
@@ -57,7 +57,7 @@ export function MessageBubble({
     : "Kontrolrum";
   return (
     <View
-      style={[styles.row, fromStation ? styles.right : styles.left]}
+      style={[styles.row, fromStation && !colleague ? styles.right : styles.left]}
       accessible
       accessibilityLabel={`${sender}, ${time}: ${body}${refused !== null ? `. ${refused}` : pending ? ". Afventer" : ""}`}
     >
@@ -162,6 +162,8 @@ const styles = StyleSheet.create({
   },
   colleagueBubble: {
     backgroundColor: steward.chat.colleague,
+    borderTopLeftRadius: spacing.small,
+    borderTopRightRadius: panelRadius,
   },
   controlBubble: {
     backgroundColor: steward.chat.controlRoom,
