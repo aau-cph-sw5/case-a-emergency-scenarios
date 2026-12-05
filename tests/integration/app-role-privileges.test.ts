@@ -52,6 +52,7 @@ const expected: Record<string, string[]> = {
   passenger_information: ["SELECT", "INSERT"],
   station_messages: ["SELECT", "INSERT"],
   announcements: ["SELECT", "INSERT"],
+  administration_logs: ["SELECT", "INSERT"],
 };
 
 // The failing statement runs in a savepoint, so the transaction survives it.
