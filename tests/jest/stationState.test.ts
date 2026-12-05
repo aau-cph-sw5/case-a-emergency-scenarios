@@ -29,6 +29,7 @@ describe("getStationState", () => {
       statuses: ["UNMANNED", "UNMANNED"],
       current: 0,
       enRoute: 0,
+      extra: 0,
     });
   });
 
@@ -50,6 +51,8 @@ describe("getStationState", () => {
       statuses: ["PENDING", "MANNED", "UNMANNED"],
       current: 1,
       enRoute: 1,
+      // One required, one arrived and one on the way: one extra (#541).
+      extra: 1,
     });
   });
 });

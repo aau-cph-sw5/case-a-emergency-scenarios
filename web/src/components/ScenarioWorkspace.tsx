@@ -66,7 +66,7 @@ export function ScenarioWorkspace({
       }
       coverage={
         <>
-          {hasActiveScenario && <LiveCoverage />}
+          {hasActiveScenario && <LiveCoverage token={token} />}
           {(!hasActiveScenario || previewId !== null) && (
             <ScenarioPreview scenarioId={previewId} preview={preview} />
           )}
