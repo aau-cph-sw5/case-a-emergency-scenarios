@@ -152,21 +152,40 @@ export function legendEntriesFor(
 
 type MapTurnbacks = {
   extensions: { from: string; toward: string; color: string }[];
-  crossovers: { stationA: string; stationB: string; color: string }[];
+  crossovers: {
+    stationA: string;
+    stationB: string;
+    color: string;
+    position?: number;
+  }[];
 };
 
 function addTurnback(
   turn: NonNullable<ReturnType<typeof selectTurnbacks>["start"]>,
   color: string,
   result: MapTurnbacks,
+  crossovers: MapNetwork["crossovers"],
 ) {
-  const [stationA, stationB] = turn.crossover.between;
+  const key = connectionKey(...turn.crossover.between);
+  // The database crossover on this stretch, if there is one, gives the real
+  // position. Its station order belongs with that position.
+  const known = crossovers?.find(
+    (item) => connectionKey(item.stationA, item.stationB) === key,
+  );
+  const [stationA, stationB] = known
+    ? [known.stationA, known.stationB]
+    : turn.crossover.between;
   if (
     !result.crossovers.some(
-      (item) => item.stationA === stationA && item.stationB === stationB,
+      (item) => connectionKey(item.stationA, item.stationB) === key,
     )
   )
-    result.crossovers.push({ stationA, stationB, color });
+    result.crossovers.push({
+      stationA,
+      stationB,
+      color,
+      position: known?.position,
+    });
   if (!turn.extension) return;
   const [from, toward] = turn.extension;
   if (
@@ -211,7 +230,7 @@ export function mapTurnbacks(
     const turns = selectTurnbacks(lineGroup, path, groupNetwork, available);
     const color = routeColors[line.name];
     for (const turn of [turns.start, turns.end]) {
-      if (turn) addTurnback(turn, color, result);
+      if (turn) addTurnback(turn, color, result, network.crossovers);
     }
   }
   return result;
