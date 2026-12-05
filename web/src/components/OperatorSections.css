@@ -50,6 +50,7 @@ body {
 }
 .operator-dashboard button,
 .operator-dashboard input,
+.operator-dashboard select,
 .operator-dashboard textarea {
   font: inherit;
 }
@@ -62,7 +63,7 @@ body {
   opacity: 0.45;
 }
 /* Focus uses the darker teal: M4 blue is too light on white for a focus ring. */
-.operator-dashboard :is(button, input, [tabindex]):focus-visible {
+.operator-dashboard :is(button, input, select, [tabindex]):focus-visible {
   outline: 3px solid var(--operator-focus);
   outline-offset: 3px;
 }
