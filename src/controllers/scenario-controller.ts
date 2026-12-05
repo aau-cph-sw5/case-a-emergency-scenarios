@@ -25,8 +25,7 @@ import {
 } from "../services/activation-service.js";
 import { notifyScenarioChange } from "../services/push-service.js";
 import type { ActivateRequest } from "../../shared/types/v1/activate-request.js";
-import { getDatabase } from "../db/client.js";
-import { listIncidentEvents } from "../services/incident-log-service.js";
+import { getIncidentTimeline } from "../services/incident-log-service.js";
 
 export async function getScenarios(_request: Request, response: Response) {
   response.json(
@@ -301,25 +300,35 @@ export async function standDown(
   response.json(result.activation);
 }
 
-// Events of one activation, ordered by sequence.
+// The timeline of one activation, ordered by sequence. Analysts review
+// incidents in both line groups, so there is no line group check.
 export async function getActivationEvents(
   request: Request<{ activationId: string }>,
   response: Response,
 ) {
-  const activation = await findActivation(Number(request.params.activationId));
-  if (!activation || activation.lineGroup !== response.locals.user.lineGroup) {
+  const { activationId } = request.params;
+  if (!/^[1-9]\d*$/.test(activationId)) {
     response
-      .status(404)
-      .json(errorBody(ERROR_CODES.NOT_FOUND, "Activation not found"));
+      .status(400)
+      .json(
+        errorBody(
+          ERROR_CODES.INVALID_REQUEST,
+          "activationId must be a positive integer",
+        ),
+      );
     return;
   }
-  const events = await listIncidentEvents(
-    getDatabase(),
-    String(activation.activationId),
-  );
-  // sequence is a BIGINT in the database, and it returns those as a string,
-  // so it is converted back to a number here.
-  response.json(
-    events.map((event) => ({ ...event, sequence: Number(event.sequence) })),
-  );
+  const events = await getIncidentTimeline(Number(activationId));
+  if (!events) {
+    response
+      .status(404)
+      .json(
+        errorBody(
+          ERROR_CODES.NOT_FOUND,
+          `No activation with id '${activationId}' exists`,
+        ),
+      );
+    return;
+  }
+  response.json(events);
 }

@@ -1,11 +1,14 @@
-import type { Db } from "../db/client.js";
+import { getDatabase, type Db } from "../db/client.js";
+import { findActivationWindow } from "../repositories/activation-repository.js";
 import {
   insertEvent,
   listEventsForActivation,
+  listTimelineEvents,
   type EventPayload,
   type IncidentEvent,
 } from "../repositories/incident-event-repository.js";
 import type { AuthUser } from "./auth-service.js";
+import type { IncidentEvents } from "../../shared/types/v1/incident-events.js";
 
 // What a feature passes in. There's no actor, id, sequence or time here:
 // the actor comes from the verified token, and the rest from the database.
@@ -46,6 +49,27 @@ export function listIncidentEvents(
   activationId: string,
 ): Promise<IncidentEvent[]> {
   return listEventsForActivation(db, activationId);
+}
+
+// The timeline an analyst reads for one activation (MET-A-024), in the shape
+// of incident-events.schema.json. Undefined when the activation doesn't exist.
+export async function getIncidentTimeline(
+  activationId: number,
+  db: Db = getDatabase(),
+): Promise<IncidentEvents | undefined> {
+  const activation = await findActivationWindow(activationId, db);
+  if (!activation) return undefined;
+  const events = await listTimelineEvents(db, {
+    ...activation,
+    activationId: String(activation.activationId),
+  });
+  return events.map((event) => ({
+    ...event,
+    // BIGINT arrives as a string. Sequences stay far below 2^53.
+    sequence: Number(event.sequence),
+    serverTime: event.serverTime.toISOString(),
+    clientTime: event.clientTime?.toISOString() ?? null,
+  }));
 }
 
 // Writes a system-attributed event when no individual user actor should be recorded.

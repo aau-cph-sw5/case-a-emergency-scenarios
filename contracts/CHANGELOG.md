@@ -2,11 +2,11 @@
 
 ## 9.2.0 - 2026-12-05
 
-Additive. Added the ability to read events from an incident (MET-A-024, #364).
+Additive. Analysts read the timeline of an incident (MET-A-024, #364).
 
-- Added a new `GET /api/v1/activations/{activationId}/events` that returns the events of an activation, ordered by `sequence`, or returns an empty array if the activation has no events.
-- Only `ANALYST` can use it.
-- An unknown activation or one in another line group than the one the analyst-user belongs to, answers 404 `E0004`.
+- New `GET /api/v1/activations/{activationId}/events`, for `ANALYST` only, in the shape of the new `incident-events.schema.json`. It returns the events written with the activation's id, and the announcements of its line group written between activation and stand-down, ordered by `sequence`. Each event has every column of the incident log, including `schemaVersion` and `clientTime`.
+- An activation without events answers 200 with an empty array. An unknown activation answers 404 `E0004`, and an id that is not a positive integer 400 `E0005`.
+- Analysts read activations in both line groups.
 - `info.version` in `openapi.yaml` is now 9.2.0.
 
 ## 9.1.0 - 2026-12-05

@@ -6,17 +6,45 @@
  */
 
 /**
- * The events of one activation, ordered by sequence.
+ * The timeline of one activation, ordered by sequence (MET-A-024). It holds the events written with the activation's id, and the line group's announcements, which have no activation id, written between activation and stand-down.
  */
 export type IncidentEvents = {
+  id: string;
+  /**
+   * Order in which the server stored the events. Order by this, not by time.
+   */
   sequence: number;
+  /**
+   * What happened, e.g. SCENARIO_ACTIVATED. See docs/reference/incident-log.md.
+   */
   type: string;
+  /**
+   * Version of this type's payload shape. Check it before reading payload.
+   */
+  schemaVersion: number;
   actorType: "USER" | "SYSTEM";
+  /**
+   * The numeric user id for USER, a fixed name such as station-thread for SYSTEM. Never a person's name.
+   */
   actorId: string;
   actorRole: string | null;
+  subjectType: string;
+  subjectId: string;
+  /**
+   * Null for an announcement, which belongs to the line group.
+   */
+  activationId: string | null;
+  line: string | null;
   payload: {
     [k: string]: unknown;
   };
+  /**
+   * When the server stored the event, from the database clock, in UTC.
+   */
   serverTime: string;
+  /**
+   * The device's own time, if it sent one. A report queued offline has a clientTime well before its serverTime.
+   */
+  clientTime: string | null;
   [k: string]: unknown;
 }[];

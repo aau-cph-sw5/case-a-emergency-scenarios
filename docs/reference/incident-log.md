@@ -118,6 +118,12 @@ Don't insert into `incident_events` directly, and don't import
 To read the events of one activation in order, use
 `listIncidentEvents(db, activationId)`.
 
+Analysts read an incident through `GET /api/v1/activations/{activationId}/events`
+(MET-A-024), which calls `getIncidentTimeline(activationId)`. The timeline
+holds the activation's own events and the announcements of its line group
+(`ANNOUNCEMENT_SENT`, which has no `activation_id`) with a `server_time`
+between activation and stand-down.
+
 ## Schema v1
 
 | Column | Type | Set by | Meaning |

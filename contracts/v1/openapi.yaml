@@ -1546,11 +1546,13 @@ paths:
 
   /api/v1/activations/{activationId}/events:
     get:
-      summary: Get the events of one activation via its activationId
+      summary: Get the timeline of one activation
       description: >
-        Requires the ANALYST role (MET-A-024). Returns the activation's events ordered by
-        sequence, or an empty array if the activation has no events. A user
-        can only read the events from activations from their own line group.
+        Requires the ANALYST role (MET-A-024). Returns the events written with
+        the activation's id, and the announcements of its line group written
+        between activation and stand-down, ordered by sequence. An activation
+        without events answers an empty array. Analysts read activations in
+        both line groups.
       security:
         - bearerAuth: []
       parameters:
@@ -1567,6 +1569,12 @@ paths:
             application/json:
               schema:
                 $ref: "./incident-events.schema.json"
+        "400":
+          description: activationId is not a positive integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
           description: Missing, invalid or expired bearer token
           content:
@@ -1580,7 +1588,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: No activation with this id, or it belongs to another line group
+          description: No activation with this id
           content:
             application/json:
               schema:
