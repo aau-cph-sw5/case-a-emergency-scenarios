@@ -57,6 +57,10 @@ describe("StationRow", () => {
     expect(
       slots.map((slot) => StyleSheet.flatten(slot.props.style).backgroundColor),
     ).toEqual([colors.statusGreen, colors.statusYellow, colors.statusRed]);
+    // Every status is dimmed the same, so the colours keep their order.
+    expect(
+      slots.map((slot) => StyleSheet.flatten(slot.props.style).opacity),
+    ).toEqual([0.7, 0.7, 0.7]);
     view.rerender(row("MANNED", "MANNED", "MANNED", "PENDING"));
     // The fourth steward is above the three required, so an extra cell (#541).
     expect(screen.getAllByTestId(/^station-slot-/)).toHaveLength(4);
