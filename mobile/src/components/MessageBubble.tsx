@@ -57,7 +57,10 @@ export function MessageBubble({
     : "Kontrolrum";
   return (
     <View
-      style={[styles.row, fromStation && !colleague ? styles.right : styles.left]}
+      style={[
+        styles.row,
+        fromStation && !colleague ? styles.right : styles.left,
+      ]}
       accessible
       accessibilityLabel={`${sender}, ${time}: ${body}${refused !== null ? `. ${refused}` : pending ? ". Afventer" : ""}`}
     >
