@@ -1,13 +1,21 @@
 # Scenario State Contract Changelog
 
-## 8.20.0 - 2026-12-05
+## 9.1.0 - 2026-12-05
 
 Additive. Reduce the minimum password length for user creation and password updates from 12 to 8 characters (MET-A-030, #552).
 
 - `password` in `user-create.schema.json` and `user-update.schema.json` now requires at least 8 characters instead of 12. The requirement of at least one digit remains unchanged.
 - `POST /api/v1/users` and `PATCH /api/v1/users/{userId}` accept passwords that meet the new requirement. Invalid passwords still get 400 `E0006`.
-- `info.version` in `openapi.yaml` is now 8.20.0.
+- `info.version` in `openapi.yaml` is now 9.1.0.
 
+## 9.0.0 - 2026-12-05
+
+Breaking. The `position-report` Socket.IO event is removed (#403). No client listened to it anymore: after a report, operators refetch on `activations-changed` instead.
+
+- The server no longer emits `position-report` after an accepted position report, and the event is gone from `shared/socket/events.ts`.
+- After every accepted report that is not a repeat, the server still emits the empty `activations-changed` to the operators and stewards of the activation's line group. Operators refetch `GET /api/v1/activations`, and stewards their active scenario.
+- `POST /api/v1/position-reports`, the stored reports, the `POSITION_REPORTED` incident log event and the offline queue on the phone are unchanged.
+- `info.version` in `openapi.yaml` is now 9.0.0.
 
 ## 8.19.0 - 2026-12-02
 
