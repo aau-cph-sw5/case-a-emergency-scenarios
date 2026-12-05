@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 8.20.0
+## 9.1.0 - 2026-12-05
 
 Additive. Administrators can retrieve account and scenario audit entries with
 `GET /api/v1/admin/logs` (MET-A-030, #349). Successful creations, edits and
@@ -8,6 +8,15 @@ changes to a scenario's selected version write an entry in the same transaction
 as the change. Each entry contains an action, actor, timestamp and target ID.
 The endpoint returns up to 100 entries per page and accepts `beforeId` to
 retrieve older entries.
+
+## 9.0.0 - 2026-12-05
+
+Breaking. The `position-report` Socket.IO event is removed (#403). No client listened to it anymore: after a report, operators refetch on `activations-changed` instead.
+
+- The server no longer emits `position-report` after an accepted position report, and the event is gone from `shared/socket/events.ts`.
+- After every accepted report that is not a repeat, the server still emits the empty `activations-changed` to the operators and stewards of the activation's line group. Operators refetch `GET /api/v1/activations`, and stewards their active scenario.
+- `POST /api/v1/position-reports`, the stored reports, the `POSITION_REPORTED` incident log event and the offline queue on the phone are unchanged.
+- `info.version` in `openapi.yaml` is now 9.0.0.
 
 ## 8.19.0 - 2026-12-02
 

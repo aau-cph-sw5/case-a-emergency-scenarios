@@ -96,35 +96,27 @@ jest.mock("../../web/src/components/ScenarioWorkspace", () => ({
   ),
 }));
 
-it("switches the map line group using the top bar", async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const container = document.createElement("div");
-  document.body.appendChild(container);
-  const root = createRoot(container);
-  await act(async () =>
-    root.render(<OperatorDashboard token="test" onLogout={() => {}} />),
-  );
-  const [m1m2, m3m4] = container.querySelectorAll<HTMLButtonElement>(
-    ".operator-line-switcher button",
-  );
-  expect(m1m2.getAttribute("aria-pressed")).toBe("true");
+it("shows only the operator's own line group, without a switcher", async () => {
+  mockActivations = [];
+  const view = await renderDashboard(tokenFor("M3_M4"));
+  expect(view.container.querySelector(".operator-line-switcher")).toBeNull();
   expect(
-    container.querySelector('[data-testid="line-group"]')?.textContent,
-  ).toBe("M1/M2");
-  await act(async () => m3m4.click());
-  expect(m3m4.getAttribute("aria-pressed")).toBe("true");
-  expect(
-    container.querySelector('[data-testid="line-group"]')?.textContent,
+    view.container.querySelector('[data-testid="line-group"]')?.textContent,
   ).toBe("M3/M4");
-  await act(async () => m1m2.click());
+  await view.unmount();
+});
+
+it("falls back to M1/M2 when the token has no line group", async () => {
+  mockActivations = [];
+  const view = await renderDashboard("test");
   expect(
-    container.querySelector('[data-testid="line-group"]')?.textContent,
+    view.container.querySelector('[data-testid="line-group"]')?.textContent,
   ).toBe("M1/M2");
-  await act(async () => root.unmount());
-  container.remove();
+  await view.unmount();
 });
 
 it("adds and clears test notifications on both buttons", async () => {
+  mockActivations = [{ lineGroup: "M1_M2" }];
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const container = document.createElement("div");
   const root = createRoot(container);
@@ -192,17 +184,10 @@ it("shows Status only while a scenario is active, Beskeder also without one", as
   await view.unmount();
 });
 
-it("offers Beskeder only on the operator's own line group", async () => {
+it("shows Status only for an active scenario in the own line group", async () => {
   mockActivations = [{ lineGroup: "M3_M4" }];
   const view = await renderDashboard(tokenFor("M1_M2"));
   expect(view.popups()).toBe("messages");
-  const [, m3m4] = view.container.querySelectorAll<HTMLButtonElement>(
-    ".operator-line-switcher button",
-  );
-  await act(async () => m3m4.click());
-  // Status follows the selected line group; the messages API is scoped to the
-  // token's own group, so Beskeder stays hidden.
-  expect(view.popups()).toBe("status");
   await view.unmount();
 });
 
@@ -211,15 +196,9 @@ it("clears the Beskeder sessionStorage when the own scenario stands down", async
   const token = `h.${btoa(JSON.stringify({ lineGroup: "M1_M2", userId: 1 }))}.s`;
   const view = await renderDashboard(token);
   sessionStorage.setItem("metro-station-messages:1:7", "{}");
-  // Switching to the other line group hides Beskeder but keeps the session.
-  const [, m3m4] = view.container.querySelectorAll<HTMLButtonElement>(
-    ".operator-line-switcher button",
-  );
-  await act(async () => m3m4.click());
-  expect(sessionStorage.getItem("metro-station-messages:1:7")).not.toBeNull();
   mockActivations = [];
   await view.render();
-  expect(view.popups()).toBe("none");
+  expect(view.popups()).toBe("messages");
   expect(sessionStorage.getItem("metro-station-messages:1:7")).toBeNull();
   await view.unmount();
 });
@@ -248,13 +227,9 @@ it("opens Beskeder with a drafted global chat message when a scenario starts", a
   await view.unmount();
 });
 
-it("does not draft a message when Beskeder is hidden for the line group", async () => {
+it("does not draft a message when Beskeder is hidden", async () => {
   mockActivations = [];
-  const view = await renderDashboard(tokenFor("M1_M2"));
-  const [, m3m4] = view.container.querySelectorAll<HTMLButtonElement>(
-    ".operator-line-switcher button",
-  );
-  await act(async () => m3m4.click());
+  const view = await renderDashboard("test");
   await act(async () =>
     view.container
       .querySelector<HTMLElement>('[data-testid="activate"]')!
