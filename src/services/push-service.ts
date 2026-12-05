@@ -11,10 +11,11 @@ import {
 } from "firebase-admin/messaging";
 import type { LineGroup } from "../../shared/auth/line-groups.js";
 import {
+  ANNOUNCEMENT_CHANNEL_ID,
   SCENARIO_END_CHANNEL_ID,
   SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
-} from "../../shared/push-channels.js";
+} from "…/push-channels";
 import { authSessionRepository } from "../repositories/auth-session-repository.js";
 import { findScenario } from "../repositories/scenario-repository.js";
 
@@ -90,6 +91,23 @@ export function stationMessage(
   };
 }
 
+// Like a station chat push, it carries no message text: a lock screen shows
+// only that there is a new announcement, and the app shows the rest.
+export function announcementMessage(tokens: string[]): MulticastMessage {
+  return {
+    tokens,
+    notification: {
+      title: "Global chat",
+      body: "Ny meddelelse fra kontrolrummet til alle stewards",
+    },
+    android: {
+      priority: "high",
+      ttl: TTL_MS,
+      notification: { channelId: ANNOUNCEMENT_CHANNEL_ID },
+    },
+  };
+}
+
 let warnedNoCredentials = false;
 
 // Without credentials (tests, local development) nothing is sent.
@@ -151,6 +169,22 @@ async function sendScenarioChange(
     console.error("Push notification failed:", error);
   }
 }
+// Every logged-in steward of the line group, with or without an active scenario.
+export async function notifyAnnouncement(lineGroup: LineGroup): Promise<void> {
+  try {
+    const app = firebase();
+    if (!app) return;
+    const tokens = await authSessionRepository.findStewardPushTokens(lineGroup);
+    if (tokens.length === 0) return;
+    const result = await getMessaging(app).sendEachForMulticast(
+      announcementMessage(tokens),
+    );
+    await authSessionRepository.clearPushTokens(deadTokensIn(tokens, result));
+  } catch (error) {
+    console.error("Push notification failed:", error);
+  }
+}
+
 export async function notifyStationMessage(
   activationId: number,
   station: string,

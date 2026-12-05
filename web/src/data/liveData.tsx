@@ -13,7 +13,7 @@ import { useSocketState } from "../../../shared/socket/useSocketState";
 import type { Scenario } from "../../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../../shared/types/v1/scenario-state";
 import { fetchActiveActivations } from "../activations";
-import { userMessage } from "../get-json";
+import { logError, userMessage } from "../get-json";
 import {
   fetchScenario,
   fetchScenarios,
@@ -113,7 +113,7 @@ export function LiveDataProvider({
         setActivationsError(null);
       } catch (e) {
         if (controller.signal.aborted || mine !== latest) return;
-        console.error(e);
+        logError(e);
         setActivationsError(userMessage(e));
       } finally {
         if (mine === latest) setIsLoading(false);
@@ -121,7 +121,8 @@ export function LiveDataProvider({
     }
     socket.on("connect", load);
     socket.on("activations-changed", load);
-    load();
+    // load catches its own errors, so the promise never rejects.
+    void load();
     return () => {
       controller.abort();
       socket.off("connect", load);
@@ -148,7 +149,7 @@ export function LiveDataProvider({
       },
       (e: unknown) => {
         if (controller.signal.aborted) return;
-        console.error(e);
+        logError(e);
         setScenariosError(userMessage(e));
       },
     );

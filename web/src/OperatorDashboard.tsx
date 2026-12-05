@@ -7,10 +7,10 @@ import { LiveStatusBar } from "./components/LiveStatusBar";
 import { OperatorMessagePanel } from "./components/OperatorMessagePanel";
 import { mockStewardPositions } from "./local-settings";
 import { ActiveScenarioBanner } from "./ActiveScenarioBanner";
-import { OperatorLineSwitcher } from "./OperatorLineSwitcher";
 import { LINE_GROUP_LABELS } from "../../shared/auth/line-groups";
 import { useOperatorPopups } from "./useOperatorPopups";
 import { useTestNotifications } from "./useTestNotifications";
+import { scenarioStartDraft } from "./scenario-draft";
 
 // The control-room dashboard. App opens the socket. Each section is filled by
 // its own sub-issue of MET-A-011, so the dashboard keeps working until then.
@@ -24,10 +24,12 @@ export function OperatorDashboard({
   // The map and requirements preview share the selected scenario.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { counts: testNotifications, clearStatus } = useTestNotifications();
+  // Suggested global chat text after a scenario starts, until it is sent.
+  // Closing Beskeder keeps it, with the operator's edits, for when it reopens.
+  const [chatDraft, setChatDraft] = useState<string | null>(null);
   const {
     ownLineGroup,
     lineGroup,
-    setLineGroup,
     showStatus,
     showMessages,
     openPopup,
@@ -38,7 +40,9 @@ export function OperatorDashboard({
       <TopBar
         center={<ActiveScenarioBanner />}
         beforeName={
-          <OperatorLineSwitcher lineGroup={lineGroup} onChange={setLineGroup} />
+          <span className="operator-avatar" aria-hidden="true">
+            OP
+          </span>
         }
         name={
           ownLineGroup
@@ -52,6 +56,11 @@ export function OperatorDashboard({
         selectedId={selectedId}
         lineGroup={lineGroup}
         onSelect={setSelectedId}
+        onActivated={(_scenarioId, name) => {
+          if (!showMessages) return;
+          setChatDraft(scenarioStartDraft(name));
+          setOpenPopup("messages");
+        }}
         statusBar={<LiveStatusBar />}
         statusPopup={
           showStatus && (
@@ -72,6 +81,8 @@ export function OperatorDashboard({
               token={token}
               lineGroup={ownLineGroup}
               testNotificationCount={testNotifications?.messages}
+              chatDraft={chatDraft}
+              onChatDraftSent={() => setChatDraft(null)}
             />
           )
         }

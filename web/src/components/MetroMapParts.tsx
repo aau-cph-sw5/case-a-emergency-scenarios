@@ -155,6 +155,57 @@ function LegendEntry({ label, color }: { label: string; color: string }) {
   );
 }
 
+function operationText(trains?: number, headway?: number): string {
+  return [
+    trains === undefined ? "" : `${trains} tog`,
+    headway === undefined ? "" : `${headway} sekunder headway`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// One row per running destination ID: route code, DID, the maximum number of
+// trains and, for M1/M2, the headway (#508).
+export function DriftTable({
+  rows,
+}: {
+  rows: {
+    did: string;
+    color: string;
+    routeCode?: string;
+    trains?: number;
+    headway?: number;
+  }[];
+}) {
+  return (
+    <View
+      accessibilityLabel="Drift"
+      style={{
+        marginLeft: spacing.s8,
+        flexDirection: "column",
+        gap: spacing.s6,
+      }}
+    >
+      <Text style={[text.small, { fontWeight: "700" }]}>Drift</Text>
+      {rows.map((row) => (
+        <View
+          key={row.did}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
+        >
+          <View style={{ ...legendSwatch, backgroundColor: row.color }} />
+          <Text style={[text.small, { minWidth: 64 }]}>
+            {row.routeCode ?? ""}
+          </Text>
+          <Text style={[text.small, { minWidth: 72 }]}>DID {row.did}</Text>
+          <Text style={text.small}>
+            {operationText(row.trains, row.headway)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // The colour switch is drawn in the legend row above the map when the
 // dashboard offers that slot.
 function inSlot(node: ReactNode, slot: HTMLElement | null) {

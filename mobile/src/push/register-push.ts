@@ -3,6 +3,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 import { REQUEST_TIMEOUT_MS } from "../../../shared/http";
 import {
+  ANNOUNCEMENT_CHANNEL_ID,
   SCENARIO_END_CHANNEL_ID,
   SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
@@ -39,6 +40,10 @@ export async function registerPush(
   await createScenarioChannels();
   await Notifications.setNotificationChannelAsync(STATION_CHANNEL_ID, {
     name: "Stationsbeskeder",
+    importance: Notifications.AndroidImportance.HIGH,
+  });
+  await Notifications.setNotificationChannelAsync(ANNOUNCEMENT_CHANNEL_ID, {
+    name: "Global chat",
     importance: Notifications.AndroidImportance.HIGH,
   });
   // Metro's device management grants this centrally, so stewards are not asked

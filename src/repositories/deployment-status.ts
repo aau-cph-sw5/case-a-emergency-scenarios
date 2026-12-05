@@ -32,6 +32,9 @@ function free(station: string): Deployment {
 // checked-out deployment keeps its staff, so the control room sees who was
 // there. A steward takes their own deployment at the station, or a free or
 // checked-out one, or gets an extra one when every deployment there is taken.
+// Whether a station has room is decided before a report is stored (#507), so
+// an extra one here is either within the station's required staffing or from
+// a report stored before the limit.
 export function applyReport(
   deployments: Deployment[],
   report: DeploymentReport,

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import "./StationSelect.css";
 
 export function StationSelect({
@@ -19,6 +19,7 @@ export function StationSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const listId = useId();
   const visible = stations.filter((station) =>
     station
@@ -37,18 +38,25 @@ export function StationSelect({
     triggerRef.current?.focus();
   }
 
+  // Opening the menu moves focus to the search field, so typing filters at once.
+  useEffect(() => {
+    if (open) searchRef.current?.focus();
+  }, [open]);
+
+  // On the trigger, the search field and the options, which take focus.
+  function closeOnEscape(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      close();
+      triggerRef.current?.focus();
+    }
+  }
+
   return (
     <div
       className="admin-station-select"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) close();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.preventDefault();
-          close();
-          triggerRef.current?.focus();
-        }
       }}
     >
       <span className="admin-station-label">{label}</span>
@@ -65,6 +73,7 @@ export function StationSelect({
           if (open) event.preventDefault();
         }}
         onClick={() => (open ? close() : setOpen(true))}
+        onKeyDown={closeOnEscape}
       >
         <span
           className={
@@ -83,11 +92,12 @@ export function StationSelect({
           aria-label={`${label}: vælg station`}
         >
           <input
-            autoFocus
+            ref={searchRef}
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {
+              closeOnEscape(event);
               if (event.key === "Enter") {
                 event.preventDefault();
                 if (visible[0]) select(visible[0]);
@@ -108,6 +118,7 @@ export function StationSelect({
                   aria-pressed={station === value}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => select(station)}
+                  onKeyDown={closeOnEscape}
                 >
                   <span className="admin-station-dot" aria-hidden="true" />
                   {station}

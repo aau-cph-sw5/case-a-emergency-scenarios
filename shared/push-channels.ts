@@ -4,3 +4,4 @@
 export const SCENARIO_START_CHANNEL_ID = "scenario-start";
 export const SCENARIO_END_CHANNEL_ID = "scenario-end";
 export const STATION_CHANNEL_ID = "station-messages";
+export const ANNOUNCEMENT_CHANNEL_ID = "announcements";

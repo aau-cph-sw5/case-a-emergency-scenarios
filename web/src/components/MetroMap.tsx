@@ -26,7 +26,13 @@ import {
   routeColorMap,
   type ColourBy,
 } from "./metroMapModel";
-import { Legend, MapAlerts, ScenarioBanner, ZoomToggle } from "./MetroMapParts";
+import {
+  DriftTable,
+  Legend,
+  MapAlerts,
+  ScenarioBanner,
+  ZoomToggle,
+} from "./MetroMapParts";
 import { ZoomFrame } from "./ZoomFrame";
 
 export { closedStretchLine };
@@ -241,6 +247,17 @@ function MapBody({
             routeColors,
             colourBy,
           )}
+        />
+      )}
+      {scenarioId !== null && running.length > 0 && (
+        <DriftTable
+          rows={running.map((line) => ({
+            did: line.name,
+            color: routeColors[line.name],
+            routeCode: lines.routeCodes[line.name],
+            trains: lines.trainCounts[line.name],
+            headway: lines.headways[line.name],
+          }))}
         />
       )}
     </View>

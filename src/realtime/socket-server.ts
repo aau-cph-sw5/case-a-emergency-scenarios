@@ -84,8 +84,10 @@ export function attachSocketHandlers(io: Server) {
   io.on("connection", (socket) => {
     const user = socket.data.user as AuthUser;
     const { userId, role } = user;
-    socket.join(userRoom(userId));
-    socket.join(sessionRoom(user));
+    // The in-memory adapter joins at once. join only returns a promise with an
+    // adapter such as Redis, so there is nothing to wait for here.
+    void socket.join(userRoom(userId));
+    void socket.join(sessionRoom(user));
     socket.on("disconnect", (reason) => {
       console.log("Socket disconnected:", socket.id, reason);
     });

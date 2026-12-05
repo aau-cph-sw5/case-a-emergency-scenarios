@@ -64,6 +64,9 @@ export function buildMapLines(
         lines: scenarioId === null ? groupNetwork : [],
         closedLine: null,
         missingRoutes: false,
+        trainCounts: {},
+        headways: {},
+        routeCodes: {},
       };
   const running = result.lines;
   const closedLine = result.closedLine;
@@ -80,6 +83,10 @@ export function buildMapLines(
     groupLines: [...idle, ...drawn],
     mutedStations: mutedStationsOf(idle, drawn),
     missingRoutes: result.missingRoutes,
+    // Per destination ID, for the Drift table under the legend (#508).
+    trainCounts: result.trainCounts,
+    headways: result.headways,
+    routeCodes: result.routeCodes,
   };
 }
 

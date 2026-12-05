@@ -2,11 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import {
+  ANNOUNCEMENT_CHANNEL_ID,
   SCENARIO_END_CHANNEL_ID,
   SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
 } from "../../shared/push-channels.js";
 import {
+  announcementMessage,
   inLineGroupOrder,
   scenarioMessage,
   stationMessage,
@@ -15,6 +17,26 @@ import {
 } from "../../src/services/push-service.js";
 import type { BatchResponse } from "firebase-admin/messaging";
 import { authSessionRepository } from "../../src/repositories/auth-session-repository.js";
+
+test("a global chat push goes on its own channel, is never collapsed and expires after an hour", () => {
+  const message = announcementMessage(["a", "b"]);
+
+  assert.deepEqual(message.tokens, ["a", "b"]);
+  assert.equal(message.android?.collapseKey, undefined);
+  assert.equal(message.android?.ttl, 60 * 60 * 1000);
+  assert.equal(message.android?.priority, "high");
+  assert.equal(
+    message.android?.notification?.channelId,
+    ANNOUNCEMENT_CHANNEL_ID,
+  );
+});
+
+test("a global chat push carries no message text", () => {
+  assert.deepEqual(announcementMessage(["token"]).notification, {
+    title: "Global chat",
+    body: "Ny meddelelse fra kontrolrummet til alle stewards",
+  });
+});
 
 // ADR 0014: what a phone offline at send time gets
 test("a scenario push replaces an older one for the same line group and expires after an hour", () => {
