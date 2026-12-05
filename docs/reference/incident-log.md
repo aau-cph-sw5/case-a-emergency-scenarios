@@ -118,6 +118,10 @@ Don't insert into `incident_events` directly, and don't import
 To read the events of one activation in order, use
 `listIncidentEvents(db, activationId)`.
 
+Analysts read an incident through `GET /api/v1/activations/{activationId}/events`
+(MET-A-024), which calls `getIncidentTimeline(activationId)`. The timeline
+is every event with the activation's id.
+
 ## Schema v1
 
 | Column | Type | Set by | Meaning |
@@ -164,7 +168,7 @@ version.
 | `POSITION_REPORTED` | 3 | `position-report` | `stationId`, `taskDone`, `event` (`EN_ROUTE`, `ARRIVED`, `CANCELLED` or `CHECKED_OUT`, as stored with the report, MET-A-015) | `savePositionReport` in `src/services/position-report-service.ts` |
 | `STATION_MESSAGE_WRITTEN` | 1 | `station-message` | `station`, `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/services/station-message-service.ts` via `appendSystemEvent` (`SYSTEM` actor `"station-thread"` so no steward identity is logged) |
 | `STATION_MESSAGE_WRITTEN` | 2 | `station-message` | `station`, `sender` (`STATION` or `CONTROL_ROOM`), `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/services/station-message-service.ts` via `appendSystemEvent` |
-| `ANNOUNCEMENT_SENT` | 1 | `announcement` | `text`, `writtenAt`, `receivedAt` (MET-A-032). No `activationId`: a global chat announcement belongs to the line group, which is in `line` | `createAnnouncement` in `src/services/announcement-service.ts` via `appendEvent` (the operator is the `USER` actor) |
+| `ANNOUNCEMENT_SENT` | 1 | `announcement` | `text`, `writtenAt`, `receivedAt` (MET-A-032). A global chat announcement belongs to the line group, which is in `line`. `activationId` is the line group's active activation when it was sent, so it appears in that incident's timeline, and is empty outside a scenario. Announcements written before 9.2.0 have no `activationId` | `createAnnouncement` in `src/services/announcement-service.ts` via `appendEvent` (the operator is the `USER` actor) |
 
 ## Payload rules
 

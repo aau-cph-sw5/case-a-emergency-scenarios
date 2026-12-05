@@ -24,6 +24,16 @@ export function getDatabase(): ReturnType<typeof postgres> {
   return sql;
 }
 
+// BIGINT columns arrive as strings. Converts one to a number, and refuses a
+// value a JavaScript number can't hold exactly instead of rounding it.
+export function bigintToNumber(value: string): number {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number)) {
+    throw new RangeError(`BIGINT ${value} is too large for a number`);
+  }
+  return number;
+}
+
 // Either the shared connection or a transaction from sql.begin(). Functions that
 // write take this, so the caller decides which transaction the write belongs to.
 export type Db = postgres.Sql | postgres.TransactionSql;

@@ -1,4 +1,5 @@
-import type { Db } from "../db/client.js";
+import { bigintToNumber, getDatabase, type Db } from "../db/client.js";
+import { activationExists } from "../repositories/activation-repository.js";
 import {
   insertEvent,
   listEventsForActivation,
@@ -6,6 +7,7 @@ import {
   type IncidentEvent,
 } from "../repositories/incident-event-repository.js";
 import type { AuthUser } from "./auth-service.js";
+import type { IncidentEvents } from "../../shared/types/v1/incident-events.js";
 
 // What a feature passes in. There's no actor, id, sequence or time here:
 // the actor comes from the verified token, and the rest from the database.
@@ -46,6 +48,23 @@ export function listIncidentEvents(
   activationId: string,
 ): Promise<IncidentEvent[]> {
   return listEventsForActivation(db, activationId);
+}
+
+// The timeline an analyst reads for one activation (MET-A-024), in the shape
+// of incident-events.schema.json. Undefined when the activation doesn't exist.
+export async function getIncidentTimeline(
+  activationId: number,
+  db: Db = getDatabase(),
+): Promise<IncidentEvents | undefined> {
+  if (!(await activationExists(activationId, db))) return undefined;
+  const events = await listEventsForActivation(db, String(activationId));
+  return events.map((event) => ({
+    ...event,
+    activationId: String(activationId),
+    sequence: bigintToNumber(event.sequence),
+    serverTime: event.serverTime.toISOString(),
+    clientTime: event.clientTime?.toISOString() ?? null,
+  }));
 }
 
 // Writes a system-attributed event when no individual user actor should be recorded.

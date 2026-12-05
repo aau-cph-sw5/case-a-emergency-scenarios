@@ -1,0 +1,65 @@
+{
+  "$id": "incident-events.schema.json",
+  "title": "Incident Events",
+  "description": "The timeline of one activation, ordered by sequence (MET-A-024): every event written with the activation's id.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "sequence",
+      "type",
+      "schemaVersion",
+      "actorType",
+      "actorId",
+      "actorRole",
+      "subjectType",
+      "subjectId",
+      "activationId",
+      "line",
+      "payload",
+      "serverTime",
+      "clientTime"
+    ],
+    "properties": {
+      "id": { "type": "string", "format": "uuid" },
+      "sequence": {
+        "type": "integer",
+        "description": "Order in which the server stored the events. Order by this, not by time."
+      },
+      "type": {
+        "type": "string",
+        "description": "What happened, e.g. SCENARIO_ACTIVATED. See docs/reference/incident-log.md."
+      },
+      "schemaVersion": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Version of this type's payload shape. Check it before reading payload."
+      },
+      "actorType": { "type": "string", "enum": ["USER", "SYSTEM"] },
+      "actorId": {
+        "type": "string",
+        "description": "The numeric user id for USER, a fixed name such as station-thread for SYSTEM. Never a person's name."
+      },
+      "actorRole": { "type": ["string", "null"] },
+      "subjectType": { "type": "string" },
+      "subjectId": { "type": "string" },
+      "activationId": {
+        "type": "string",
+        "description": "The activation the event belongs to. Always the requested activation."
+      },
+      "line": { "type": ["string", "null"] },
+      "payload": { "type": "object" },
+      "serverTime": {
+        "type": "string",
+        "format": "date-time",
+        "description": "When the server stored the event, from the database clock, in UTC."
+      },
+      "clientTime": {
+        "type": ["string", "null"],
+        "format": "date-time",
+        "description": "The device's own time, if it sent one. A report queued offline has a clientTime well before its serverTime."
+      }
+    }
+  }
+}
