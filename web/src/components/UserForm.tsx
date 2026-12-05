@@ -141,10 +141,10 @@ export function UserForm({
       )}
       {shownError && <p role="alert">{shownError}</p>}
       <div className="user-form-actions">
-        <button type="submit" disabled={saving}>
+        <button className="admin-primary" type="submit" disabled={saving}>
           {editing ? "Gem ændringer" : "Opret bruger"}
         </button>
-        <button type="button" onClick={onCancel}>
+        <button className="admin-secondary" type="button" onClick={onCancel}>
           Annullér
         </button>
       </div>
