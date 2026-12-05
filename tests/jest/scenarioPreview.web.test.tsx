@@ -13,6 +13,7 @@ import { LiveDataContext, type LiveData } from "../../web/src/data/liveData";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state";
 import { postJson } from "../../web/src/get-json";
+import { deferred } from "../helpers/deferred";
 
 jest.mock("../../web/src/components/OperatorSections.css", () => ({}));
 jest.mock("../../web/src/components/MetroMap", () => ({
@@ -133,14 +134,6 @@ async function finishSwitchAnimation() {
     Object.assign(event, { animationName: "scenario-picker-out" });
     container.querySelector(".scenario-picker")!.dispatchEvent(event);
   });
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
-  return { promise, resolve };
 }
 
 beforeEach(() => {
