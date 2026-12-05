@@ -17,7 +17,7 @@ export type UserFormValues = {
 };
 
 // The same rule as user-create.schema.json and user-update.schema.json.
-const MIN_PASSWORD_LENGTH = 12;
+const MIN_PASSWORD_LENGTH = 8;
 
 function invalidReason(values: UserFormValues, creating: boolean) {
   if (creating && values.username.trim() === "") {

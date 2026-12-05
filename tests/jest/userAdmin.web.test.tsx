@@ -216,7 +216,7 @@ describe("the Brugere page (MET-A-030)", () => {
     expect(container.querySelector("form")).toBeNull();
   });
 
-  it("asks in Danish for a username and a password of 12 characters with a digit", async () => {
+  it("asks in Danish for a username and a password of 8 characters with a digit", async () => {
     await mount();
     await click("Ny bruger");
     await click("Opret bruger");
@@ -226,9 +226,9 @@ describe("the Brugere page (MET-A-030)", () => {
     await click("Opret bruger");
     expect(formAlert()).toBe("Udfyld adgangskoden.");
 
-    await type("Adgangskode", "abcdefghij1");
+    await type("Adgangskode", "abcdef1");
     await click("Opret bruger");
-    expect(formAlert()).toBe("Adgangskoden skal være mindst 12 tegn.");
+    expect(formAlert()).toBe("Adgangskoden skal være mindst 8 tegn.");
 
     await type("Adgangskode", "a-long-password");
     await click("Opret bruger");
@@ -241,14 +241,14 @@ describe("the Brugere page (MET-A-030)", () => {
     await mount();
     await click("Ny bruger");
     await type("Brugernavn", "new-steward");
-    await type("Adgangskode", "a-long-password-1");
+    await type("Adgangskode", "abcdefg1");
     await choose("Rolle", "STEWARD");
     await choose("Linjegruppe", "M3_M4");
     await click("Opret bruger");
 
     expect(sentBody("POST")).toEqual({
       username: "new-steward",
-      password: "a-long-password-1",
+      password: "abcdefg1",
       role: "STEWARD",
       lineGroup: "M3_M4",
     });
@@ -306,7 +306,7 @@ describe("the Brugere page (MET-A-030)", () => {
     await editRow(1);
     await type("Adgangskode", "short1");
     await click("Gem ændringer");
-    expect(formAlert()).toBe("Adgangskoden skal være mindst 12 tegn.");
+    expect(formAlert()).toBe("Adgangskoden skal være mindst 8 tegn.");
 
     await type("Adgangskode", "a-new-password");
     await click("Gem ændringer");
