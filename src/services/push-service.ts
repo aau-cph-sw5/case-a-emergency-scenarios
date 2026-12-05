@@ -15,7 +15,7 @@ import {
   SCENARIO_END_CHANNEL_ID,
   SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
-} from "…/push-channels";
+} from "../../shared/push-channels.js";
 import { authSessionRepository } from "../repositories/auth-session-repository.js";
 import { findScenario } from "../repositories/scenario-repository.js";
 
