@@ -299,9 +299,9 @@ test("a body that does not match the contract is refused", async () => {
       "POST",
       "/api/v1/users",
       {
-        // 11 characters with a digit: one short of the minimum.
-        username: `${CREATED}-eleven`,
-        password: "abcdefghij1",
+        // 7 characters with a digit: one short of the minimum.
+        username: `${CREATED}-seven`,
+        password: "abcdef1",
         role: "OPERATOR",
         lineGroup: "M1_M2",
       },
@@ -329,7 +329,7 @@ test("a body that does not match the contract is refused", async () => {
     ["PATCH", `/api/v1/users/${adminId}`, {}],
     ["PATCH", `/api/v1/users/${adminId}`, { username: "renamed" }],
     // An edit may not set a weaker password than creating an account.
-    ["PATCH", `/api/v1/users/${adminId}`, { password: "abcdefghij1" }],
+    ["PATCH", `/api/v1/users/${adminId}`, { password: "abcdef1" }],
     ["PATCH", `/api/v1/users/${adminId}`, { password: "a-long-password" }],
   ] as const) {
     const response = await request(method, path, token, body);

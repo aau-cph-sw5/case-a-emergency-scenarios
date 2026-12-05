@@ -216,7 +216,7 @@ describe("the Brugere page (MET-A-030)", () => {
     expect(container.querySelector("form")).toBeNull();
   });
 
-  it("asks in Danish for a username and a password of 12 characters with a digit", async () => {
+  it("asks in Danish for a username and a password of 8 characters with a digit", async () => {
     await mount();
     await click("Ny bruger");
     await click("Opret bruger");
@@ -226,9 +226,9 @@ describe("the Brugere page (MET-A-030)", () => {
     await click("Opret bruger");
     expect(formAlert()).toBe("Udfyld adgangskoden.");
 
-    await type("Adgangskode", "abcdefghij1");
+    await type("Adgangskode", "abcdef1");
     await click("Opret bruger");
-    expect(formAlert()).toBe("Adgangskoden skal være mindst 12 tegn.");
+    expect(formAlert()).toBe("Adgangskoden skal være mindst 8 tegn.");
 
     await type("Adgangskode", "a-long-password");
     await click("Opret bruger");
@@ -236,19 +236,49 @@ describe("the Brugere page (MET-A-030)", () => {
     // Nothing is sent until the fields are valid.
     expect(requests("POST")).toHaveLength(0);
   });
+  it("shows the updated password requirements when the server rejects a user", async () => {
+    const normalFetch = fetchMock.getMockImplementation()!;
+
+    fetchMock.mockImplementation(async (path, init) =>
+      init?.method === "POST"
+        ? response(
+            {
+              error: {
+                code: "E0006",
+                message: "Invalid request body",
+              },
+            },
+            400,
+          )
+        : normalFetch(path, init),
+    );
+
+    await mount();
+    await click("Ny bruger");
+    await type("Brugernavn", "new-steward");
+    await type("Adgangskode", "abcdefg1");
+    await click("Opret bruger");
+
+    expect(requests("POST")).toHaveLength(1);
+    expect(formAlert()).toBe(
+      "Udfyld alle felter. Adgangskoden skal være mindst 8 tegn og indeholde mindst ét tal.",
+    );
+    expect(formHeading()).toBe("Opret bruger");
+    expect(field<HTMLInputElement>("Brugernavn").value).toBe("new-steward");
+  });
 
   it("creates a user, closes the form and shows the user in the list", async () => {
     await mount();
     await click("Ny bruger");
     await type("Brugernavn", "new-steward");
-    await type("Adgangskode", "a-long-password-1");
+    await type("Adgangskode", "abcdefg1");
     await choose("Rolle", "STEWARD");
     await choose("Linjegruppe", "M3_M4");
     await click("Opret bruger");
 
     expect(sentBody("POST")).toEqual({
       username: "new-steward",
-      password: "a-long-password-1",
+      password: "abcdefg1",
       role: "STEWARD",
       lineGroup: "M3_M4",
     });
@@ -306,7 +336,7 @@ describe("the Brugere page (MET-A-030)", () => {
     await editRow(1);
     await type("Adgangskode", "short1");
     await click("Gem ændringer");
-    expect(formAlert()).toBe("Adgangskoden skal være mindst 12 tegn.");
+    expect(formAlert()).toBe("Adgangskoden skal være mindst 8 tegn.");
 
     await type("Adgangskode", "a-new-password");
     await click("Gem ændringer");
@@ -314,6 +344,35 @@ describe("the Brugere page (MET-A-030)", () => {
     expect(requests("PATCH")).toHaveLength(0);
   });
 
+  it("allows an admin to change a password to exactly 8 characters", async () => {
+    await mount();
+    await editRow(1);
+
+    await type("Adgangskode", "abcdefg1");
+    await click("Gem ændringer");
+
+    expect(requests("PATCH")).toHaveLength(1);
+    expect(requests("PATCH")[0][0]).toBe("/api/v1/users/2");
+    expect(sentBody("PATCH")).toEqual({
+      password: "abcdefg1",
+    });
+    expect(status()).toBe("operator er gemt.");
+    expect(container.querySelector("form")).toBeNull();
+  });
+
+  it("uses the same minimum password length when creating and editing users", async () => {
+    await mount();
+    await click("Ny bruger");
+
+    expect(field<HTMLInputElement>("Adgangskode").minLength).toBe(8);
+    expect(field<HTMLInputElement>("Adgangskode").required).toBe(true);
+
+    await click("Annullér");
+    await editRow(1);
+
+    expect(field<HTMLInputElement>("Adgangskode").minLength).toBe(8);
+    expect(field<HTMLInputElement>("Adgangskode").required).toBe(false);
+  });
   it("sends only the changed fields, closes the form and shows the saved values", async () => {
     await mount();
     await editRow(1);

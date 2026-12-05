@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 9.1.0 - 2026-12-05
+## 9.2.0 - 2026-12-05
 
 Additive. Administrators can retrieve account and scenario audit entries with
 `GET /api/v1/admin/logs` (MET-A-030, #349). Successful creations, edits and
@@ -8,6 +8,14 @@ changes to a scenario's selected version write an entry in the same transaction
 as the change. Each entry contains an action, actor, timestamp and target ID.
 The endpoint returns up to 100 entries per page and accepts `beforeId` to
 retrieve older entries.
+
+## 9.1.0 - 2026-12-05
+
+Additive. Reduce the minimum password length for user creation and password updates from 12 to 8 characters (MET-A-030, #552).
+
+- `password` in `user-create.schema.json` and `user-update.schema.json` now requires at least 8 characters instead of 12. The requirement of at least one digit remains unchanged.
+- `POST /api/v1/users` and `PATCH /api/v1/users/{userId}` accept passwords that meet the new requirement. Invalid passwords still get 400 `E0006`.
+- `info.version` in `openapi.yaml` is now 9.1.0.
 
 ## 9.0.0 - 2026-12-05
 
