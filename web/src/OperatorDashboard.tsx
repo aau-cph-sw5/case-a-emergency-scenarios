@@ -7,7 +7,6 @@ import { LiveStatusBar } from "./components/LiveStatusBar";
 import { OperatorMessagePanel } from "./components/OperatorMessagePanel";
 import { mockStewardPositions } from "./local-settings";
 import { ActiveScenarioBanner } from "./ActiveScenarioBanner";
-import { OperatorLineSwitcher } from "./OperatorLineSwitcher";
 import { LINE_GROUP_LABELS } from "../../shared/auth/line-groups";
 import { useOperatorPopups } from "./useOperatorPopups";
 import { useTestNotifications } from "./useTestNotifications";
@@ -31,7 +30,6 @@ export function OperatorDashboard({
   const {
     ownLineGroup,
     lineGroup,
-    setLineGroup,
     showStatus,
     showMessages,
     openPopup,
@@ -42,7 +40,9 @@ export function OperatorDashboard({
       <TopBar
         center={<ActiveScenarioBanner />}
         beforeName={
-          <OperatorLineSwitcher lineGroup={lineGroup} onChange={setLineGroup} />
+          <span className="operator-avatar" aria-hidden="true">
+            OP
+          </span>
         }
         name={
           ownLineGroup
