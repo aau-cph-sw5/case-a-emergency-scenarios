@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.19.0
+  version: 8.20.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -1354,6 +1354,50 @@ paths:
                 error:
                   code: "E0007"
                   message: "The request conflicts with the current state of the resource"
+
+  /api/v1/admin/logs:
+    get:
+      summary: List administration logs
+      description: >
+        Requires the ADMIN role (MET-A-030). Lists successful account and
+        scenario creations and edits in descending log ID order. Pass the last
+        entry's ID as beforeId to load the next page. Returns an empty array
+        when no entries match.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: beforeId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        "200":
+          description: The requested page of administration logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./administration-log-entry.schema.json"
+        "400":
+          description: An invalid page size or cursor (E0005)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
 
   /api/v1/users:
     get:

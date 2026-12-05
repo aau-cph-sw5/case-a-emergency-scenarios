@@ -9,6 +9,7 @@ import { getDatabase } from "../../src/db/client.js";
 import { attachSocketHandlers } from "../../src/realtime/socket-server.js";
 import { validate } from "../../src/validation/contract-validator.js";
 import { ERROR_CODES } from "../../shared/error-codes.js";
+import type { AdministrationLogEntry } from "../../shared/types/v1/administration-log-entry.js";
 import { seedTestUsers } from "../../scripts/seed-test-users.js";
 import { closeOwnerDatabase, getOwnerDatabase } from "./helpers.js";
 
@@ -181,6 +182,70 @@ test("the list has every account in the contract's shape, without passwords", as
     // user.schema.json allows no other fields, so a password hash fails it.
     assert.deepEqual(validate(user, "user.schema.json"), []);
   }
+});
+
+test("administration logs are admin-only and record successful account changes", async () => {
+  const path = "/api/v1/admin/logs";
+  assert.equal((await fetch(`${baseUrl}${path}`)).status, 401);
+  for (const token of [
+    await tokenFor(`${PREFIX}operator`, "operator123"),
+    await tokenFor(`${PREFIX}steward`, "steward123", "mobile"),
+    await tokenFor(`${PREFIX}analyst`, "analyst123"),
+  ]) {
+    assert.equal((await request("GET", path, token)).status, 403);
+  }
+
+  const token = await adminToken();
+  for (const query of [
+    "limit=101",
+    "limit=1&limit=2",
+    "beforeId=0",
+    "beforeId=2147483648",
+  ]) {
+    assert.equal((await request("GET", `${path}?${query}`, token)).status, 400);
+  }
+  assert.deepEqual(
+    await (await request("GET", `${path}?beforeId=1`, token)).json(),
+    [],
+  );
+  const { userId } = await createAccount(token, `${CREATED}-audit`);
+  const password = "audit-password-1";
+  assert.equal(
+    (await request("PATCH", `/api/v1/users/${userId}`, token, { password }))
+      .status,
+    200,
+  );
+  assert.equal(
+    (
+      await request("PATCH", `/api/v1/users/${adminId}`, token, {
+        role: "OPERATOR",
+      })
+    ).status,
+    409,
+  );
+
+  async function entry(
+    query: string,
+    action: AdministrationLogEntry["action"],
+  ) {
+    const response = await request("GET", `${path}?limit=1${query}`, token);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const body = await response.text();
+    assert.ok(!body.includes(password));
+    const logs = JSON.parse(body) as AdministrationLogEntry[];
+    assert.equal(logs.length, 1);
+    const [log] = logs;
+    assert.deepEqual(validate(log, "administration-log-entry.schema.json"), []);
+    assert.equal(log.action, action);
+    assert.equal(log.actorUserId, adminId);
+    assert.equal(log.actorUsername, `${PREFIX}admin`);
+    assert.equal(log.targetId, String(userId));
+    return log;
+  }
+
+  const edit = await entry("", "ACCOUNT_UPDATED");
+  await entry(`&beforeId=${edit.id}`, "ACCOUNT_CREATED");
 });
 
 test("an admin creates a user who can then sign in", async () => {

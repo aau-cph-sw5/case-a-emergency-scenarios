@@ -1,5 +1,14 @@
 # Scenario State Contract Changelog
 
+## 8.20.0
+
+Additive. Administrators can retrieve account and scenario audit entries with
+`GET /api/v1/admin/logs` (MET-A-030, #349). Successful creations, edits and
+changes to a scenario's selected version write an entry in the same transaction
+as the change. Each entry contains an action, actor, timestamp and target ID.
+The endpoint returns up to 100 entries per page and accepts `beforeId` to
+retrieve older entries.
+
 ## 8.19.0 - 2026-12-02
 
 Additive. Stations can no longer be overstaffed by accident (#507, #540). In the usability test of MET-A-027, two stewards could reserve a station that required one.
