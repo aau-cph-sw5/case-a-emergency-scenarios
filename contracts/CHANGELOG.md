@@ -4,9 +4,10 @@
 
 Additive. Analysts read the timeline of an incident (MET-A-024, #364).
 
-- New `GET /api/v1/activations/{activationId}/events`, for `ANALYST` only, in the shape of the new `incident-events.schema.json`. It returns the events written with the activation's id, and the announcements of its line group written between activation and stand-down, ordered by `sequence`. Each event has every column of the incident log, including `schemaVersion` and `clientTime`.
+- New `GET /api/v1/activations/{activationId}/events`, for `ANALYST` only, in the shape of the new `incident-events.schema.json`. It returns the events written with the activation's id, ordered by `sequence`. Each event has every column of the incident log, including `schemaVersion` and `clientTime`.
 - An activation without events answers 200 with an empty array. An unknown activation answers 404 `E0004`, and an id that is not a positive integer 400 `E0005`.
 - Analysts read activations in both line groups.
+- An announcement sent while the line group has an active scenario is now logged with that activation's id, so it is part of the timeline. Announcements are unchanged for stewards and operators.
 - `info.version` in `openapi.yaml` is now 9.2.0.
 
 ## 9.1.0 - 2026-12-05

@@ -60,28 +60,3 @@ export function listEventsForActivation(
     ORDER BY sequence
   `;
 }
-
-// The timeline of one activation: its own events, and the line group's
-// announcements, which have no activation id, written while it was active.
-export function listTimelineEvents(
-  db: Db,
-  activation: {
-    activationId: string;
-    lineGroup: string;
-    activatedAt: Date;
-    deactivatedAt: Date | null;
-  },
-): Promise<IncidentEvent[]> {
-  return db<IncidentEvent[]>`
-    SELECT * FROM incident_events
-    WHERE activation_id = ${activation.activationId}
-      OR (
-        activation_id IS NULL
-        AND line = ${activation.lineGroup}
-        AND server_time >= ${activation.activatedAt}
-        AND (${activation.deactivatedAt}::timestamptz IS NULL
-          OR server_time <= ${activation.deactivatedAt})
-      )
-    ORDER BY sequence
-  `;
-}

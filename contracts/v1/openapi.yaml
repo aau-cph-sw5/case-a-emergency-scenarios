@@ -1549,8 +1549,8 @@ paths:
       summary: Get the timeline of one activation
       description: >
         Requires the ANALYST role (MET-A-024). Returns the events written with
-        the activation's id, and the announcements of its line group written
-        between activation and stand-down, ordered by sequence. An activation
+        the activation's id, ordered by sequence. This includes the
+        announcements its line group sent while it was active. An activation
         without events answers an empty array. Analysts read activations in
         both line groups.
       security:

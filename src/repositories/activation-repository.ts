@@ -1,4 +1,4 @@
-import { getDatabase, type Db } from "../db/client.js";
+import { bigintToNumber, getDatabase, type Db } from "../db/client.js";
 import {
   deploymentsFromReports,
   type Deployment,
@@ -87,7 +87,7 @@ export async function listActivations(
     endedAt: row.deactivatedAt?.toISOString() ?? null,
     status: row.deactivatedAt ? "CLOSED" : "ACTIVE",
     actor: row.actor,
-    sequence: Number(row.sequence),
+    sequence: bigintToNumber(row.sequence),
     // Derived from the stored reports, so they survive a restart (MET-A-015).
     deployments: deploymentsFromReports(
       row.deployments,
@@ -143,40 +143,25 @@ export async function findActivation(
   return (await listActivations(undefined, db, id))[0];
 }
 
-// The line group and active period of one activation, read from the
-// activation itself, so an activation is found even when it has no events.
-export async function findActivationWindow(
+export async function activationExists(
   id: number,
   db: Db = getDatabase(),
-): Promise<
-  | {
-      activationId: number;
-      lineGroup: LineGroup;
-      activatedAt: Date;
-      deactivatedAt: Date | null;
-    }
-  | undefined
-> {
-  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return undefined;
-  const [row] = await db<
-    {
-      id: number;
-      lineGroup: LineGroup;
-      activatedAt: Date;
-      deactivatedAt: Date | null;
-    }[]
-  >`
-    SELECT id, line_group, activated_at, deactivated_at
-    FROM incident_activations WHERE id = ${id}
+): Promise<boolean> {
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return false;
+  const [row] = await db`SELECT 1 FROM incident_activations WHERE id = ${id}`;
+  return row !== undefined;
+}
+
+// The id of the line group's active activation, if a scenario is active.
+export async function findActiveActivationId(
+  lineGroup: LineGroup,
+  db: Db = getDatabase(),
+): Promise<number | undefined> {
+  const [row] = await db<{ id: number }[]>`
+    SELECT id FROM incident_activations
+    WHERE line_group = ${lineGroup} AND deactivated_at IS NULL
   `;
-  return (
-    row && {
-      activationId: row.id,
-      lineGroup: row.lineGroup,
-      activatedAt: row.activatedAt,
-      deactivatedAt: row.deactivatedAt,
-    }
-  );
+  return row?.id;
 }
 
 // The scenario shown for an activation must use the version captured at activation.

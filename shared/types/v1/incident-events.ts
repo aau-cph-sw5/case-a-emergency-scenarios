@@ -6,7 +6,7 @@
  */
 
 /**
- * The timeline of one activation, ordered by sequence (MET-A-024). It holds the events written with the activation's id, and the line group's announcements, which have no activation id, written between activation and stand-down.
+ * The timeline of one activation, ordered by sequence (MET-A-024): every event written with the activation's id.
  */
 export type IncidentEvents = {
   id: string;
@@ -31,9 +31,9 @@ export type IncidentEvents = {
   subjectType: string;
   subjectId: string;
   /**
-   * Null for an announcement, which belongs to the line group.
+   * The activation the event belongs to. Always the requested activation.
    */
-  activationId: string | null;
+  activationId: string;
   line: string | null;
   payload: {
     [k: string]: unknown;

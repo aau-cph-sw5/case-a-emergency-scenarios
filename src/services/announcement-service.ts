@@ -4,6 +4,10 @@ import type { Announcement } from "../../shared/types/v1/announcement.js";
 import type { AnnouncementRequest } from "../../shared/types/v1/announcement-request.js";
 import { getDatabase } from "../db/client.js";
 import {
+  findActiveActivationId,
+  lockActivationLifecycle,
+} from "../repositories/activation-repository.js";
+import {
   findAnnouncementByClientId,
   insertAnnouncement,
   listAnnouncements,
@@ -53,6 +57,12 @@ export async function createAnnouncement(
       writtenAt: new Date(request.writtenAt),
     });
 
+    // An announcement sent during a scenario belongs to that incident's
+    // timeline. The lock makes it see an activation or stand-down that is
+    // committing at the same moment.
+    await lockActivationLifecycle(tx);
+    const activationId = await findActiveActivationId(user.lineGroup, tx);
+
     // The announcement and its log event are in one transaction, so both
     // succeed or neither does.
     await appendEvent(tx, user, {
@@ -60,6 +70,8 @@ export async function createAnnouncement(
       schemaVersion: 1,
       subject: { type: "announcement", id: String(announcement.id) },
       line: user.lineGroup,
+      activationId:
+        activationId === undefined ? undefined : String(activationId),
       payload: {
         text: announcement.text,
         writtenAt: announcement.writtenAt,

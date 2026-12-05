@@ -1,7 +1,7 @@
 {
   "$id": "incident-events.schema.json",
   "title": "Incident Events",
-  "description": "The timeline of one activation, ordered by sequence (MET-A-024). It holds the events written with the activation's id, and the line group's announcements, which have no activation id, written between activation and stand-down.",
+  "description": "The timeline of one activation, ordered by sequence (MET-A-024): every event written with the activation's id.",
   "type": "array",
   "items": {
     "type": "object",
@@ -45,8 +45,8 @@
       "subjectType": { "type": "string" },
       "subjectId": { "type": "string" },
       "activationId": {
-        "type": ["string", "null"],
-        "description": "Null for an announcement, which belongs to the line group."
+        "type": "string",
+        "description": "The activation the event belongs to. Always the requested activation."
       },
       "line": { "type": ["string", "null"] },
       "payload": { "type": "object" },

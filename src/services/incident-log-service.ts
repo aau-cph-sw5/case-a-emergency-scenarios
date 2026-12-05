@@ -1,9 +1,8 @@
-import { getDatabase, type Db } from "../db/client.js";
-import { findActivationWindow } from "../repositories/activation-repository.js";
+import { bigintToNumber, getDatabase, type Db } from "../db/client.js";
+import { activationExists } from "../repositories/activation-repository.js";
 import {
   insertEvent,
   listEventsForActivation,
-  listTimelineEvents,
   type EventPayload,
   type IncidentEvent,
 } from "../repositories/incident-event-repository.js";
@@ -57,16 +56,12 @@ export async function getIncidentTimeline(
   activationId: number,
   db: Db = getDatabase(),
 ): Promise<IncidentEvents | undefined> {
-  const activation = await findActivationWindow(activationId, db);
-  if (!activation) return undefined;
-  const events = await listTimelineEvents(db, {
-    ...activation,
-    activationId: String(activation.activationId),
-  });
+  if (!(await activationExists(activationId, db))) return undefined;
+  const events = await listEventsForActivation(db, String(activationId));
   return events.map((event) => ({
     ...event,
-    // BIGINT arrives as a string. Sequences stay far below 2^53.
-    sequence: Number(event.sequence),
+    activationId: String(activationId),
+    sequence: bigintToNumber(event.sequence),
     serverTime: event.serverTime.toISOString(),
     clientTime: event.clientTime?.toISOString() ?? null,
   }));

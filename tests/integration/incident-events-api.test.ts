@@ -120,7 +120,7 @@ test("an analyst gets the activation's events and its announcements in sequence 
     ["SCENARIO_ACTIVATED", "ANNOUNCEMENT_SENT", "SCENARIO_STOOD_DOWN"],
   );
   assert.equal(events[1].payload.text, "Under hændelsen");
-  assert.equal(events[1].activationId, null);
+  assert.equal(events[1].activationId, String(activationId));
   assert.ok(events[1].clientTime, "an announcement keeps the device's time");
   const sequences = events.map((event) => event.sequence);
   assert.deepEqual(
