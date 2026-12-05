@@ -3,6 +3,7 @@ import type { UserCreate } from "../../shared/types/v1/user-create.js";
 import type { UserUpdate } from "../../shared/types/v1/user-update.js";
 import type { User } from "../../shared/types/v1/user.js";
 import { getDatabase } from "../db/client.js";
+import { insertAdministrationLog } from "../repositories/administration-log-repository.js";
 import { authSessionRepository } from "../repositories/auth-session-repository.js";
 import { userRepository } from "../repositories/user-repository.js";
 import type { AuthUser } from "./auth-service.js";
@@ -29,15 +30,28 @@ export function listUsers(): Promise<User[]> {
   return userRepository.listUsers();
 }
 
-export async function createUser(input: UserCreate): Promise<CreateUserResult> {
+export async function createUser(
+  admin: AuthUser,
+  input: UserCreate,
+): Promise<CreateUserResult> {
   const passwordHash = await bcrypt.hash(input.password, SALT_ROUNDS);
   try {
-    const user = await userRepository.createUser(
-      input.username,
-      passwordHash,
-      input.role,
-      input.lineGroup,
-    );
+    const user = await getDatabase().begin(async (tx) => {
+      const created = await userRepository.createUser(
+        input.username,
+        passwordHash,
+        input.role,
+        input.lineGroup,
+        tx,
+      );
+      await insertAdministrationLog(
+        tx,
+        "ACCOUNT_CREATED",
+        admin.userId,
+        String(created.userId),
+      );
+      return created;
+    });
     return { kind: "created", user };
   } catch (error) {
     if (isUniqueViolation(error)) return { kind: "username-taken" };
@@ -79,6 +93,12 @@ export async function updateUser(
     );
     if (updated) {
       await authSessionRepository.revokeAllSessionsForUser(userId, tx);
+      await insertAdministrationLog(
+        tx,
+        "ACCOUNT_UPDATED",
+        admin.userId,
+        String(updated.userId),
+      );
     }
     return updated;
   });

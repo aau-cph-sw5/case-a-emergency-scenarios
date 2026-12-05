@@ -30,7 +30,8 @@
   opacity: var(--operator-opacity-disabled);
 }
 
-.admin-dashboard :is(button, input, select, textarea, [tabindex]):focus-visible {
+.admin-dashboard
+  :is(button, input, select, textarea, [tabindex]):focus-visible {
   outline: var(--operator-focus-width) solid var(--operator-focus);
   outline-offset: var(--operator-focus-width);
 }
@@ -854,7 +855,7 @@
 }
 .admin-home-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 16px;
 }
 .admin-home-card {
@@ -1140,4 +1141,74 @@
   background: var(--operator-ink);
   border-color: var(--operator-ink);
   color: var(--operator-white);
+}
+
+.administration-log {
+  min-width: 0;
+  font-size: var(--operator-text-14);
+}
+
+.administration-log h1 {
+  margin: 0 0 1rem;
+  font-size: var(--operator-text-24);
+  line-height: 1.25;
+}
+
+.administration-log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.administration-log-filters label {
+  display: grid;
+  flex: 1 1 11rem;
+  max-width: min(100%, 13rem);
+  gap: 0.4rem;
+  font-weight: var(--operator-weight-bold);
+}
+
+.administration-log-filters :is(select, input) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--operator-muted);
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-white);
+  color: var(--operator-ink);
+  font: inherit;
+  font-weight: normal;
+}
+
+.administration-log .admin-secondary {
+  min-height: 2.75rem;
+}
+
+.administration-log-table {
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+
+.administration-log table {
+  width: 100%;
+  min-width: 33rem;
+  border-collapse: collapse;
+  border-top: var(--operator-rule-width) solid var(--operator-ink);
+}
+
+.administration-log :is(th, td) {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--operator-option-border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.administration-log th {
+  color: var(--operator-muted);
+}
+
+.administration-log-feedback [role="alert"] {
+  color: var(--operator-red-text);
 }
