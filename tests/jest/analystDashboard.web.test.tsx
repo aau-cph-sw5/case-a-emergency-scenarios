@@ -10,9 +10,11 @@ import {
 } from "@jest/globals";
 import { AnalystDashboard } from "../../web/src/AnalystDashboard";
 import { ApiError } from "../../web/src/get-json";
-import type { Incident } from "../../web/src/incidents";
-import { fetchIncidents } from "../../web/src/incidents";
+import type { Incident, IncidentEvent } from "../../web/src/incidents";
+import { fetchIncidentEvents, fetchIncidents } from "../../web/src/incidents";
+import { useNetwork } from "../../web/src/data/useNetwork";
 import { deferred } from "../helpers/deferred";
+import { makeIncidentEvent } from "../helpers/incident-events";
 
 jest.mock("../../web/src/components/OperatorSections.css", () => ({}));
 jest.mock("../../web/src/AnalystDashboard.css", () => ({}));
@@ -23,8 +25,12 @@ jest.mock("../../web/src/incidents", () => {
   return {
     ...actual,
     fetchIncidents: jest.fn(),
+    fetchIncidentEvents: jest.fn(),
   };
 });
+jest.mock("../../web/src/data/useNetwork", () => ({
+  useNetwork: jest.fn(),
+}));
 
 const onLogout = jest.fn<() => void>();
 let container: HTMLDivElement;
@@ -84,6 +90,18 @@ function buttonWithText(text: string): HTMLButtonElement {
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   jest.resetAllMocks();
+  jest.mocked(useNetwork).mockReturnValue({
+    network: {
+      stationNames: { KGS: "Kongens Nytorv", NOR: "Nørreport" },
+      positions: {},
+      lines: [],
+      segments: [],
+      incomplete: false,
+      ringStations: [],
+    },
+    error: null,
+    retry: jest.fn(),
+  });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -140,7 +158,7 @@ describe("AnalystDashboard", () => {
     expect(container.querySelector("[role=alert]")).toBeNull();
   });
 
-  it("renders populated incident rows and marks a selected row", async () => {
+  it("renders populated incident rows with line group, Copenhagen timestamps, duration and active badge", async () => {
     jest
       .mocked(fetchIncidents)
       .mockResolvedValue([closedIncident, activeIncident]);
@@ -155,13 +173,6 @@ describe("AnalystDashboard", () => {
     expect(container.textContent).toContain("Strømsvigt Cityringen");
     expect(container.textContent).toContain("M3/M4");
     expect(container.textContent).toContain("I gang");
-    expect(container.textContent).toContain("Vælg en hændelse");
-
-    const firstRow = container.querySelector<HTMLButtonElement>(
-      ".analyst-incident-option",
-    )!;
-    await act(async () => firstRow.click());
-    expect(firstRow.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("filters by line group and date range, blocks inverted dates, and resets filters", async () => {
@@ -206,5 +217,306 @@ describe("AnalystDashboard", () => {
       {},
       expect.any(AbortSignal),
     );
+  });
+
+  it("renders timeline events with station names, device time, message text and steward privacy", async () => {
+    jest.mocked(fetchIncidents).mockResolvedValue([closedIncident]);
+    const events: IncidentEvent[] = [
+      makeIncidentEvent({
+        id: "e-1",
+        sequence: 1,
+        type: "POSITION_REPORTED",
+        schemaVersion: 3,
+        actorId: "steward-hidden-103",
+        actorRole: "STEWARD",
+        serverTime: "2026-07-14T22:35:00.000Z",
+        clientTime: "2026-07-14T22:33:12.000Z",
+        payload: { stationId: "NOR", taskDone: false, event: "EN_ROUTE" },
+      }),
+      makeIncidentEvent({
+        id: "e-2",
+        sequence: 2,
+        type: "STATION_MESSAGE_WRITTEN",
+        schemaVersion: 2,
+        actorType: "SYSTEM",
+        actorId: "station-thread",
+        actorRole: null,
+        serverTime: "2026-07-14T22:38:00.000Z",
+        payload: {
+          station: "KGS",
+          sender: "STATION",
+          text: "Alt roligt på perronen",
+        },
+      }),
+    ];
+    jest.mocked(fetchIncidentEvents).mockResolvedValue(events);
+
+    await renderDashboard();
+    const incidentButton = container.querySelector<HTMLButtonElement>(
+      ".analyst-incident-option",
+    )!;
+    await act(async () => incidentButton.click());
+
+    expect(fetchIncidentEvents).toHaveBeenCalledWith(
+      "analyst-token",
+      11,
+      expect.any(AbortSignal),
+    );
+    expect(incidentButton.getAttribute("aria-pressed")).toBe("true");
+
+    const rows = [...container.querySelectorAll(".analyst-event")];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain("På vej til Nørreport");
+    expect(rows[0].textContent).toContain("Enhedstid: 15.07.2026 00:33:12");
+    expect(rows[0].textContent).toContain("15.07.2026 00:35:00");
+    expect(rows[1].textContent).toContain("Besked fra Kongens Nytorv");
+    expect(rows[1].textContent).toContain("Alt roligt på perronen");
+    expect(container.innerHTML).not.toContain("steward-hidden-103");
+  });
+
+  it("renders an empty timeline as an empty state rather than an error", async () => {
+    jest.mocked(fetchIncidents).mockResolvedValue([closedIncident]);
+    jest.mocked(fetchIncidentEvents).mockResolvedValue([]);
+
+    await renderDashboard();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(".analyst-incident-option")!
+        .click(),
+    );
+
+    expect(container.textContent).toContain(
+      "Ingen hændelser registreret for denne hændelse.",
+    );
+    expect(container.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("shows timeline loading status, incident-specific 404 message, and keeps focus on the timeline heading on retry", async () => {
+    const firstLoad = deferred<IncidentEvent[]>();
+    const retryLoad = deferred<IncidentEvent[]>();
+    jest.mocked(fetchIncidents).mockResolvedValue([closedIncident]);
+    jest
+      .mocked(fetchIncidentEvents)
+      .mockReturnValueOnce(firstLoad.promise)
+      .mockReturnValueOnce(retryLoad.promise);
+
+    await renderDashboard();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(".analyst-incident-option")!
+        .click(),
+    );
+
+    expect(container.querySelector("[role=status]")?.textContent).toContain(
+      "Henter tidslinje",
+    );
+
+    await act(async () => {
+      firstLoad.reject(new ApiError("not found", 404));
+    });
+    expect(container.querySelector("[role=alert]")?.textContent).toContain(
+      "Hændelsen findes ikke længere.",
+    );
+
+    const retryButton = buttonWithText("Prøv igen");
+    retryButton.focus();
+    await act(async () => retryButton.click());
+    expect(document.activeElement).toBe(
+      container.querySelector("#analyst-timeline-heading"),
+    );
+
+    await act(async () => retryLoad.resolve([]));
+    expect(container.textContent).toContain(
+      "Ingen hændelser registreret for denne hændelse.",
+    );
+    expect(document.activeElement).toBe(
+      container.querySelector("#analyst-timeline-heading"),
+    );
+  });
+
+  it("keeps the selected timeline open without refetching when filters change", async () => {
+    jest
+      .mocked(fetchIncidents)
+      .mockResolvedValueOnce([closedIncident, activeIncident])
+      .mockResolvedValueOnce([activeIncident]);
+    jest
+      .mocked(fetchIncidentEvents)
+      .mockResolvedValue([makeIncidentEvent({ id: "e-closed" })]);
+
+    await renderDashboard();
+    const firstOption = container.querySelectorAll<HTMLButtonElement>(
+      ".analyst-incident-option",
+    )[0];
+    await act(async () => firstOption.click());
+    expect(fetchIncidentEvents).toHaveBeenCalledTimes(1);
+    expect(
+      container.querySelector("#analyst-timeline-heading")?.textContent,
+    ).toBe("Signalfejl ved Kongens Nytorv");
+
+    await setInputValue(
+      container.querySelector<HTMLSelectElement>("#analyst-line-group")!,
+      "M3_M4",
+    );
+
+    expect(fetchIncidentEvents).toHaveBeenCalledTimes(1);
+    expect(
+      container.querySelector("#analyst-timeline-heading")?.textContent,
+    ).toBe("Signalfejl ved Kongens Nytorv");
+    expect(container.querySelectorAll(".analyst-event")).toHaveLength(1);
+  });
+
+  it("shows a static snapshot note for active incidents and keeps focus on the reload button while reloading", async () => {
+    const reloadPending = deferred<IncidentEvent[]>();
+    jest
+      .mocked(fetchIncidents)
+      .mockResolvedValue([closedIncident, activeIncident]);
+    jest
+      .mocked(fetchIncidentEvents)
+      .mockResolvedValueOnce([
+        makeIncidentEvent({ id: "e-closed", type: "SCENARIO_ACTIVATED" }),
+      ])
+      .mockResolvedValueOnce([
+        makeIncidentEvent({ id: "e-active-1", type: "SCENARIO_ACTIVATED" }),
+      ])
+      .mockReturnValueOnce(reloadPending.promise);
+
+    await renderDashboard();
+    const options = container.querySelectorAll<HTMLButtonElement>(
+      ".analyst-incident-option",
+    );
+
+    await act(async () => options[0].click());
+    expect(container.textContent).not.toContain("Opdatér tidslinje");
+
+    await act(async () => options[1].click());
+    expect(container.textContent).toContain("Hændelsen er stadig i gang.");
+    expect(container.querySelectorAll("[role=status]")).toHaveLength(0);
+    expect(container.querySelectorAll(".analyst-event")).toHaveLength(1);
+
+    const reloadButton = buttonWithText("Opdatér tidslinje");
+    reloadButton.focus();
+    await act(async () => reloadButton.click());
+
+    // Focus stays on the reload button during loading and repeat clicks are ignored.
+    expect(document.activeElement).toBe(reloadButton);
+    expect(reloadButton.disabled).toBe(false);
+    expect(reloadButton.getAttribute("aria-disabled")).toBe("true");
+    const statusRegions = [...container.querySelectorAll("[role=status]")];
+    expect(statusRegions).toHaveLength(1);
+    expect(statusRegions[0].textContent).toContain("Henter tidslinje");
+
+    await act(async () => reloadButton.click());
+    expect(fetchIncidentEvents).toHaveBeenCalledTimes(3);
+
+    await act(async () =>
+      reloadPending.resolve([
+        makeIncidentEvent({ id: "e-active-1", type: "SCENARIO_ACTIVATED" }),
+        makeIncidentEvent({
+          id: "e-active-2",
+          sequence: 2,
+          type: "ANNOUNCEMENT_SENT",
+          payload: { text: "Ny opdatering" },
+        }),
+      ]),
+    );
+    expect(document.activeElement).toBe(reloadButton);
+    expect(reloadButton.getAttribute("aria-disabled")).toBeNull();
+    expect(container.querySelectorAll(".analyst-event")).toHaveLength(2);
+    expect(container.textContent).toContain("Ny opdatering");
+  });
+
+  it("reloads the timeline and removes the snapshot note when an active incident ends", async () => {
+    const endedIncident: Incident = {
+      ...activeIncident,
+      endedAt: "2026-01-15T23:00:00.000Z",
+      status: "CLOSED",
+    };
+    jest
+      .mocked(fetchIncidents)
+      .mockResolvedValueOnce([activeIncident])
+      .mockResolvedValueOnce([endedIncident]);
+    jest
+      .mocked(fetchIncidentEvents)
+      .mockResolvedValueOnce([
+        makeIncidentEvent({ id: "e-1", type: "SCENARIO_ACTIVATED" }),
+      ])
+      .mockResolvedValueOnce([
+        makeIncidentEvent({ id: "e-1", type: "SCENARIO_ACTIVATED" }),
+        makeIncidentEvent({
+          id: "e-2",
+          sequence: 2,
+          type: "SCENARIO_STOOD_DOWN",
+          serverTime: "2026-01-15T23:00:00.000Z",
+        }),
+      ]);
+
+    await renderDashboard();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(".analyst-incident-option")!
+        .click(),
+    );
+    expect(container.textContent).toContain("Opdatér tidslinje");
+    expect(container.querySelectorAll(".analyst-event")).toHaveLength(1);
+
+    // Filtering reloads the incident list with the incident now CLOSED.
+    await setInputValue(
+      container.querySelector<HTMLSelectElement>("#analyst-line-group")!,
+      "M3_M4",
+    );
+
+    expect(fetchIncidentEvents).toHaveBeenCalledTimes(2);
+    expect(container.textContent).not.toContain("Opdatér tidslinje");
+    expect(container.textContent).toContain("Scenarie deaktiveret");
+    expect(container.querySelectorAll(".analyst-event")).toHaveLength(2);
+  });
+
+  it("scrolls the timeline heading into view on narrow screens, including when tapping the selected row again", async () => {
+    const scrollIntoView = jest.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    const originalMatchMedia = window.matchMedia;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    let narrow = true;
+    window.matchMedia = jest.fn((query: string) => ({
+      matches: narrow && query === "(max-width: 960px)",
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(() => false),
+    })) as typeof window.matchMedia;
+
+    try {
+      jest
+        .mocked(fetchIncidents)
+        .mockResolvedValue([closedIncident, activeIncident]);
+      jest.mocked(fetchIncidentEvents).mockResolvedValue([]);
+
+      await renderDashboard();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      const options = container.querySelectorAll<HTMLButtonElement>(
+        ".analyst-incident-option",
+      );
+      await act(async () => options[0].click());
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        container.querySelector("#analyst-timeline-heading"),
+      );
+
+      // Tapping the already selected row scrolls again without refetching.
+      await act(async () => options[0].click());
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(fetchIncidentEvents).toHaveBeenCalledTimes(1);
+
+      narrow = false;
+      await act(async () => options[1].click());
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

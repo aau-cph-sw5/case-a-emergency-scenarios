@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isLineGroup,
   LINE_GROUP_LABELS,
@@ -56,10 +56,12 @@ export function IncidentPicker({
   token,
   selectedId,
   onSelect,
+  onSelectedRefresh,
 }: {
   token: string;
   selectedId: number | null;
   onSelect: (incident: Incident) => void;
+  onSelectedRefresh?: (incident: Incident) => void;
 }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -78,6 +80,17 @@ export function IncidentPicker({
           lineGroup: lineGroup || undefined,
         },
   );
+
+  const loadedIncidents =
+    incidentsState.status === "ready" ? incidentsState.data : null;
+
+  useEffect(() => {
+    if (!loadedIncidents || selectedId === null || !onSelectedRefresh) return;
+    const match = loadedIncidents.find(
+      (item) => item.activationId === selectedId,
+    );
+    if (match) onSelectedRefresh(match);
+  }, [loadedIncidents, selectedId, onSelectedRefresh]);
 
   function renderBody() {
     if (invalidRange) {
