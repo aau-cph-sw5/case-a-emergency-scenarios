@@ -1,0 +1,52 @@
+/* Analyst-page specific styling. */
+/* The top bar and the incident list comes from OperatorSections.css,
+so that they match the other web-pages. */
+.analyst-sections {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 900px) 290px;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+  height: calc(100dvh - 88px);
+  min-height: 500px;
+}
+.analyst-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 22px 18px;
+  background: var(--operator-white);
+  border: 1px solid var(--operator-ink);
+  border-radius: var(--operator-radius-card);
+}
+/* Each event in the timeline is a button, so it can be chosen and shown under "Detaljer". */
+.analyst-event {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+/* The chosen event looks like the chosen incident in the list. */
+.analyst-event:hover,
+.analyst-event[aria-pressed="true"] {
+  background: var(--operator-well);
+}
+.analyst-event[aria-pressed="true"] {
+  box-shadow: inset 6px 0 0 var(--operator-ink);
+}
+/* The panel titles, the same as the titles on the operator page. */
+.analyst-heading {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  margin: 0;
+  font-size: var(--operator-text-24);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.3px;
+}

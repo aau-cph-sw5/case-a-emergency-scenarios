@@ -10,6 +10,10 @@ import {
   lockAnnouncementClientId,
   lockAnnouncementLineGroup,
 } from "../repositories/announcement-repository.js";
+import {
+  listActivations,
+  lockActivationLifecycle,
+} from "../repositories/activation-repository.js";
 import type { AuthUser } from "./auth-service.js";
 import { appendEvent } from "./incident-log-service.js";
 
@@ -53,6 +57,11 @@ export async function createAnnouncement(
       writtenAt: new Date(request.writtenAt),
     });
 
+    await lockActivationLifecycle(tx);
+    const [activation] = (await listActivations("ACTIVE", tx)).filter(
+      (active) => active.lineGroup === user.lineGroup,
+    );
+
     // The announcement and its log event are in one transaction, so both
     // succeed or neither does.
     await appendEvent(tx, user, {
@@ -60,6 +69,7 @@ export async function createAnnouncement(
       schemaVersion: 1,
       subject: { type: "announcement", id: String(announcement.id) },
       line: user.lineGroup,
+      activationId: activation ? String(activation.activationId) : undefined,
       payload: {
         text: announcement.text,
         writtenAt: announcement.writtenAt,

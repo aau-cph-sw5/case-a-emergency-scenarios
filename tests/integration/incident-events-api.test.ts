@@ -1,5 +1,6 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { app } from "../../src/app.js";
@@ -50,6 +51,20 @@ before(async () => {
   assert.equal(activated.status, 201);
   activationId = (await activated.json()).activationId;
 
+  const announced = await fetch(`${baseUrl}/api/v1/announcements`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${operatorToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      clientMessageId: randomUUID(),
+      text: "Husk veste",
+      writtenAt: new Date().toISOString(),
+    }),
+  });
+  assert.equal(announced.status, 201);
+
   const stoodDown = await fetch(
     `${baseUrl}/api/v1/activations/${activationId}/stand-down`,
     { method: "POST", headers: { Authorization: `Bearer ${operatorToken}` } },
@@ -70,7 +85,7 @@ test("an analyst gets the events of an incident in sequence order", async () => 
   assert.deepEqual(validate(events, "incident-events.schema.json"), []);
   assert.deepEqual(
     events.map((event: { type: string }) => event.type),
-    ["SCENARIO_ACTIVATED", "SCENARIO_STOOD_DOWN"],
+    ["SCENARIO_ACTIVATED", "ANNOUNCEMENT_SENT", "SCENARIO_STOOD_DOWN"],
   );
 });
 

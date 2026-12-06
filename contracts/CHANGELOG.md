@@ -7,6 +7,7 @@ Additive. Added the ability to read events from an incident (MET-A-024, #364).
 - Added a new `GET /api/v1/activations/{activationId}/events` that returns the events of an activation, ordered by `sequence`, or returns an empty array if the activation has no events.
 - Each event also has `clientTime`: the device's own time if it sent one, otherwise `null`. `serverTime` stays the time reference.
 - Only `ANALYST` can use it.
+- An announcement sent while the line group has an active scenario is logged with that activation's id, so it is part of its events.
 - An unknown activation or one in another line group than the one the analyst-user belongs to, answers 404 `E0004`.
 - `info.version` in `openapi.yaml` is now 9.7.0.
 

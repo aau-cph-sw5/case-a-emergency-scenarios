@@ -33,6 +33,9 @@ jest.mock("../../web/src/OperatorDashboard", () => ({
 }));
 jest.mock("../../web/src/socket", () => ({ socket: {} }));
 jest.mock("../../web/src/components/OperatorSections.css", () => ({}));
+jest.mock("../../web/src/components/IncidentTimeline", () => ({
+  IncidentTimeline: () => <p>Tidslinje</p>,
+}));
 jest.mock("../../web/src/ScenarioBuilder", () => ({
   ScenarioBuilder: ({
     onLogout,
