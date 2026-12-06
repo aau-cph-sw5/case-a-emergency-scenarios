@@ -1,5 +1,15 @@
 # Scenario State Contract Changelog
 
+## 9.4.0 - 2026-12-06
+
+Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.
+
+- New `PUT /api/v1/activations/{activationId}/staffing/{station}` with `staffing-change-request.schema.json` (`required`, 0 to 99), for the OPERATOR role in the activation's line group. Answers 200 with the activation. Other roles get 403 `E0002`, another line group's or an unknown activation 404 `E0004`, a stood-down activation 409 `E1003` and a station outside the activation 409 `E1004`.
+- `staffing` in the scenario state now carries the operator's number for a station once one is set, instead of the scenario's `minimumStaffing`. Reservations follow it at once: a higher number takes more stewards, and a lower one refuses new ones with `E1008`. Stewards already on the way, arrived or done keep their place, and the ones above the new number are extra.
+- Each change is written to the incident log as `STAFFING_CHANGED` (schema version 1) with the operator as actor, the server time, and `stationId`, `previous` and `required` in the payload. Setting the number the station already has writes nothing.
+- After a change the server sends `activations-changed` to the line group's operators and stewards.
+- `info.version` in `openapi.yaml` is now 9.4.0.
+
 ## 9.3.0 - 2026-12-05
 
 Additive. `GET /api/v1/admin/logs` accepts optional `action` and `date` filters
