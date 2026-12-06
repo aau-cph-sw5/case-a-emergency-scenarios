@@ -205,9 +205,7 @@ describe("incident timeline", () => {
     ];
     await showIncident();
     const rows = (await exportCsv()).text.split("\n");
-    expect(rows[0]).toContain(
-      '"Servertid (KBH tid)";"Klienttid (KBH tid)"',
-    );
+    expect(rows[0]).toContain('"Servertid (KBH tid)";"Klienttid (KBH tid)"');
     expect(rows[1]).toContain('"2026-11-01 11:10:00";"2026-11-01 11:09:30"');
   });
 
