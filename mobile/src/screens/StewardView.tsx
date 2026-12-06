@@ -10,6 +10,7 @@ import { colors, palette, text } from "../../../shared/Theme";
 import { apiBaseUrl } from "../api-base-url";
 import { fullStationMessage, reportErrorMessage } from "../api/position-report";
 import { StewardStatusControl } from "../components/StewardStatusControl";
+import { playConfirmation } from "../feedback/confirmation-sound";
 import { animateNextLayout } from "../motion";
 import {
   stewardStatus,
@@ -401,6 +402,10 @@ export function StewardView({
         setOwnStatus(result.own);
         setSelected(undefined);
         setPinned(change.type === "cancel" ? ownStation : undefined);
+        // Check-in and check-out go straight to the server and are never
+        // queued, so ok means the server accepted them (MET-A-033).
+        if (change.type === "arrive") playConfirmation("checkIn");
+        if (change.type === "checkOut") playConfirmation("checkOut");
       } else setStatusError(result.message);
       // The server or the app's own check refused the change, so the app's
       // status is out of date (#310): a new copy brings the server's.

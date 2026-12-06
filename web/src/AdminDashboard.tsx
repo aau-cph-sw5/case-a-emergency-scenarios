@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { operatorCssVars } from "../../shared/Theme";
+import { AdministrationLog } from "./components/AdministrationLog";
 import { TopBar } from "./components/TopBar";
 import { UserAdmin } from "./components/UserAdmin";
 import { ScenarioBuilder } from "./ScenarioBuilder";
 
-type Page = "home" | "users";
+type Page = "home" | "users" | "logs";
 
 export function AdminDashboard({
   token,
@@ -20,6 +21,16 @@ export function AdminDashboard({
         token={token}
         onLogout={onLogout}
         onUsers={() => setPage("users")}
+        homeActions={
+          <button
+            className="admin-home-card"
+            type="button"
+            onClick={() => setPage("logs")}
+          >
+            <strong>Aktivitetslog</strong>
+            <span>Se ændringer af brugere og scenarier</span>
+          </button>
+        }
       />
     );
   return (
@@ -36,7 +47,11 @@ export function AdminDashboard({
         >
           Tilbage
         </button>
-        <UserAdmin token={token} onLogout={onLogout} />
+        {page === "logs" ? (
+          <AdministrationLog key={token} token={token} />
+        ) : (
+          <UserAdmin token={token} onLogout={onLogout} />
+        )}
       </div>
     </main>
   );

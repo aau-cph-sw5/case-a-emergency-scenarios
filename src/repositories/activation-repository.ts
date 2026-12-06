@@ -11,6 +11,10 @@ import type { ScenarioState } from "../../shared/types/v1/scenario-state.js";
 // copies saved before 8.19.0, but the server always sends it.
 export type Staffing = NonNullable<ScenarioState["staffing"]>;
 
+// The incident event that records an operator's change of a station's
+// required staffing (#541). Its payload holds stationId, previous and required.
+export const STAFFING_CHANGED = "STAFFING_CHANGED";
+
 export const ACTIVATION_STATUSES = ["ACTIVE", "CLOSED"] as const;
 export type ActivationStatus = (typeof ACTIVATION_STATUSES)[number];
 
@@ -57,10 +61,19 @@ export async function listActivations(
       FROM station_requirements r JOIN stations st ON st.id = r.station_id
       WHERE r.scenario_version_id = a.scenario_version_id), '[]'::json) AS deployments,
       -- Summed per station: the seed import allows a station twice in a version.
+      -- The number an operator last set in the activation wins (#541); the
+      -- incident log is where it is kept, so it survives a restart.
       COALESCE((SELECT json_agg(json_build_object(
         'station', s.code, 'required', s.required
       ) ORDER BY s.first_id)
-      FROM (SELECT st.code, SUM(r.minimum_staffing)::int AS required,
+      FROM (SELECT st.code,
+          COALESCE((SELECT (c.payload->>'required')::int
+            FROM incident_events c
+            WHERE c.activation_id = a.id::text
+              AND c.type = ${STAFFING_CHANGED}
+              AND c.payload->>'stationId' = st.code
+            ORDER BY c.sequence DESC LIMIT 1),
+            SUM(r.minimum_staffing)::int) AS required,
           MIN(r.id) AS first_id
         FROM station_requirements r JOIN stations st ON st.id = r.station_id
         WHERE r.scenario_version_id = a.scenario_version_id

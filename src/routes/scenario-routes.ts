@@ -18,6 +18,7 @@ import {
   standDown,
 } from "../controllers/scenario-controller.js";
 
+import { putStaffing } from "../controllers/staffing-controller.js";
 import { requireAuth } from "../middleware/require-auth.js";
 import { requireRole } from "../middleware/require-role.js";
 import {
@@ -96,4 +97,11 @@ scenarioRouter.post(
   "/api/v1/activations/:activationId/stand-down",
   requireAuth,
   standDown,
+);
+scenarioRouter.put(
+  "/api/v1/activations/:activationId/staffing/:station",
+  requireAuth,
+  requireRole("OPERATOR"),
+  validateBody("staffing-change-request.schema.json"),
+  putStaffing,
 );

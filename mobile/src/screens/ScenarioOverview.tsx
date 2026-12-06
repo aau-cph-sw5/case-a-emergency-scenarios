@@ -275,11 +275,13 @@ export function ScenarioOverview({
     " · ",
   );
   const [listHeight, setListHeight] = useState(0);
-  // After check in: whether the other stations are open (the tasks then
-  // close to their strip). It starts closed at every check in.
-  const arrived = ownArrived && ownStation !== undefined;
+  // The tasks of the own station show as soon as the steward has one: on the
+  // way, so they can prepare before they arrive (#510), and after check in.
+  const hasOwnStation = ownStation !== undefined;
+  // Whether the other stations are open (the tasks then close to their
+  // strip). It starts closed for every new own station.
   const [restOpen, setRestOpen] = useState(false);
-  if (!arrived && restOpen) setRestOpen(false);
+  if (!hasOwnStation && restOpen) setRestOpen(false);
 
   // The coverage of each row, counted once per render (the sort and the rows
   // both need it).
@@ -415,11 +417,12 @@ export function ScenarioOverview({
     </View>
   );
 
-  // After check in only the own station matters (#376): the card shows the
-  // tasks of the own station, and the other stations open on request. It is
-  // an accordion in the same frame: opening the stations closes the tasks to
-  // their strip, and that strip opens them again.
-  if (arrived) {
+  // Once the steward has a station, on the way or checked in, only the own
+  // station matters (#376, #510): the card shows the tasks of the own
+  // station, and the other stations open on request. It is an accordion in
+  // the same frame: opening the stations closes the tasks to their strip,
+  // and that strip opens them again.
+  if (hasOwnStation) {
     // The two parts move by themselves (ListSection).
     const toggle = () => setRestOpen((open) => !open);
     return (
@@ -574,7 +577,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
-  // The tasks of the own station after check in.
+  // The tasks of the own station.
   placement: {
     color: steward.muted,
     fontSize: 14,
