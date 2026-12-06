@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 9.4.0
+  version: 9.5.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -365,7 +365,7 @@ paths:
   /api/v1/network:
     get:
       summary: Get the shared metro network
-      description: Returns stations, schematic positions, physical segments and normal-service patterns. Crossovers are not included yet.
+      description: Returns stations, schematic positions, physical segments, normal-service patterns and crossovers.
       security:
         - bearerAuth: []
       responses:
