@@ -18,6 +18,7 @@ import { sendPositionReport } from "../../mobile/src/api/position-report";
 import { ERROR_CODES } from "../../shared/error-codes";
 import { colors, coverageColors, motion } from "../../shared/Theme";
 import { resetRememberedStatuses } from "../../mobile/src/data/steward-status";
+import { playConfirmation } from "../../mobile/src/feedback/confirmation-sound";
 import { StewardView } from "../../mobile/src/screens/StewardView";
 import { positionReportDelivery } from "../../mobile/src/offline/position-report-delivery-instance";
 import { queuePositionReport } from "../../mobile/src/offline/queue-position-report";
@@ -117,6 +118,9 @@ jest.mock("../../mobile/src/offline/waiting-report", () => ({
 jest.mock("../../mobile/src/offline/queue-position-report", () => ({
   queuePositionReport: jest.fn(),
 }));
+jest.mock("../../mobile/src/feedback/confirmation-sound", () => ({
+  playConfirmation: jest.fn(),
+}));
 // Station messages are sent with the reports; none are queued in these tests.
 jest.mock("../../mobile/src/offline/station-message-store", () => ({
   stationMessageQueueStore: {
@@ -142,6 +146,7 @@ jest.mock("../../mobile/src/offline/position-report-delivery-instance", () => ({
       rejected: 0,
       pending: 0,
       superseded: [],
+      full: [],
     })),
   },
 }));
@@ -153,6 +158,7 @@ const queue = jest.mocked(queuePositionReport);
 const flush = jest.mocked(positionReportDelivery.flush);
 const waiting = jest.mocked(waitingReport);
 const rejection = jest.mocked(reportRejection);
+const confirmation = jest.mocked(playConfirmation);
 
 // Steward 9's report to Station B as it is saved on the phone.
 const queuedReport = {
@@ -168,11 +174,18 @@ const activeScenario = useActiveScenario as jest.MockedFunction<
   typeof useActiveScenario
 >;
 
+// Steward 7 is on the way to Station B in the fixture. These tests let
+// steward 9 go there too, so Station B requires two (#507).
+const roomyState: ScenarioState = {
+  ...(activeState as ScenarioState),
+  staffing: [{ station: "Station B", required: 2 }],
+};
+
 // User 9 has no deployment in the fixture, so the steward starts with no status.
 const snapshot = buildSnapshot(
   {
     active: true,
-    state: activeState as ScenarioState,
+    state: roomyState,
     scenario: scenario as Scenario,
   },
   "9",
@@ -195,7 +208,7 @@ const arrivedOnServer = buildSnapshot(
   {
     active: true,
     state: {
-      ...(activeState as ScenarioState),
+      ...roomyState,
       deployments: [
         {
           status: "MANNED",
@@ -266,6 +279,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       "EN_ROUTE",
     );
     expect(await screen.findByText("PÅ VEJ")).toBeTruthy();
+    // Going on the way is queued on the phone, not a check-in (MET-A-033)
+    expect(confirmation).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
     // The chat opens only once checked in, and the steward is told so (#335).
     expect(screen.queryByLabelText("Åbn chat med kontrolrummet")).toBeNull();
@@ -283,6 +298,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
 
     expect(report).toHaveBeenLastCalledWith("token", "Station B", 1, "ARRIVED");
     expect(await screen.findByText(/^ANKOMMET/)).toBeTruthy();
+    expect(confirmation).toHaveBeenCalledTimes(1);
+    expect(confirmation).toHaveBeenLastCalledWith("checkIn");
     expect(screen.getByLabelText("Åbn chat med kontrolrummet")).toBeTruthy();
     expect(
       screen.queryByText(
@@ -299,6 +316,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       "CHECKED_OUT",
     );
     expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
+    expect(confirmation).toHaveBeenCalledTimes(2);
+    expect(confirmation).toHaveBeenLastCalledWith("checkOut");
     expect(screen.getByLabelText("Vælg Station B")).toBeTruthy();
     expect(screen.queryByLabelText("Åbn chat med kontrolrummet")).toBeNull();
   });
@@ -403,6 +422,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       screen.getByText("Stationen er ikke en del af det aktive scenarie."),
     ).toBeTruthy();
     expect(await screen.findByText("PÅ VEJ")).toBeTruthy();
+    // A refused check-in plays no confirmation (MET-A-033)
+    expect(confirmation).not.toHaveBeenCalled();
   });
 
   it("shows the refusal and keeps no status when going on the way is refused", async () => {
@@ -421,6 +442,27 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
     ).toBeTruthy();
     expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
     await waitFor(() => expect(screen.queryByText("PÅ VEJ")).toBeNull());
+  });
+
+  // #507: another steward filled the station first.
+  it("names the full station and fetches the scenario again when it is refused", async () => {
+    rejection.mockResolvedValue({
+      httpStatus: 409,
+      code: ERROR_CODES.STATION_FULLY_STAFFED,
+    });
+    showView({ status: "live", notices: [], snapshot });
+    await renderView();
+
+    await chooseStation("Station B");
+
+    expect(
+      screen.getByText(
+        "Station B har allerede nok stewards. Vælg en anden station.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Positionen blev ikke modtaget.")).toBeNull();
+    expect(refresh).toHaveBeenCalled();
+    expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
   });
 
   it("keeps the status from a waiting report when the saved copy is loaded again", async () => {
@@ -521,7 +563,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
     const onTheWay = buildSnapshot(
       {
         active: true,
-        state: activeState as ScenarioState,
+        state: roomyState,
         scenario: scenario as Scenario,
       },
       "7",
@@ -588,6 +630,64 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
 
   // The same login checked out on another phone. The next copy of the
   // scenario must win over what this phone remembers (#310).
+  // #507, found in review: a chosen station that fills up and frees again
+  // must not come back chosen by itself.
+  it("does not choose a station again when it frees up after filling", async () => {
+    // Station B requires one; steward 7 is on the way in the fixture.
+    const withB = (deployments: ScenarioState["deployments"]) =>
+      buildSnapshot(
+        {
+          active: true,
+          state: {
+            ...(activeState as ScenarioState),
+            staffing: [{ station: "Station B", required: 1 }],
+            deployments,
+          },
+          scenario: scenario as Scenario,
+        },
+        "9",
+        new Date(),
+      );
+    const element = () => (
+      <StewardView
+        token="token"
+        online
+        onLogout={jest.fn()}
+        onUnauthorized={jest.fn()}
+      />
+    );
+    // 1. Station B is free and steward 9 chooses it without sliding.
+    showView({ status: "live", notices: [], snapshot: withB([]) });
+    const view = render(element());
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Vælg Station B"));
+    });
+    expect(screen.getByLabelText("Vælg Station B")).toBeSelected();
+
+    // 2. Another steward goes on the way there, so it is full.
+    const taken = withB([
+      {
+        status: "PENDING",
+        staff: "7",
+        fulfills: "Station B",
+        reportedAt: "2026-12-04T10:00:00Z",
+        arrivedAt: null,
+      },
+    ]);
+    showView({ status: "live", notices: [], snapshot: taken });
+    view.rerender(element());
+    await act(async () => {});
+    expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
+
+    // 3. The other steward cancels, so it is free again, but not chosen.
+    showView({ status: "live", notices: [], snapshot: withB([]) });
+    view.rerender(element());
+    await act(async () => {});
+    expect(screen.getByLabelText("Vælg Station B")).not.toBeSelected();
+    expect(screen.getByText("Vælg en station")).toBeTruthy();
+  });
+
   it("follows a change made on another phone with the same login", async () => {
     showView({ status: "live", notices: [], snapshot });
     // A new element each time, so React renders again with the new copy.
@@ -613,7 +713,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       {
         active: true,
         state: {
-          ...(activeState as ScenarioState),
+          ...roomyState,
           deployments: [
             {
               status: "CHECKED_OUT",
@@ -761,7 +861,7 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       {
         active: true,
         state: {
-          ...(activeState as ScenarioState),
+          ...roomyState,
           activationId: 2,
           deployments: [],
         },

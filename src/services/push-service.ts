@@ -12,7 +12,8 @@ import {
 import type { LineGroup } from "../../shared/auth/line-groups.js";
 import {
   ANNOUNCEMENT_CHANNEL_ID,
-  SCENARIO_CHANNEL_ID,
+  SCENARIO_END_CHANNEL_ID,
+  SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
 } from "../../shared/push-channels.js";
 import { authSessionRepository } from "../repositories/auth-session-repository.js";
@@ -62,7 +63,13 @@ export function scenarioMessage(
       priority: "high",
       ttl: TTL_MS,
       collapseKey: `scenario-${lineGroup}`,
-      notification: { channelId: SCENARIO_CHANNEL_ID },
+      // Each channel has its own alarm sound on the phone (ADR 0016)
+      notification: {
+        channelId:
+          change === "started"
+            ? SCENARIO_START_CHANNEL_ID
+            : SCENARIO_END_CHANNEL_ID,
+      },
     },
   };
 }

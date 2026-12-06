@@ -188,8 +188,11 @@ The build needs about 10–15 GB of free disk space.
 
 1. Log in as a steward **after** the build is installed. The app registers for
    notifications when you log in.
-2. Check that both **Scenarier** and **Stationsbeskeder** are listed under
-   Settings → Apps → (the app) → Notifications.
+2. Check that **Scenarie startet**, **Scenarie afsluttet** and
+   **Stationsbeskeder** are listed under Settings → Apps → (the app) →
+   Notifications. Android keeps the sound a channel had when it was first
+   created, so after a change to a scenario sound, uninstall the app and build
+   it again.
 3. Test from the control room web at `http://localhost:5173`:
    - activate or stand down a scenario for a scenario notification
    - send a message to the station the steward is checked in at for a chat

@@ -14,6 +14,10 @@ import {
   routeColor,
   scenarioLines,
 } from "../../../shared/scenario/map-lines";
+import {
+  hasFreePlace,
+  requiredStaffing,
+} from "../../../shared/scenario/staffing";
 import { colors as themeColors } from "../../../shared/Theme";
 import { findOwnAssignment } from "./own-assignment";
 
@@ -43,6 +47,36 @@ export function oneRowPerStation(
     );
   }
   return [...merged.values()];
+}
+
+// One row per station, as above, with minimumStaffing set to what the station
+// requires now: the server's staffing, which the operator can change (#507),
+// or the scenario's own numbers in a copy saved before the server sent it.
+export function requiredRows(snapshot: ScenarioSnapshot): StationRequirement[] {
+  return oneRowPerStation(
+    snapshot.scenario.versions[0]?.stationRequirements ?? [],
+  ).map((row) => ({
+    ...row,
+    minimumStaffing: requiredStaffing(
+      snapshot.state,
+      row.station,
+      row.minimumStaffing,
+    ),
+  }));
+}
+
+// The stations nobody else can go on the way to: other stewards already hold
+// every place they require (#507). The steward's own place does not count, as
+// on the server.
+export function fullStations(snapshot: ScenarioSnapshot): Set<string> {
+  const others = snapshot.state.deployments.filter(
+    (d) => d.staff !== snapshot.userId,
+  );
+  return new Set(
+    requiredRows(snapshot)
+      .filter((row) => !hasFreePlace(others, row.station, row.minimumStaffing))
+      .map((row) => row.station),
+  );
 }
 
 // The steward's own station and the one they checked out from (#310). The
@@ -105,9 +139,7 @@ export function deriveStewardMapModel(
   checkedOutStation?: string,
 ): StewardMapModel {
   const { scenario, state } = snapshot;
-  const required = oneRowPerStation(
-    scenario.versions[0]?.stationRequirements ?? [],
-  );
+  const required = requiredRows(snapshot);
   const { ownStation } = ownStations(
     snapshot,
     assignedStation,

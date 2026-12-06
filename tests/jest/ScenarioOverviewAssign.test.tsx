@@ -36,6 +36,21 @@ const snapshot = buildSnapshot(
   "9",
   new Date(),
 );
+// Steward 7 is on the way to Station B in the fixture, which requires one, so
+// Station B is full for steward 9 (#507). Here it requires two, so steward 9
+// can go there too.
+const roomy = buildSnapshot(
+  {
+    active: true,
+    state: {
+      ...(activeState as ScenarioState),
+      staffing: [{ station: "Station B", required: 2 }],
+    },
+    scenario: scenario as Scenario,
+  },
+  "9",
+  new Date(),
+);
 
 describe("ScenarioMap network (MET-A-030)", () => {
   it("draws scenario stations at the provided network positions", () => {
@@ -373,7 +388,7 @@ describe("ScenarioMap routes and closures (MET-A-031, #466)", () => {
 describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
   it("selects the tapped station while the steward has none (#376)", () => {
     const onSelect = jest.fn();
-    render(<ScenarioOverview snapshot={snapshot} onSelect={onSelect} />);
+    render(<ScenarioOverview snapshot={roomy} onSelect={onSelect} />);
     expect(screen.getByText("Vælg nærmeste station")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("Vælg Station B"));
     expect(onSelect).toHaveBeenCalledWith("Station B");
@@ -382,12 +397,43 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
   it("marks the selected station", () => {
     render(
       <ScenarioOverview
-        snapshot={snapshot}
+        snapshot={roomy}
         onSelect={jest.fn()}
         selected="Station B"
       />,
     );
     expect(screen.getByLabelText("Vælg Station B")).toBeSelected();
+  });
+
+  // #507: a station other stewards already have enough of is greyed out,
+  // says so and cannot be chosen, since the server would refuse it.
+  it("greys out a full station and does not offer it", () => {
+    const onSelect = jest.fn();
+    render(<ScenarioOverview snapshot={snapshot} onSelect={onSelect} />);
+    expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
+    expect(screen.getByText("1 på vej · nok stewards")).toBeTruthy();
+    expect(screen.getByTestId("station-full")).toBeTruthy();
+    expect(screen.getByText("0/1")).toHaveStyle({ color: steward.muted });
+  });
+
+  it("shows the server's required staffing", () => {
+    render(<ScenarioOverview snapshot={roomy} />);
+    expect(screen.getByText("0/2")).toBeTruthy();
+    expect(screen.queryByTestId("station-full")).toBeNull();
+  });
+
+  it("never marks the steward's own station as full", () => {
+    const own = buildSnapshot(
+      {
+        active: true,
+        state: activeState as ScenarioState,
+        scenario: scenario as Scenario,
+      },
+      "7",
+      new Date(),
+    );
+    render(<ScenarioOverview snapshot={own} assignedStation="Station B" />);
+    expect(screen.queryByTestId("station-full")).toBeNull();
   });
 
   it("offers no selection when the steward cannot choose a station", () => {
@@ -472,8 +518,8 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
   // Two colours only (#375): red when nobody is there or on the way, black
   // otherwise. In the fixture a steward is on the way to Station B.
   it("shows the count in black when someone is on the way, red when nobody is", () => {
-    render(<ScenarioOverview snapshot={snapshot} />);
-    expect(screen.getByText("0/1")).toHaveStyle({ color: colors.text });
+    render(<ScenarioOverview snapshot={roomy} />);
+    expect(screen.getByText("0/2")).toHaveStyle({ color: colors.text });
     screen.unmount();
     const nobody = buildSnapshot(
       {

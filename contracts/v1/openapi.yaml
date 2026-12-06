@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.20.0
+  version: 9.2.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -421,8 +421,9 @@ paths:
         must require manning in an active scenario. The staff and
         reportedAt fields are required by the schema but replaced by the
         server: staff by the userId from the token, reportedAt by the time
-        the server accepted the report. An accepted report is forwarded to
-        connected operators as the position-report Socket.IO event.
+        the server accepted the report. After an accepted report that is not
+        a repeat, the server emits the empty activations-changed Socket.IO
+        event to the operators and stewards of the activation's line group.
         With taskDone true the steward reports the task at the station as
         done (MET-A-015). That is only allowed at the station of the
         steward's latest report (E1006 otherwise), and sending it again is

@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 8.20.0 - 2026-12-04
+## 9.2.0 - 2026-12-06
 
 Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.
 
@@ -8,7 +8,24 @@ Additive. The operator sets how many stewards a station requires during an activ
 - `staffing` in the scenario state now carries the operator's number for a station once one is set, instead of the scenario's `minimumStaffing`. Reservations follow it at once: a higher number takes more stewards, and a lower one refuses new ones with `E1008`. Stewards already on the way, arrived or done keep their place, and the ones above the new number are extra.
 - Each change is written to the incident log as `STAFFING_CHANGED` (schema version 1) with the operator as actor, the server time, and `stationId`, `previous` and `required` in the payload. Setting the number the station already has writes nothing.
 - After a change the server sends `activations-changed` to the line group's operators and stewards.
-- `info.version` in `openapi.yaml` is now 8.20.0.
+- `info.version` in `openapi.yaml` is now 9.2.0.
+
+## 9.1.0 - 2026-12-05
+
+Additive. Reduce the minimum password length for user creation and password updates from 12 to 8 characters (MET-A-030, #552).
+
+- `password` in `user-create.schema.json` and `user-update.schema.json` now requires at least 8 characters instead of 12. The requirement of at least one digit remains unchanged.
+- `POST /api/v1/users` and `PATCH /api/v1/users/{userId}` accept passwords that meet the new requirement. Invalid passwords still get 400 `E0006`.
+- `info.version` in `openapi.yaml` is now 9.1.0.
+
+## 9.0.0 - 2026-12-05
+
+Breaking. The `position-report` Socket.IO event is removed (#403). No client listened to it anymore: after a report, operators refetch on `activations-changed` instead.
+
+- The server no longer emits `position-report` after an accepted position report, and the event is gone from `shared/socket/events.ts`.
+- After every accepted report that is not a repeat, the server still emits the empty `activations-changed` to the operators and stewards of the activation's line group. Operators refetch `GET /api/v1/activations`, and stewards their active scenario.
+- `POST /api/v1/position-reports`, the stored reports, the `POSITION_REPORTED` incident log event and the offline queue on the phone are unchanged.
+- `info.version` in `openapi.yaml` is now 9.0.0.
 
 ## 8.19.0 - 2026-12-02
 

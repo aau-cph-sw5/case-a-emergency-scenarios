@@ -84,6 +84,17 @@ export function routeStops(route: readonly MapRouteStop[]): string[] | null {
   return stations;
 }
 
+// Drops stops the network does not reach, such as shafts, so the route bridges them.
+export function mappedStops(
+  stops: readonly string[] | null,
+  lines: readonly Pick<MapLine, "connections">[],
+): string[] | null {
+  if (stops === null) return null;
+  const reached = new Set(lines.flatMap((line) => line.connections.flat()));
+  const kept = stops.filter((station) => reached.has(station));
+  return kept.length < 2 ? null : kept;
+}
+
 // A route takes the colour of the single Metro line that contains all of its
 // connections. Empty routes, routes shared by multiple lines, or routes that
 // match no line use fallbackColor.
@@ -159,7 +170,7 @@ export function scenarioLines(
     .map((pattern) => {
       const tracks =
         pattern.trackNumber === 12 ? [1, 2] : [pattern.trackNumber];
-      const stops = routeStops(pattern.route);
+      const stops = mappedStops(routeStops(pattern.route), groupLines);
       let connections: MapLine["connections"] = [];
       if (stops === null) {
         missingRoutes = true;

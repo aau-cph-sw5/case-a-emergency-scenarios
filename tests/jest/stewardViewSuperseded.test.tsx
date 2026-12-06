@@ -6,6 +6,7 @@ import activeState from "../../fixtures/v1/scenario-state.json";
 import scenario from "../../fixtures/v1/scenarios/DEMO-001.json";
 import {
   StewardView,
+  fullMessage,
   supersededMessage,
 } from "../../mobile/src/screens/StewardView";
 import { RETRY_DELAYS_MS } from "../../mobile/src/offline/queue-delivery";
@@ -98,6 +99,7 @@ const nothingSent = {
   rejected: 0,
   pending: 0,
   superseded: [],
+  full: [],
 };
 
 const queued = {
@@ -339,6 +341,7 @@ describe("StewardView superseded reports", () => {
       rejected: 1,
       pending: 0,
       superseded: [queued],
+      full: [],
     });
     showView({ status: "copy", reason: "offline", snapshot });
     const { rerender } = render(stewardView(false));
@@ -353,6 +356,29 @@ describe("StewardView superseded reports", () => {
       ),
     ).toBeTruthy();
     expect(flush).toHaveBeenCalledWith("7", token);
+  });
+
+  // #507: other stewards filled the station while the phone was offline.
+  it("tells the steward on reconnect that a queued report found the station full", async () => {
+    flush.mockResolvedValue({
+      acknowledged: 0,
+      rejected: 1,
+      pending: 0,
+      superseded: [],
+      full: [queued],
+    });
+    showView({ status: "copy", reason: "offline", snapshot });
+    const { rerender } = render(stewardView(false));
+
+    showView({ status: "live", notices: [], snapshot });
+    rerender(stewardView(true));
+
+    expect(
+      await screen.findByText(
+        "Din position ved Station B blev afvist, fordi Station B allerede havde nok stewards. Vælg en anden station.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("Positionen blev ikke modtaget.")).toBeNull();
   });
 
   it("fetches the server's copy once a report saved offline is delivered", async () => {
@@ -379,6 +405,7 @@ describe("StewardView superseded reports", () => {
       rejected: 1,
       pending: 0,
       superseded: [queued],
+      full: [],
     });
     showView({ status: "copy", reason: "offline", snapshot });
     const { rerender } = render(stewardView(false));
@@ -472,6 +499,18 @@ describe("StewardView superseded reports", () => {
       ]),
     ).toBe(
       "2 positioner (Station B, Station C) blev afvist, fordi scenariet blev stoppet eller skiftet, efter du sendte dem.",
+    );
+  });
+
+  it("names every full station when several reports were refused", () => {
+    expect(fullMessage([])).toBeNull();
+    expect(
+      fullMessage([
+        queued,
+        { ...queued, id: "report-2", station: "Station C" },
+      ]),
+    ).toBe(
+      "2 positioner (Station B, Station C) blev afvist, fordi stationerne allerede havde nok stewards. Vælg en anden station.",
     );
   });
 
