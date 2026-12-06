@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 9.2.0 - 2026-12-06
+## 9.4.0 - 2026-12-06
 
 Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.
 
@@ -8,7 +8,22 @@ Additive. The operator sets how many stewards a station requires during an activ
 - `staffing` in the scenario state now carries the operator's number for a station once one is set, instead of the scenario's `minimumStaffing`. Reservations follow it at once: a higher number takes more stewards, and a lower one refuses new ones with `E1008`. Stewards already on the way, arrived or done keep their place, and the ones above the new number are extra.
 - Each change is written to the incident log as `STAFFING_CHANGED` (schema version 1) with the operator as actor, the server time, and `stationId`, `previous` and `required` in the payload. Setting the number the station already has writes nothing.
 - After a change the server sends `activations-changed` to the line group's operators and stewards.
-- `info.version` in `openapi.yaml` is now 9.2.0.
+- `info.version` in `openapi.yaml` is now 9.4.0.
+
+## 9.3.0 - 2026-12-05
+
+Additive. `GET /api/v1/admin/logs` accepts optional `action` and `date` filters
+for the administration activity log (#351). Dates follow the Europe/Copenhagen
+calendar. Filters apply before pagination.
+
+## 9.2.0 - 2026-12-05
+
+Additive. Administrators can retrieve account and scenario audit entries with
+`GET /api/v1/admin/logs` (MET-A-030, #349). Successful creations, edits and
+changes to a scenario's selected version write an entry in the same transaction
+as the change. Each entry contains an action, actor, timestamp and target ID.
+The endpoint returns up to 100 entries per page and accepts `beforeId` to
+retrieve older entries.
 
 ## 9.1.0 - 2026-12-05
 

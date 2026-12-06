@@ -40,7 +40,10 @@ export async function getUsers(_request: Request, response: Response) {
 }
 
 export async function postUser(request: Request, response: Response) {
-  const result = await createUser(request.body as UserCreate);
+  const result = await createUser(
+    response.locals.user as AuthUser,
+    request.body as UserCreate,
+  );
   if (result.kind === "username-taken") {
     conflict(response, "The username is already taken");
     return;

@@ -37,14 +37,17 @@ jest.mock("../../web/src/ScenarioBuilder", () => ({
   ScenarioBuilder: ({
     onLogout,
     onUsers,
+    homeActions,
   }: {
     onLogout: () => void;
     onUsers: () => void;
+    homeActions?: React.ReactNode;
   }) => (
     <main>
       <h1>Admin</h1>
       <button onClick={onLogout}>Log ud</button>
       <button onClick={onUsers}>Brugere</button>
+      {homeActions}
     </main>
   ),
 }));
@@ -137,6 +140,7 @@ describe("operator app session states", () => {
     expect(container.textContent).toContain("Operator log ud");
     // User management is only on the admin dashboard.
     expect(container.textContent).not.toContain("Brugere");
+    expect(container.textContent).not.toContain("Aktivitetslog");
     expect(useAuthenticatedSocket).toHaveBeenCalledWith(
       expect.anything(),
       session.token,
@@ -156,6 +160,7 @@ describe("operator app session states", () => {
     await showApp();
     expect(container.querySelector("h1")?.textContent).toBe("Admin");
     expect(container.textContent).toContain("Brugere");
+    expect(container.textContent).toContain("Aktivitetslog");
     expect(container.textContent).not.toContain("Operator log ud");
     expect(useAuthenticatedSocket).toHaveBeenLastCalledWith(
       expect.anything(),

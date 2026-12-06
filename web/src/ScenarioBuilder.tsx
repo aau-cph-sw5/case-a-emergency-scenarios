@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { AdminScenarioList } from "./components/AdminScenarioList";
 import MapRender from "../../shared/MapRenderer";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -14,10 +15,12 @@ export function ScenarioBuilder({
   token,
   onLogout,
   onUsers,
+  homeActions,
 }: {
   token: string;
   onLogout: () => void;
   onUsers: () => void;
+  homeActions?: ReactNode;
 }) {
   const builder = useScenarioBuilder(token);
   const { network, networkError, retryNetwork, view, setView, lineGroup } =
@@ -145,6 +148,7 @@ export function ScenarioBuilder({
                 <strong>Brugere</strong>
                 <span>Administrer brugere og roller</span>
               </button>
+              {homeActions}
             </div>
           </section>
         </div>

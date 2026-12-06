@@ -4,10 +4,8 @@ import { roleRoom } from "../realtime/socket-server.js";
 import type { CreateScenarioRequest } from "../../shared/types/v1/create-scenario-request.js";
 import type { UpdateScenarioRequest } from "../../shared/types/v1/update-scenario-request.js";
 import { ERROR_CODES, errorBody } from "../../shared/error-codes.js";
-import {
-  createScenario,
-  InvalidScenarioData,
-} from "../repositories/create-scenario-repository.js";
+import { InvalidScenarioData } from "../repositories/create-scenario-repository.js";
+import type { AuthUser } from "../services/auth-service.js";
 import {
   ScenarioEditConflict,
   InvalidScenarioEdit,
@@ -15,6 +13,7 @@ import {
   ScenarioVersionRouteMismatch,
 } from "../repositories/scenario-edit-repository.js";
 import {
+  createScenario,
   editScenario,
   deleteScenario,
   restoreScenario,
@@ -86,6 +85,7 @@ export async function selectScenarioVersionHandler(
   }
   try {
     const version = await selectCurrentScenarioVersion(
+      (response.locals.user as AuthUser).userId,
       request.params.scenarioId,
       id,
       (request.body as { expectedVersion: string }).expectedVersion,
@@ -137,7 +137,7 @@ export async function createScenarioHandler(
 ) {
   const input = request.body as CreateScenarioRequest;
   try {
-    await createScenario(input);
+    await createScenario((response.locals.user as AuthUser).userId, input);
     try {
       const io = request.app.locals.io as Server | undefined;
       io?.to(roleRoom("OPERATOR", input.lineGroup)).emit("scenarios-changed");
@@ -196,7 +196,11 @@ export async function updateScenarioHandler(
   }
   const input = request.body as UpdateScenarioRequest;
   try {
-    const version = await editScenario(current.scenarioId, input);
+    const version = await editScenario(
+      (response.locals.user as AuthUser).userId,
+      current.scenarioId,
+      input,
+    );
     try {
       const io = request.app.locals.io as Server | undefined;
       io?.to(roleRoom("OPERATOR", current.lineGroup)).emit("scenarios-changed");

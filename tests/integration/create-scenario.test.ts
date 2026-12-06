@@ -7,6 +7,7 @@ import { app } from "../../src/app.js";
 import { getDatabase } from "../../src/db/client.js";
 import { seedNetwork, type NetworkSeed } from "../../scripts/seed-network.js";
 import { seedTestUsers } from "../../scripts/seed-test-users.js";
+import type { AdministrationLogEntry } from "../../shared/types/v1/administration-log-entry.js";
 import { closeOwnerDatabase, getOwnerDatabase } from "./helpers.js";
 
 const owner = getOwnerDatabase();
@@ -861,6 +862,30 @@ test("scenario edits create a new version and reject stale writes", async () => 
   assert.equal(current.name, "Updated");
   assert.equal(current.currentVersion, "2");
   assert.equal(current.versions[0].operatingPlan.patterns[0].did, "UPDATED");
+  const logs = await fetch(`${baseUrl}/api/v1/admin/logs?limit=2`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(logs.status, 200);
+  const entries = (await logs.json()) as AdministrationLogEntry[];
+  assert.deepEqual(
+    entries.map(({ action, actorUsername, targetId }) => ({
+      action,
+      actorUsername,
+      targetId,
+    })),
+    [
+      {
+        action: "SCENARIO_UPDATED",
+        actorUsername: "create-operator",
+        targetId: id,
+      },
+      {
+        action: "SCENARIO_CREATED",
+        actorUsername: "create-operator",
+        targetId: id,
+      },
+    ],
+  );
 });
 test("edits a decimal version using whole numbers and keeps incrementing after switching back", async () => {
   const id = "CREATE-TEST-DECIMAL";
@@ -908,6 +933,18 @@ test("edits a decimal version using whole numbers and keeps incrementing after s
   assert.equal(select.status, 200);
   const secondEdit = await save("1.1");
   assert.equal(secondEdit.status, 201);
+  const logs = await fetch(`${baseUrl}/api/v1/admin/logs?limit=4`, { headers });
+  assert.equal(logs.status, 200);
+  const entries = (await logs.json()) as AdministrationLogEntry[];
+  assert.deepEqual(
+    entries.map(({ action, targetId }) => [action, targetId]),
+    [
+      ["SCENARIO_UPDATED", id],
+      ["SCENARIO_UPDATED", id],
+      ["SCENARIO_UPDATED", id],
+      ["SCENARIO_CREATED", id],
+    ],
+  );
   assert.deepEqual(await secondEdit.json(), { scenarioId: id, version: "3" });
   const updated = await (await fetch(url, { headers })).json();
   assert.equal(updated.currentVersion, "3");
