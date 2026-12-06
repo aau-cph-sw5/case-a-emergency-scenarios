@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 9.5.0 - 2026-12-06
+## 9.6.0 - 2026-12-06
 
 Additive. Deleting an account, deleting a scenario, and restoring a scenario
 record administration log entries in the same transaction as the change.
