@@ -18,6 +18,7 @@ import { sendPositionReport } from "../../mobile/src/api/position-report";
 import { ERROR_CODES } from "../../shared/error-codes";
 import { colors, coverageColors, motion } from "../../shared/Theme";
 import { resetRememberedStatuses } from "../../mobile/src/data/steward-status";
+import { playConfirmation } from "../../mobile/src/feedback/confirmation-sound";
 import { StewardView } from "../../mobile/src/screens/StewardView";
 import { positionReportDelivery } from "../../mobile/src/offline/position-report-delivery-instance";
 import { queuePositionReport } from "../../mobile/src/offline/queue-position-report";
@@ -117,6 +118,9 @@ jest.mock("../../mobile/src/offline/waiting-report", () => ({
 jest.mock("../../mobile/src/offline/queue-position-report", () => ({
   queuePositionReport: jest.fn(),
 }));
+jest.mock("../../mobile/src/feedback/confirmation-sound", () => ({
+  playConfirmation: jest.fn(),
+}));
 // Station messages are sent with the reports; none are queued in these tests.
 jest.mock("../../mobile/src/offline/station-message-store", () => ({
   stationMessageQueueStore: {
@@ -154,6 +158,7 @@ const queue = jest.mocked(queuePositionReport);
 const flush = jest.mocked(positionReportDelivery.flush);
 const waiting = jest.mocked(waitingReport);
 const rejection = jest.mocked(reportRejection);
+const confirmation = jest.mocked(playConfirmation);
 
 // Steward 9's report to Station B as it is saved on the phone.
 const queuedReport = {
@@ -274,6 +279,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       "EN_ROUTE",
     );
     expect(await screen.findByText("PÅ VEJ")).toBeTruthy();
+    // Going on the way is queued on the phone, not a check-in (MET-A-033)
+    expect(confirmation).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
     // The chat opens only once checked in, and the steward is told so (#335).
     expect(screen.queryByLabelText("Åbn chat med kontrolrummet")).toBeNull();
@@ -291,6 +298,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
 
     expect(report).toHaveBeenLastCalledWith("token", "Station B", 1, "ARRIVED");
     expect(await screen.findByText(/^ANKOMMET/)).toBeTruthy();
+    expect(confirmation).toHaveBeenCalledTimes(1);
+    expect(confirmation).toHaveBeenLastCalledWith("checkIn");
     expect(screen.getByLabelText("Åbn chat med kontrolrummet")).toBeTruthy();
     expect(
       screen.queryByText(
@@ -307,6 +316,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       "CHECKED_OUT",
     );
     expect(await screen.findByText("IKKE VALGT")).toBeTruthy();
+    expect(confirmation).toHaveBeenCalledTimes(2);
+    expect(confirmation).toHaveBeenLastCalledWith("checkOut");
     expect(screen.getByLabelText("Vælg Station B")).toBeTruthy();
     expect(screen.queryByLabelText("Åbn chat med kontrolrummet")).toBeNull();
   });
@@ -411,6 +422,8 @@ describe("StewardView status (MET-A-015, #263, #305)", () => {
       screen.getByText("Stationen er ikke en del af det aktive scenarie."),
     ).toBeTruthy();
     expect(await screen.findByText("PÅ VEJ")).toBeTruthy();
+    // A refused check-in plays no confirmation (MET-A-033)
+    expect(confirmation).not.toHaveBeenCalled();
   });
 
   it("shows the refusal and keeps no status when going on the way is refused", async () => {

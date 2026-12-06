@@ -44,9 +44,9 @@ async function createUser(
   passwordHash: string,
   role: Role,
   lineGroup: LineGroup,
+  db: Db,
 ): Promise<User> {
-  const sql = getDatabase();
-  const [user] = await sql<User[]>`
+  const [user] = await db<User[]>`
     INSERT INTO users (username, password_hash, role, line_group)
     VALUES (${username}, ${passwordHash}, ${role}, ${lineGroup})
     RETURNING id AS "userId", username, role, line_group AS "lineGroup",

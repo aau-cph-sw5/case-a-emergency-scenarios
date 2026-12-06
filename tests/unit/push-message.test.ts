@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   ANNOUNCEMENT_CHANNEL_ID,
-  SCENARIO_CHANNEL_ID,
+  SCENARIO_END_CHANNEL_ID,
+  SCENARIO_START_CHANNEL_ID,
   STATION_CHANNEL_ID,
 } from "../../shared/push-channels.js";
 import {
@@ -50,7 +51,20 @@ test("a scenario push replaces an older one for the same line group and expires 
   assert.equal(message.android?.collapseKey, "scenario-M3_M4");
   assert.equal(message.android?.ttl, 60 * 60 * 1000);
   assert.equal(message.android?.priority, "high");
-  assert.equal(message.android?.notification?.channelId, SCENARIO_CHANNEL_ID);
+});
+
+// ADR 0016: each channel has its own alarm sound on the phone
+test("a scenario start and end go out on their own channels", () => {
+  const started = scenarioMessage(["token"], "M1_M2", "started", "Brand");
+  const ended = scenarioMessage(["token"], "M1_M2", "ended", "Brand");
+
+  assert.equal(
+    started.android?.notification?.channelId,
+    SCENARIO_START_CHANNEL_ID,
+  );
+  assert.equal(ended.android?.notification?.channelId, SCENARIO_END_CHANNEL_ID);
+  assert.notEqual(SCENARIO_START_CHANNEL_ID, STATION_CHANNEL_ID);
+  assert.notEqual(SCENARIO_END_CHANNEL_ID, STATION_CHANNEL_ID);
 });
 
 test("a scenario push says whether the scenario started or ended", () => {

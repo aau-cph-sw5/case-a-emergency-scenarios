@@ -16,9 +16,12 @@ import {
 
 jest.mock("expo", () => ({ isRunningInExpoGo: jest.fn(() => false) }));
 jest.mock("expo-notifications", () => ({
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { HIGH: 6, MAX: 7 },
+  AndroidAudioUsage: { ALARM: 4 },
+  AndroidAudioContentType: { SONIFICATION: 4 },
   setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => null),
+  deleteNotificationChannelAsync: jest.fn(async () => undefined),
   requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
   getDevicePushTokenAsync: jest.fn(async () => ({
     type: "android",
@@ -46,7 +49,7 @@ afterEach(() => {
 });
 
 describe("registerPush", () => {
-  it("creates the scenario channel and gives the server the phone's FCM token", async () => {
+  it("creates the scenario channels and gives the server the phone's FCM token", async () => {
     const fetch = jest.spyOn(global, "fetch").mockResolvedValue(response(204));
 
     await expect(registerPush("session-token", signal())).resolves.toBe(
@@ -58,9 +61,25 @@ describe("registerPush", () => {
     await expect(
       handler?.handleNotification({} as Notifications.Notification),
     ).resolves.toMatchObject({ shouldShowBanner: true });
+    // ADR 0016: own sounds on the alarm stream, the old channel deleted
     expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+      "scenario-start",
+      expect.objectContaining({
+        importance: 7,
+        sound: "scenario_start.mp3",
+        audioAttributes: expect.objectContaining({ usage: 4 }),
+      }),
+    );
+    expect(notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+      "scenario-end",
+      expect.objectContaining({
+        importance: 7,
+        sound: "scenario_end.mp3",
+        audioAttributes: expect.objectContaining({ usage: 4 }),
+      }),
+    );
+    expect(notifications.deleteNotificationChannelAsync).toHaveBeenCalledWith(
       "scenarios",
-      expect.objectContaining({ importance: 4 }),
     );
     expect(fetch).toHaveBeenCalledWith(
       expect.stringContaining("/api/v1/me/push-token"),

@@ -1,12 +1,54 @@
 # Scenario State Contract Changelog
 
-## 8.20.0 - 2026-12-04
+## 9.5.0 - 2026-12-06
 
 Additive. `GET /api/v1/network` now returns `crossovers`.
 
 - `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.
 - The field is optional, so a network saved before this change is still valid.
-- `info.version` in `openapi.yaml` is now 8.20.0.
+- `info.version` in `openapi.yaml` is now 9.5.0.
+
+## 9.4.0 - 2026-12-06
+
+Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.
+
+- New `PUT /api/v1/activations/{activationId}/staffing/{station}` with `staffing-change-request.schema.json` (`required`, 0 to 99), for the OPERATOR role in the activation's line group. Answers 200 with the activation. Other roles get 403 `E0002`, another line group's or an unknown activation 404 `E0004`, a stood-down activation 409 `E1003` and a station outside the activation 409 `E1004`.
+- `staffing` in the scenario state now carries the operator's number for a station once one is set, instead of the scenario's `minimumStaffing`. Reservations follow it at once: a higher number takes more stewards, and a lower one refuses new ones with `E1008`. Stewards already on the way, arrived or done keep their place, and the ones above the new number are extra.
+- Each change is written to the incident log as `STAFFING_CHANGED` (schema version 1) with the operator as actor, the server time, and `stationId`, `previous` and `required` in the payload. Setting the number the station already has writes nothing.
+- After a change the server sends `activations-changed` to the line group's operators and stewards.
+- `info.version` in `openapi.yaml` is now 9.4.0.
+
+## 9.3.0 - 2026-12-05
+
+Additive. `GET /api/v1/admin/logs` accepts optional `action` and `date` filters
+for the administration activity log (#351). Dates follow the Europe/Copenhagen
+calendar. Filters apply before pagination.
+
+## 9.2.0 - 2026-12-05
+
+Additive. Administrators can retrieve account and scenario audit entries with
+`GET /api/v1/admin/logs` (MET-A-030, #349). Successful creations, edits and
+changes to a scenario's selected version write an entry in the same transaction
+as the change. Each entry contains an action, actor, timestamp and target ID.
+The endpoint returns up to 100 entries per page and accepts `beforeId` to
+retrieve older entries.
+
+## 9.1.0 - 2026-12-05
+
+Additive. Reduce the minimum password length for user creation and password updates from 12 to 8 characters (MET-A-030, #552).
+
+- `password` in `user-create.schema.json` and `user-update.schema.json` now requires at least 8 characters instead of 12. The requirement of at least one digit remains unchanged.
+- `POST /api/v1/users` and `PATCH /api/v1/users/{userId}` accept passwords that meet the new requirement. Invalid passwords still get 400 `E0006`.
+- `info.version` in `openapi.yaml` is now 9.1.0.
+
+## 9.0.0 - 2026-12-05
+
+Breaking. The `position-report` Socket.IO event is removed (#403). No client listened to it anymore: after a report, operators refetch on `activations-changed` instead.
+
+- The server no longer emits `position-report` after an accepted position report, and the event is gone from `shared/socket/events.ts`.
+- After every accepted report that is not a repeat, the server still emits the empty `activations-changed` to the operators and stewards of the activation's line group. Operators refetch `GET /api/v1/activations`, and stewards their active scenario.
+- `POST /api/v1/position-reports`, the stored reports, the `POSITION_REPORTED` incident log event and the offline queue on the phone are unchanged.
+- `info.version` in `openapi.yaml` is now 9.0.0.
 
 ## 8.19.0 - 2026-12-02
 

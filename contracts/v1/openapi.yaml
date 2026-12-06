@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 8.20.0
+  version: 9.5.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -421,8 +421,9 @@ paths:
         must require manning in an active scenario. The staff and
         reportedAt fields are required by the schema but replaced by the
         server: staff by the userId from the token, reportedAt by the time
-        the server accepted the report. An accepted report is forwarded to
-        connected operators as the position-report Socket.IO event.
+        the server accepted the report. After an accepted report that is not
+        a repeat, the server emits the empty activations-changed Socket.IO
+        event to the operators and stewards of the activation's line group.
         With taskDone true the steward reports the task at the station as
         done (MET-A-015). That is only allowed at the station of the
         steward's latest report (E1006 otherwise), and sending it again is
@@ -975,6 +976,114 @@ paths:
                   code: "E1003"
                   message: "'1' is already stood down"
 
+  /api/v1/activations/{activationId}/staffing/{station}:
+    put:
+      summary: Set how many stewards a station requires in the active scenario
+      description: >
+        Requires the OPERATOR role (#541). Sets the required staffing of one
+        station in the operator's own line group's active activation, for
+        the plus and minus buttons in the control room. The number replaces
+        the scenario's minimumStaffing for that station in staffing in the
+        scenario state, so POST /api/v1/position-reports takes more stewards
+        when it goes up and refuses new ones with E1008 when it goes down.
+        Lowering it never removes a steward who is on the way, arrived or
+        done there; the stewards above the new number are extra. Each change
+        is written to the incident log as STAFFING_CHANGED with the
+        operator, the server time, the station, the previous and the new
+        number. Setting the number the station already requires changes
+        nothing and writes no event. After a change the server sends
+        activations-changed to the line group's operators and stewards.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: activationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: station
+          in: path
+          required: true
+          description: The station code, as in staffing in the scenario state.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./staffing-change-request.schema.json"
+            example:
+              required: 2
+      responses:
+        "200":
+          description: Set. The activation with the new staffing.
+          content:
+            application/json:
+              schema:
+                $ref: "./scenario-state.schema.json"
+        "400":
+          description: >
+            The body is not a whole number from 0 to 99 (E0006)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0006"
+                  message: "Request body does not match contract schema"
+        "401":
+          description: Missing, invalid or expired bearer token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0001"
+                  message: "Invalid or expired token"
+        "403":
+          description: The signed-in role may not change the staffing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0002"
+                  message: "The authenticated user's role does not permit this action"
+        "404":
+          description: No activation with this id, or it belongs to another line group
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error:
+                  code: "E0004"
+                  message: "The requested resource does not exist"
+        "409":
+          description: >
+            The activation is stood down (E1003), or the station is not
+            part of it (E1004).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                stoodDown:
+                  value:
+                    error:
+                      code: "E1003"
+                      message: "The scenario has been stood down"
+                stationNotInScenario:
+                  value:
+                    error:
+                      code: "E1004"
+                      message: "The station is not part of the active scenario"
+
   /api/v1/station-threads:
     get:
       summary: List the station threads for the operator
@@ -1354,6 +1463,69 @@ paths:
                 error:
                   code: "E0007"
                   message: "The request conflicts with the current state of the resource"
+
+  /api/v1/admin/logs:
+    get:
+      summary: List administration logs
+      description: >
+        Requires the ADMIN role (MET-A-030). Lists successful account and
+        scenario creations and edits in descending log ID order. Optional
+        action and date filters apply before pagination. Pass the last entry's
+        ID as beforeId and retain the same filters to load the next page.
+        Returns an empty array when no entries match.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: beforeId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2147483647
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+        - name: action
+          in: query
+          description: The action to match exactly
+          schema:
+            type: string
+            enum:
+              [
+                ACCOUNT_CREATED,
+                ACCOUNT_UPDATED,
+                SCENARIO_CREATED,
+                SCENARIO_UPDATED,
+              ]
+        - name: date
+          in: query
+          description: The calendar date in Europe/Copenhagen
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The requested page of administration logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "./administration-log-entry.schema.json"
+        "400":
+          description: An invalid filter, page size, or cursor (E0005)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
 
   /api/v1/users:
     get:
