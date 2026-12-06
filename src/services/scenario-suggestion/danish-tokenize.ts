@@ -9,7 +9,7 @@ export type Tokenize = (text: string) => string[];
 
 // Station tokens start with this, so a plain word can never look like a
 // station: "orker" stems to "ork", while Orientkaj is "st:ork".
-const STATION_PREFIX = "st:";
+export const STATION_PREFIX = "st:";
 
 // A typo in a station name is accepted when the name is long enough that one
 // changed letter is unlikely to turn an ordinary word into it: one edit from 7

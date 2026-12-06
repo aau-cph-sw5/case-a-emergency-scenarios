@@ -322,22 +322,22 @@ test("an activation reaches stewards in full and operators as a signal", async (
   assert.equal(stewardGotSignal, false);
 });
 
-test("a position report reaches operators only, with the server's time", async () => {
+test("a position report signals the line group's operators and stewards", async () => {
   const stewardToken = await login(stewardUsername, "steward123", "mobile");
   const operatorToken = await login(operatorUsername, "operator123", "web");
   const operator = await open(operatorToken);
   const steward = await open(stewardToken);
 
-  let stewardGotReport = false;
-  steward.on("position-report", () => {
-    stewardGotReport = true;
+  let operatorGotReport = false;
+  operator.onAny((event) => {
+    if (event === "position-report") operatorGotReport = true;
   });
-  // The coverage changed, so the phones fetch again too (#310).
+  // The coverage changed, so the dashboard and the phones fetch again (#310).
+  const operatorGotSignal = new Promise<unknown[]>((resolve) =>
+    operator.once("activations-changed", (...args) => resolve(args)),
+  );
   const stewardGotSignal = new Promise<unknown[]>((resolve) =>
     steward.once("activations-changed", (...args) => resolve(args)),
-  );
-  const received = new Promise<Record<string, string>>((resolve) =>
-    operator.once("position-report", resolve),
   );
 
   // DEMO-002 was activated by the previous test.
@@ -351,8 +351,8 @@ test("a position report reaches operators only, with the server's time", async (
   const active = await activeResponse.json();
   assert.equal(active?.scenarioId, "DEMO-002");
 
-  // The phone's clock is wrong.
   // Station G is in DEMO-002, activated by the test above. The phone's clock is wrong.
+  const id = randomUUID();
   const before = Date.now();
   const response = await fetch(`${baseUrl}/api/v1/position-reports`, {
     method: "POST",
@@ -361,6 +361,7 @@ test("a position report reaches operators only, with the server's time", async (
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
+      id,
       activationId: active.activationId,
       staff: "",
       station: "Station G",
@@ -368,17 +369,20 @@ test("a position report reaches operators only, with the server's time", async (
     }),
   });
   assert.equal(response.status, 202);
-
-  const report = await received;
-  assert.equal(report.station, "Station G");
-  assert.notEqual(report.staff, "");
-  assert.ok(Date.parse(report.reportedAt) >= before);
-  assert.ok(Date.parse(report.reportedAt) <= Date.now());
+  assert.deepEqual(await operatorGotSignal, []);
   assert.deepEqual(await stewardGotSignal, []);
+
+  // The server replaced the staff and the time from the phone.
+  const [stored] = await getDatabase()<
+    { staff: string; reportedAt: Date }[]
+  >`SELECT staff, reported_at FROM position_reports WHERE client_report_id = ${id}`;
+  assert.notEqual(stored.staff, "");
+  assert.ok(stored.reportedAt.getTime() >= before);
+  assert.ok(stored.reportedAt.getTime() <= Date.now());
 
   // Give a wrongly sent event time to arrive before checking it did not.
   await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(stewardGotReport, false);
+  assert.equal(operatorGotReport, false);
 });
 
 test("a stand-down reaches stewards and operators as signals", async () => {

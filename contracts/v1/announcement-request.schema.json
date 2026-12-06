@@ -1,0 +1,27 @@
+{
+  "$id": "announcement-request.schema.json",
+  "title": "Announcement Request",
+  "description": "The body an operator sends to post a global chat announcement (MET-A-032). The line group and the sender are taken from the token. No other fields are allowed.",
+  "type": "object",
+  "required": ["clientMessageId", "text", "writtenAt"],
+  "additionalProperties": false,
+  "properties": {
+    "clientMessageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Client-generated UUID, made when the announcement is written and kept across retries. Sending it again with the same content returns the stored announcement without storing another. Reusing it for different content is rejected with 409 E0007."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "pattern": "\\S",
+      "description": "Free text, at least one character that is not whitespace and at most 1000 characters, counted as Unicode code points."
+    },
+    "writtenAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was written, from the device's clock. Kept across retries."
+    }
+  }
+}

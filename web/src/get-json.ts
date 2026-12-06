@@ -70,7 +70,7 @@ type RequestOptions = { body?: unknown; signals?: AbortSignal[] };
 // vite.config forwards /api to the server. A failed request or an unreadable
 // body is reported the same way for every method.
 async function requestJson<T>(
-  method: "GET" | "POST" | "PATCH",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   token: string,
   isValid: (data: unknown) => data is T,
@@ -101,9 +101,10 @@ export function getJson<T>(
 }
 
 // body is sent as JSON when given; without it the request has no body.
-// signal aborts the request, e.g. when the component unmounts.
+// signal aborts the request, e.g. when the component unmounts. An answer
+// without a body, such as 204, reaches isValid as null.
 export function sendJson<T>(
-  method: "POST" | "PATCH",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   token: string,
   isValid: (data: unknown) => data is T,
@@ -145,6 +146,14 @@ const MESSAGE_BY_STATUS: Record<number, string> = {
   404: NOT_FOUND,
   409: ALREADY_ACTIVE,
 };
+
+// Logs a failed request on one line. The error text can carry server data, so
+// line breaks are removed to stop it from faking extra console lines.
+export function logError(error: unknown): void {
+  const text =
+    error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  console.error(text.replaceAll(/[\r\n]+/g, " "));
+}
 
 // The code decides the text; an unknown or missing code falls back on the
 // status, so a new server code still gets a sensible text.

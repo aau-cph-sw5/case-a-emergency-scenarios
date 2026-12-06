@@ -27,6 +27,14 @@ export interface ScenarioState {
     fulfills: string;
     [k: string]: unknown;
   }[];
+  /**
+   * How many stewards each station in the activation requires (#507): the scenario version's minimumStaffing, summed per station, or the number an operator last set for the station in this activation (#541, PUT /api/v1/activations/{activationId}/staffing/{station}). A steward can only go on the way to a station while fewer stewards than required are on the way to it, arrived at it or done there (E1008 otherwise). The server always sends it from 8.19.0. It is optional so that a copy of the scenario state saved before then stays valid; clients then use minimumStaffing.
+   */
+  staffing?: {
+    station: string;
+    required: number;
+    [k: string]: unknown;
+  }[];
   lineGroup: "M1_M2" | "M3_M4";
   [k: string]: unknown;
 }

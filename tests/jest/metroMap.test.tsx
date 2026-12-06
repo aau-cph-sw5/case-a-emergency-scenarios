@@ -5,12 +5,19 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import { describe, expect, it, jest } from "@jest/globals";
-import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
-import { colors, DIDLineColors, lineColors } from "../../shared/Theme";
+import Svg, { Circle, G, Line, Path, Text as SvgText } from "react-native-svg";
+import {
+  colors,
+  DIDLineColors,
+  lineColors,
+  mutedOpacity,
+  palette,
+} from "../../shared/Theme";
+import { DEFAULT_VIEWBOX } from "../../shared/mapViewBox";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state";
 import { areaAroundStations } from "../../shared/scenario/affected-stations";
-import { closedStretchLine, MetroMap } from "../../web/src/components/MetroMap";
+import { MetroMap, ScenarioMapView } from "../../web/src/components/MetroMap";
 import { LiveDataContext } from "../../web/src/data/liveData";
 import { useNetwork } from "../../web/src/data/useNetwork";
 import { getLines, getStation } from "../../mockData/data";
@@ -161,12 +168,110 @@ const markedDots = () =>
     .filter((dot) => dot.props.fill === colors.requiredStation);
 
 describe("MetroMap", () => {
+  it("uses the same scenario map for version previews", () => {
+    const preview = render(
+      <ScenarioMapView
+        scenario={scenario}
+        scenarioId={scenario.scenarioId}
+        lineGroup="M1/M2"
+        deployments={null}
+        mapNetwork={testNetwork}
+        showColourSwitch={false}
+      />,
+    );
+    expect(markedDots()).toHaveLength(1);
+    const strokes = [
+      ...screen.UNSAFE_queryAllByType(Line),
+      ...screen.UNSAFE_queryAllByType(Path),
+    ].map((segment) => segment.props.stroke);
+    expect(strokes).toEqual(expect.arrayContaining(DIDLineColors.slice(0, 2)));
+    const updated = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern) => ({
+            ...pattern,
+            color: "#008D40",
+          })),
+        },
+      })),
+    };
+    preview.rerender(
+      <ScenarioMapView
+        scenario={updated}
+        scenarioId={updated.scenarioId}
+        lineGroup="M1/M2"
+        deployments={null}
+        mapNetwork={testNetwork}
+        showColourSwitch={false}
+      />,
+    );
+    expect(
+      [
+        ...screen.UNSAFE_queryAllByType(Line),
+        ...screen.UNSAFE_queryAllByType(Path),
+      ].some((segment) => segment.props.stroke === "#008D40"),
+    ).toBe(true);
+  });
   it("starts with the M1/M2 network fitted to the map", () => {
     render(withScenario(null, async () => scenario));
     expect(shownLines()).toEqual(["M1", "M2"]);
     expect(markedDots()).toHaveLength(0);
-    expect(viewBox()).not.toBe("0 0 950 700");
+    expect(viewBox()).not.toBe(DEFAULT_VIEWBOX);
     expect(screen.queryByText("M1")).toBeNull();
+  });
+
+  it("shows inferred turnbacks beyond passenger stops unless the track is covered", () => {
+    const turnbackScenario: Scenario = {
+      ...scenario,
+      lineGroup: "M3_M4",
+      covers: [],
+      versions: [
+        {
+          ...scenario.versions[0],
+          operatingPlan: {
+            name: "Plan",
+            patterns: [
+              {
+                operationType: "ROUNDTRIP",
+                routeCode: "MOP-EBR",
+                trackNumber: 12,
+                maximumTrains: 2,
+                did: "TURN",
+                color: "#008D40",
+                route: [
+                  { sequence: 1, station: "MOP" },
+                  { sequence: 2, station: "EBR" },
+                ],
+              },
+            ],
+          },
+          stationRequirements: [],
+        },
+      ],
+    };
+    const view = render(
+      withScenario(
+        turnbackScenario.scenarioId,
+        async () => turnbackScenario,
+        turnbackScenario,
+        "M3/M4",
+      ),
+    );
+    expect(screen.getByTestId("turnback-MOP-NEL")).toBeTruthy();
+    expect(screen.getByTestId("turnback-EBR-HOL")).toBeTruthy();
+    expect(screen.getByTestId("crossover-NEL-MOP")).toBeTruthy();
+    const blocked = {
+      ...turnbackScenario,
+      covers: [{ trackNumber: 1, stationA: "NEL", stationB: "MOP" }],
+    };
+    view.rerender(
+      withScenario(blocked.scenarioId, async () => blocked, blocked, "M3/M4"),
+    );
+    expect(screen.queryByTestId("turnback-MOP-NEL")).toBeNull();
+    expect(screen.getByTestId("turnback-EBR-HOL")).toBeTruthy();
   });
 
   it("zooms to the affected stretch, excluding distant staffing stations", () => {
@@ -193,15 +298,59 @@ describe("MetroMap", () => {
     ].map((segment) => segment.props.stroke);
     expect(strokes).toContain(mapLines[0].color);
     expect(strokes).toContain(mapLines[1].color);
-    expect(screen.UNSAFE_queryAllByType(Line)).toHaveLength(64);
-    expect(screen.getByText("TEST")).toBeTruthy();
-    expect(screen.getByText("TEST-2")).toBeTruthy();
+    expect(screen.UNSAFE_queryAllByType(Line)).toHaveLength(68);
+    expect(screen.getByText("Metrolinjer:")).toBeTruthy();
+    expect(screen.getByText("DID TEST")).toBeTruthy();
+    expect(screen.getByText("DID TEST-2")).toBeTruthy();
     expect(markedDots().length).toBeGreaterThan(0);
     const fullView = viewBox();
     fireEvent.press(screen.getByText("Zoom ind"));
     expect(viewBox()).toBe(areaAroundStations(["ISB", "UNI"], 160));
     fireEvent.press(screen.getByText("Zoom ud"));
     expect(viewBox()).toBe(fullView);
+  });
+
+  it("shows the maximum number of trains next to each destination ID", () => {
+    const counted: Scenario = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern, index) => ({
+            ...pattern,
+            maximumTrains: [12, 0][index] ?? pattern.maximumTrains,
+          })),
+        },
+      })),
+    };
+    render(withScenario(counted.scenarioId, async () => counted, counted));
+    expect(screen.getByText("12 tog")).toBeTruthy();
+    expect(screen.getByText("0 tog")).toBeTruthy();
+  });
+
+  it("shows the headway next to a destination ID only when it has one", () => {
+    const withHeadway: Scenario = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: {
+          ...version.operatingPlan,
+          patterns: version.operatingPlan.patterns.map((pattern, index) =>
+            index === 0 ? { ...pattern, headwaySeconds: 880 } : pattern,
+          ),
+        },
+      })),
+    };
+    render(
+      withScenario(
+        withHeadway.scenarioId,
+        async () => withHeadway,
+        withHeadway,
+      ),
+    );
+    expect(screen.getByText("1 tog 880 sekunder headway")).toBeTruthy();
+    expect(screen.getByText("1 tog")).toBeTruthy();
   });
 
   it("draws the saved colour of each route when coloured by destination ID", () => {
@@ -237,6 +386,9 @@ describe("MetroMap", () => {
       ...screen.UNSAFE_queryAllByType(Path),
     ].map((strip) => strip.props.stroke);
     expect(strokes).toEqual(expect.arrayContaining(savedColors));
+    // Coloured by destination ID, the legend lists the IDs, not the lines.
+    expect(screen.getByText("Destination IDs:")).toBeTruthy();
+    expect(screen.getByText("TEST")).toBeTruthy();
   });
 
   it("colours a route by its Metro line, and a route on several lines black", () => {
@@ -348,7 +500,12 @@ describe("MetroMap", () => {
     expect(shownLines()).toEqual([]);
     expect(viewBox()).not.toBe(areaAroundStations(["ISB", "UNI"], 160));
     expect(markedDots()).toHaveLength(0);
-    expect(screen.UNSAFE_queryAllByType(Path)).toHaveLength(0);
+    // The scenario runs nothing in this group, so its network is only drawn faded.
+    expect(
+      screen
+        .UNSAFE_queryAllByType(Path)
+        .every((path) => path.props.stroke === palette.networkGrey),
+    ).toBe(true);
     view.rerender(
       withScenario(
         scenario.scenarioId,
@@ -358,6 +515,37 @@ describe("MetroMap", () => {
       ),
     );
     expect(screen.getByText("Zoom ud")).toBeTruthy();
+  });
+
+  it("draws the rest of the line group faded, stations included", () => {
+    const patterns = [
+      {
+        ...scenario.versions[0].operatingPlan.patterns[0],
+        did: "ONLY-ISB",
+        route: ["KHC", "ISB", "UNI"].map((station, i) => ({
+          sequence: i + 1,
+          station,
+        })),
+      },
+    ];
+    const short = {
+      ...scenario,
+      versions: scenario.versions.map((version) => ({
+        ...version,
+        operatingPlan: { ...version.operatingPlan, patterns },
+      })),
+    };
+    render(withScenario(scenario.scenarioId, async () => short, short));
+    const strokes = [
+      ...screen.UNSAFE_queryAllByType(Line),
+      ...screen.UNSAFE_queryAllByType(Path),
+    ].map((segment) => segment.props.stroke);
+    expect(strokes).toContain(palette.networkGrey);
+    expect(
+      screen
+        .UNSAFE_queryAllByType(G)
+        .some((group) => group.props.opacity === mutedOpacity),
+    ).toBe(true);
   });
 
   it("shows blocked track and the required staffing count", () => {
@@ -450,35 +638,57 @@ describe("MetroMap", () => {
     );
     expect(uniDot()).toBe(colors.statusGreen);
   });
-});
 
-describe("closedStretchLine", () => {
-  const running = [
-    {
-      name: "1",
-      tracks: [1],
-      connections: [["FB", "FOR"]] as [string, string][],
-    },
-  ];
-
-  it("draws a covered segment that no running route draws", () => {
-    const line = closedStretchLine(
-      [
-        { trackNumber: 1, stationA: "VAN", stationB: "FL" },
-        { trackNumber: 1, stationA: "FB", stationB: "FOR" },
+  it("draws both a running track and an adjacent blocked track on the same segment", () => {
+    const singleTrackScenario: Scenario = {
+      ...scenario,
+      covers: [{ trackNumber: 2, stationA: "ISB", stationB: "UNI" }],
+      versions: [
+        {
+          ...scenario.versions[0],
+          operatingPlan: {
+            ...scenario.versions[0].operatingPlan,
+            patterns: [
+              {
+                operationType: "PENDULUM",
+                routeCode: "ISB-UNI",
+                trackNumber: 1,
+                maximumTrains: 1,
+                did: "TEST-SINGLE",
+                route: [
+                  { sequence: 1, station: "ISB" },
+                  { sequence: 2, station: "UNI" },
+                ],
+              },
+            ],
+          },
+        },
       ],
-      running,
-    );
-    expect(line?.connections).toEqual([["VAN", "FL"]]);
-    expect(line?.tracks).toEqual([1]);
-  });
-
-  it("draws nothing when every covered segment is already on a route", () => {
-    expect(
-      closedStretchLine(
-        [{ trackNumber: 1, stationA: "FOR", stationB: "FB" }],
-        running,
+    };
+    render(
+      withScenario(
+        singleTrackScenario.scenarioId,
+        async () => singleTrackScenario,
+        singleTrackScenario,
       ),
-    ).toBeNull();
+    );
+    const lines = screen.UNSAFE_queryAllByType(Line);
+    // The rest of the line group is drawn faded in grey and is not a route.
+    const running = lines.filter(
+      (strip) =>
+        strip.props.strokeDasharray === undefined &&
+        strip.props.stroke !== palette.networkGrey,
+    );
+    const blocked = lines.filter(
+      (strip) => strip.props.strokeDasharray !== undefined,
+    );
+    expect(running).toHaveLength(2);
+    expect(
+      running.every((strip) => strip.props.stroke === mapLines[0].color),
+    ).toBe(true);
+    expect(blocked).toHaveLength(2);
+    expect(
+      blocked.every((strip) => strip.props.stroke === colors.blockedTrack),
+    ).toBe(true);
   });
 });

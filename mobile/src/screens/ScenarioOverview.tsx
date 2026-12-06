@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -7,8 +7,9 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import type { ScenarioSnapshot } from "../../../shared/offline/scenario-snapshot";
-import { lineColors, colors, palette, steward } from "../../../shared/Theme";
+import { cardRadius, colors, spacing, steward } from "../../../shared/Theme";
 import { staffingWords } from "../components/StatusBox";
 import {
   ListCard,
@@ -18,20 +19,20 @@ import {
 } from "../components/ListCard";
 import { MovingRow } from "../components/MovingRow";
 import { Swap } from "../components/Swap";
-import MapRender from "../../../shared/MapRenderer";
 import type { MapNetwork } from "../../../shared/network/network";
 import type { NetworkStatus } from "../network/useNetwork";
-import {
-  affectedStations,
-  affectedStretchAsMapLine,
-  networkWithoutStretch,
-} from "../../../shared/scenario/affected-stations";
-import {
-  getStationState,
-  stationCoverage,
-} from "../../../shared/components/stationState";
+import { getStationState } from "../../../shared/components/stationState";
 import { zoomedViewBox } from "./map-zoom";
-import { findOwnAssignment } from "./own-assignment";
+import { MapNotes, StewardMap } from "./StewardMap";
+import { Padlock } from "../components/Padlock";
+import {
+  deriveStewardMapModel,
+  fullStations,
+  ownStations,
+  requiredRows,
+  type StationRequirement,
+  type StewardMapModel,
+} from "./steward-map-data";
 
 // One task of the own station. A task that fits on one line is a plain row.
 // A longer one shows its first line and a chevron, and a press opens it to
@@ -78,73 +79,15 @@ function TaskRow({
   );
 }
 
-// The colour of the affected stretch on the map.
-const STRETCH_COLOR = lineColors[0];
-// The colour of the steward's own station on the map.
-const OWN_COLOR = palette.metroSummerRed;
 // A station row (#376). When the stations do not all fit, the ordinary rows
 // get lower, all by the same amount, down to ROW_MIN (name and line under it
 // still fit); the own or the chosen row keeps steward.ownRowHeight.
 const ROW_HEIGHT = 48;
 const ROW_MIN = 34;
-
-type StationRequirement = NonNullable<
-  ScenarioSnapshot["scenario"]["versions"][number]["stationRequirements"]
->[number];
-
-// One row per station (#376). A scenario can have several requirement rows
-// for the same station (one per placement), and a station must never be
-// listed twice. The rows are merged in the order the station first appears,
-// and the station needs the stewards of all its rows together: a station
-// that needs 1 on the platform and 1 at the entrance needs 2.
-export function oneRowPerStation(
-  rows: readonly StationRequirement[],
-): StationRequirement[] {
-  const merged = new Map<string, StationRequirement>();
-  for (const row of rows) {
-    const seen = merged.get(row.station);
-    merged.set(
-      row.station,
-      seen
-        ? {
-            ...seen,
-            minimumStaffing: seen.minimumStaffing + row.minimumStaffing,
-          }
-        : row,
-    );
-  }
-  return [...merged.values()];
-}
-
-// The steward's own station and the one they checked out from (#310). The
-// own assignment stands out without interaction (MET-A-010 criterion 2);
-// userId comes from the offline copy, so this works offline. The station the
-// app just assigned comes first, since the server does not record it in the
-// deployments yet (#263). A checked-out deployment keeps the steward as staff,
-// so the control room sees who was there (#289); it is not the steward's own
-// station any more, and after checking out an older copy may still show them
-// there, so the app's own status decides (#310).
-function ownStations(
-  snapshot: ScenarioSnapshot,
-  assignedStation: string | undefined,
-  checkedOutStation: string | undefined,
-) {
-  const ownAssignment = findOwnAssignment(
-    snapshot.state.deployments,
-    snapshot.userId,
-  );
-  const leftStation =
-    checkedOutStation ??
-    (ownAssignment?.status === "CHECKED_OUT"
-      ? ownAssignment.fulfills
-      : undefined);
-  const ownStation =
-    assignedStation ??
-    (checkedOutStation === undefined && ownAssignment?.status !== "CHECKED_OUT"
-      ? ownAssignment?.fulfills
-      : undefined);
-  return { ownStation, leftStation };
-}
+// After the staffing words of a station nobody else can go to (#507). Not
+// "dækket": covered means enough stewards have arrived (ADR 0015), and a
+// station is already full when they are on the way.
+const FULL_WORDS = "nok stewards";
 
 // The map of the affected stretch (#376). It sits in the status card under
 // the status and is always shown; its box sets its size, and it zooms in on
@@ -156,82 +99,109 @@ function ownStations(
 // network and an affected stretch the map lacks sit at the bottom of the box.
 export function ScenarioMap({
   snapshot,
+  model,
   assignedStation,
   checkedOutStation,
   network,
   networkIsCached = false,
   networkStatus = "loading",
+  onExpand,
 }: {
   snapshot: ScenarioSnapshot;
+  model?: StewardMapModel | null;
   assignedStation?: string;
   checkedOutStation?: string;
   network?: MapNetwork | null;
   networkIsCached?: boolean;
   networkStatus?: NetworkStatus;
+  onExpand?: () => void;
 }) {
-  const { scenario, state } = snapshot;
   const { fontScale } = useWindowDimensions();
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const rows = oneRowPerStation(
-    scenario.versions[0]?.stationRequirements ?? [],
-  );
-  const { ownStation } = ownStations(
-    snapshot,
-    assignedStation,
-    checkedOutStation,
-  );
-  // The map is drawn again only when what it shows changes (MapCard): the
-  // scenario, the coverage level of a station, the own station or its size.
-  const levels = stationCoverage(rows, state);
-  // The scenario's own affected tracks may lack a station the (older, saved)
-  // network does not know.
-  const missingStretch =
-    network != null &&
-    (scenario.covers ?? []).some(
-      (segment) =>
-        !network.positions[segment.stationA] ||
-        !network.positions[segment.stationB],
+  // Reuse the model derived by StewardView when supplied; fall back to
+  // deriving locally for standalone callers and tests.
+  const resolvedModel =
+    model !== undefined
+      ? model
+      : network != null
+        ? deriveStewardMapModel(
+            snapshot,
+            network,
+            assignedStation,
+            checkedOutStation,
+          )
+        : null;
+
+  const renderContent = () => {
+    if (resolvedModel === null) {
+      return (
+        <Text style={styles.mapMessage}>{NETWORK_MESSAGES[networkStatus]}</Text>
+      );
+    }
+    const viewBox = zoomedViewBox(
+      resolvedModel.stations,
+      size.width,
+      size.height,
+      fontScale,
+      (station) => resolvedModel.mapData.positions[station],
     );
-  const notes = [
-    networkIsCached && "Viser gemt metronetværk.",
-    network != null &&
-      networkStatus === "incomplete" &&
-      "Det hentede metronetværk er ufuldstændigt.",
-  ].filter((note) => typeof note === "string");
+    const map = <StewardMap model={resolvedModel} viewBox={viewBox} />;
+    if (onExpand === undefined) return map;
+    return (
+      <Pressable
+        style={({ pressed }) => [
+          styles.fill,
+          pressed && styles.mapPreviewPressed,
+        ]}
+        onPress={onExpand}
+        accessibilityRole="button"
+        accessibilityLabel="Åbn kort over hele linjen"
+      >
+        {map}
+        <ExpandCue />
+      </Pressable>
+    );
+  };
+
   return (
     <View
       style={styles.fill}
       onLayout={(event) => setSize(event.nativeEvent.layout)}
     >
-      {network != null ? (
-        <MapCard
-          scenario={scenario}
-          scenarioKey={`${scenario.scenarioId}@${scenario.currentVersion}`}
-          levels={levels}
-          levelsKey={JSON.stringify(levels)}
-          ownStation={ownStation}
-          network={network}
-          width={size.width}
-          height={size.height}
-          fontScale={fontScale}
+      {renderContent()}
+      <MapNotes
+        networkIsCached={networkIsCached}
+        networkIncomplete={
+          resolvedModel !== null && networkStatus === "incomplete"
+        }
+        missingStretch={resolvedModel?.mapData.missingStretch ?? false}
+        missingRoutes={resolvedModel?.mapData.missingRoutes ?? false}
+        style={styles.mapNotes}
+      />
+    </View>
+  );
+}
+
+function ExpandCue() {
+  return (
+    <View
+      testID="expand-map-cue"
+      style={styles.expandCue}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Svg width={12} height={12} viewBox="0 0 24 24">
+        <Path
+          d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"
+          stroke={colors.text}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
         />
-      ) : (
-        <Text style={styles.mapMessage}>{NETWORK_MESSAGES[networkStatus]}</Text>
-      )}
-      {(notes.length > 0 || missingStretch) && (
-        <View style={styles.mapNotes} pointerEvents="none">
-          {notes.map((note) => (
-            <Text key={note} style={styles.mapNote}>
-              {note}
-            </Text>
-          ))}
-          {missingStretch && (
-            <Text accessibilityRole="alert" style={styles.mapNote}>
-              Den berørte strækning kan ikke vises fuldt ud på dette kort.
-            </Text>
-          )}
-        </View>
-      )}
+      </Svg>
+      <Text style={styles.expandCueText}>Udvid</Text>
     </View>
   );
 }
@@ -281,8 +251,11 @@ export function ScenarioOverview({
   const { scenario, state } = snapshot;
   // Every requirement row, for the tasks of the own station.
   const requirements = scenario.versions[0]?.stationRequirements ?? [];
-  // One row per station, for the list.
-  const rows = oneRowPerStation(requirements);
+  // One row per station, for the list, with what each requires now.
+  const rows = requiredRows(snapshot);
+  // Stations other stewards already have enough of (#507): greyed out and
+  // not selectable, since the server would refuse them.
+  const full = fullStations(snapshot);
   const { ownStation, leftStation } = ownStations(
     snapshot,
     assignedStation,
@@ -302,11 +275,13 @@ export function ScenarioOverview({
     " · ",
   );
   const [listHeight, setListHeight] = useState(0);
-  // After check in: whether the other stations are open (the tasks then
-  // close to their strip). It starts closed at every check in.
-  const arrived = ownArrived && ownStation !== undefined;
+  // The tasks of the own station show as soon as the steward has one: on the
+  // way, so they can prepare before they arrive (#510), and after check in.
+  const hasOwnStation = ownStation !== undefined;
+  // Whether the other stations are open (the tasks then close to their
+  // strip). It starts closed for every new own station.
   const [restOpen, setRestOpen] = useState(false);
-  if (!arrived && restOpen) setRestOpen(false);
+  if (!hasOwnStation && restOpen) setRestOpen(false);
 
   // The coverage of each row, counted once per render (the sort and the rows
   // both need it).
@@ -361,18 +336,23 @@ export function ScenarioOverview({
     const chosen = !own && row.station === selected;
     const coverage = coverageOf(row);
     const onGreen = own && ownArrived;
+    const isFull = !own && full.has(row.station);
     // Two colours only (#375): red when nobody is there or on the way, black
-    // otherwise; a highlighted row uses dark or white text instead.
+    // otherwise; a highlighted row uses dark or white text instead. A full
+    // station is greyed out (#507).
     const countColor = onGreen
       ? colors.textInverse
-      : own || chosen || coverage.current + coverage.enRoute > 0
-        ? colors.text
-        : steward.nobody;
-    const sub =
+      : isFull
+        ? steward.muted
+        : own || chosen || coverage.current + coverage.enRoute > 0
+          ? colors.text
+          : steward.nobody;
+    const words =
       row.station === leftStation && !own
         ? "Tjekket ud herfra"
         : staffingWords(coverage.current, coverage.enRoute);
-    const selectable = onSelect !== undefined && !own;
+    const sub = isFull ? `${words} · ${FULL_WORDS}` : words;
+    const selectable = onSelect !== undefined && !own && !isFull;
     // One row in every state, keyed by the station, so a chosen station that
     // becomes the own station stays the same element (#376).
     return (
@@ -394,6 +374,7 @@ export function ScenarioOverview({
             (own || chosen) && {
               backgroundColor: onGreen ? steward.green : steward.yellow,
             },
+            isFull && styles.fullRow,
           ]}
         >
           <View style={styles.grow}>
@@ -402,6 +383,7 @@ export function ScenarioOverview({
                 styles.name,
                 (own || chosen) && styles.bigName,
                 onGreen && styles.inverse,
+                isFull && styles.fullName,
               ]}
               numberOfLines={1}
             >
@@ -412,6 +394,9 @@ export function ScenarioOverview({
             </Swap>
           </View>
           {chosen && <Text style={styles.chosenMark}>✓</Text>}
+          {isFull && (
+            <Padlock size={16} color={steward.muted} testID="station-full" />
+          )}
           <Text style={[styles.count, { color: countColor }]}>
             {coverage.current}/{row.minimumStaffing}
             {coverage.current >= row.minimumStaffing ? " ✓" : ""}
@@ -432,11 +417,12 @@ export function ScenarioOverview({
     </View>
   );
 
-  // After check in only the own station matters (#376): the card shows the
-  // tasks of the own station, and the other stations open on request. It is
-  // an accordion in the same frame: opening the stations closes the tasks to
-  // their strip, and that strip opens them again.
-  if (arrived) {
+  // Once the steward has a station, on the way or checked in, only the own
+  // station matters (#376, #510): the card shows the tasks of the own
+  // station, and the other stations open on request. It is an accordion in
+  // the same frame: opening the stations closes the tasks to their strip,
+  // and that strip opens them again.
+  if (hasOwnStation) {
     // The two parts move by themselves (ListSection).
     const toggle = () => setRestOpen((open) => !open);
     return (
@@ -507,90 +493,6 @@ export function ScenarioOverview({
   );
 }
 
-type MapCardProps = {
-  scenario: ScenarioSnapshot["scenario"];
-  // What the map shows, as plain values, so a new copy of the same scenario
-  // or the same coverage does not draw the map again.
-  scenarioKey: string;
-  levels: ReturnType<typeof stationCoverage>;
-  levelsKey: string;
-  ownStation: string | undefined;
-  // The network the map is drawn from. A new object (a new fetch) draws it
-  // again.
-  network: MapNetwork;
-  width: number;
-  height: number;
-  fontScale: number;
-};
-
-// The SVG map of the affected stretch. Drawing it is the most expensive part
-// of the screen, and the screen renders many times for one status change, so
-// it is drawn again only when one of the plain values above changes.
-const MapCard = memo(
-  function MapCard({
-    scenario,
-    levels,
-    ownStation,
-    network,
-    width,
-    height,
-    fontScale,
-  }: MapCardProps) {
-    const position = (station: string) => network.positions[station];
-    const stretch = affectedStretchAsMapLine(scenario, position);
-    const networkLines = networkWithoutStretch(
-      network.lines,
-      stretch.connections,
-    );
-    // The scenario carries its own affected tracks, even if an offline map is
-    // older.
-    const availableSegments = [...network.segments, ...(scenario.covers ?? [])];
-    const required = oneRowPerStation(
-      scenario.versions[0]?.stationRequirements ?? [],
-    );
-    return (
-      <MapRender
-        viewBox={zoomedViewBox(
-          affectedStations(scenario),
-          width,
-          height,
-          fontScale,
-          position,
-        )}
-        lines={[...networkLines, stretch]}
-        positions={network.positions}
-        availableSegments={availableSegments}
-        ringStations={network.ringStations}
-        colors={{
-          [scenario.name]: STRETCH_COLOR,
-          M1: palette.networkGrey,
-          M2: palette.networkGrey,
-          M3: palette.networkGrey,
-          M4: palette.networkGrey,
-        }}
-        showLineButtons={false}
-        highlightStation={ownStation}
-        highlightColor={OWN_COLOR}
-        // Every station the scenario needs staff at, coloured by how far it
-        // is covered right now, like the dashboard (MET-A-011).
-        markedStations={required.map((row) => row.station)}
-        requiredStaffing={Object.fromEntries(
-          required.map((row) => [row.station, row.minimumStaffing]),
-        )}
-        stationCoverage={levels}
-      />
-    );
-  },
-  (a, b) =>
-    a.scenarioKey === b.scenarioKey &&
-    a.levelsKey === b.levelsKey &&
-    a.ownStation === b.ownStation &&
-    a.network === b.network &&
-    a.width === b.width &&
-    a.height === b.height &&
-    a.fontScale === b.fontScale,
-);
-
 function sortedActions(row: StationRequirement) {
   return [...(row.actions ?? [])].sort((a, b) => a.sequence - b.sequence);
 }
@@ -603,16 +505,37 @@ const styles = StyleSheet.create({
   mapMessage: {
     color: steward.muted,
     fontSize: 14,
-    padding: 16,
+    padding: spacing.large,
     textAlign: "center",
   },
+  mapPreviewPressed: {
+    opacity: 0.85,
+  },
+  expandCue: {
+    alignItems: "center",
+    backgroundColor: colors.background,
+    borderColor: steward.line,
+    borderRadius: cardRadius,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: spacing.small,
+    paddingHorizontal: 6,
+    paddingVertical: spacing.small,
+    position: "absolute",
+    right: 6,
+    top: 6,
+  },
+  expandCueText: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: "700",
+  },
   mapNotes: {
-    bottom: 4,
+    bottom: spacing.small,
     left: 8,
     position: "absolute",
     right: 8,
   },
-  mapNote: { color: steward.muted, fontSize: 11, textAlign: "center" },
   row: {
     alignItems: "center",
     borderTopColor: steward.line,
@@ -630,6 +553,10 @@ const styles = StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 16, fontWeight: "700" },
   bigName: { fontSize: 22 },
+  // A station nobody else can go to (#507): the list's grey strip colour and
+  // muted text, which still reads at 6:1 on it.
+  fullRow: { backgroundColor: steward.strip },
+  fullName: { color: steward.muted },
   sub: { color: steward.muted, fontSize: 12 },
   inverse: {
     color: colors.textInverse,
@@ -650,7 +577,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
   },
-  // The tasks of the own station after check in.
+  // The tasks of the own station.
   placement: {
     color: steward.muted,
     fontSize: 14,

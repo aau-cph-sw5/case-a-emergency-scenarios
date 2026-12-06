@@ -14,4 +14,5 @@ test("GET /healthcheck responds 200 with ok: true", async (t) => {
 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true });
+  assert.equal(response.headers.get("x-powered-by"), null);
 });

@@ -1,5 +1,126 @@
 # Scenario State Contract Changelog
 
+## 9.6.0 - 2026-12-06
+Additive. Deleting an account, deleting a scenario, and restoring a scenario
+record administration log entries in the same transaction as the change.
+`GET /api/v1/admin/logs` returns and filters by `ACCOUNT_DELETED`,
+`SCENARIO_DELETED`, and `SCENARIO_RESTORED`.
+
+`info.version` in `openapi.yaml` is now 9.6.0.
+
+## 9.5.0 - 2026-12-06
+Additive. `GET /api/v1/network` now returns `crossovers`.
+
+- `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.
+- The field is optional, so a network saved before this change is still valid.
+- `info.version` in `openapi.yaml` is now 9.5.0.
+
+## 9.4.0 - 2026-12-06
+
+Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.
+
+- New `PUT /api/v1/activations/{activationId}/staffing/{station}` with `staffing-change-request.schema.json` (`required`, 0 to 99), for the OPERATOR role in the activation's line group. Answers 200 with the activation. Other roles get 403 `E0002`, another line group's or an unknown activation 404 `E0004`, a stood-down activation 409 `E1003` and a station outside the activation 409 `E1004`.
+- `staffing` in the scenario state now carries the operator's number for a station once one is set, instead of the scenario's `minimumStaffing`. Reservations follow it at once: a higher number takes more stewards, and a lower one refuses new ones with `E1008`. Stewards already on the way, arrived or done keep their place, and the ones above the new number are extra.
+- Each change is written to the incident log as `STAFFING_CHANGED` (schema version 1) with the operator as actor, the server time, and `stationId`, `previous` and `required` in the payload. Setting the number the station already has writes nothing.
+- After a change the server sends `activations-changed` to the line group's operators and stewards.
+- `info.version` in `openapi.yaml` is now 9.4.0.
+
+## 9.3.0 - 2026-12-05
+
+Additive. `GET /api/v1/admin/logs` accepts optional `action` and `date` filters
+for the administration activity log (#351). Dates follow the Europe/Copenhagen
+calendar. Filters apply before pagination.
+
+## 9.2.0 - 2026-12-05
+
+Additive. Administrators can retrieve account and scenario audit entries with
+`GET /api/v1/admin/logs` (MET-A-030, #349). Successful creations, edits and
+changes to a scenario's selected version write an entry in the same transaction
+as the change. Each entry contains an action, actor, timestamp and target ID.
+The endpoint returns up to 100 entries per page and accepts `beforeId` to
+retrieve older entries.
+
+## 9.1.0 - 2026-12-05
+
+Additive. Reduce the minimum password length for user creation and password updates from 12 to 8 characters (MET-A-030, #552).
+
+- `password` in `user-create.schema.json` and `user-update.schema.json` now requires at least 8 characters instead of 12. The requirement of at least one digit remains unchanged.
+- `POST /api/v1/users` and `PATCH /api/v1/users/{userId}` accept passwords that meet the new requirement. Invalid passwords still get 400 `E0006`.
+- `info.version` in `openapi.yaml` is now 9.1.0.
+
+## 9.0.0 - 2026-12-05
+
+Breaking. The `position-report` Socket.IO event is removed (#403). No client listened to it anymore: after a report, operators refetch on `activations-changed` instead.
+
+- The server no longer emits `position-report` after an accepted position report, and the event is gone from `shared/socket/events.ts`.
+- After every accepted report that is not a repeat, the server still emits the empty `activations-changed` to the operators and stewards of the activation's line group. Operators refetch `GET /api/v1/activations`, and stewards their active scenario.
+- `POST /api/v1/position-reports`, the stored reports, the `POSITION_REPORTED` incident log event and the offline queue on the phone are unchanged.
+- `info.version` in `openapi.yaml` is now 9.0.0.
+
+## 8.19.0 - 2026-12-02
+
+Additive. Stations can no longer be overstaffed by accident (#507, #540). In the usability test of MET-A-027, two stewards could reserve a station that required one.
+
+- `scenario-state.schema.json` has an optional `staffing` list: each station in the activation with the number of stewards it `required`, the scenario version's `minimumStaffing` summed per station. The server always sends it. It is optional so that a scenario state saved on a phone before this version stays valid; clients then use `minimumStaffing`.
+- `POST /api/v1/position-reports` rejects `EN_ROUTE` with 409 `E1008` when the stewards on the way to the station, arrived at it or done there already reach its required staffing. Simultaneous reports for one station are decided one at a time. Stewards already at a full station keep their place, and a repeated `EN_ROUTE` from a steward already on the way there is still a harmless repeat.
+- Before this version, a steward who reported for a full station got an extra deployment. Activations that were overstaffed before the change still show every steward.
+- `info.version` in `openapi.yaml` is now 8.19.0. It skips 8.18.0, which the changelog lists but `openapi.yaml` never got.
+
+## 8.18.0 - 2026-12-01
+
+Additive. An operating pattern in `scenario.schema.json` has an optional `headwaySeconds`, the seconds between trains (#508). Metro's M1/M2 operating plans give it, and the seed loader requires it for every M1/M2 pattern, so M1/M2 seed files without it no longer load. M3/M4 patterns and scenarios made in the admin editor have none, and the field is then left out.
+
+- `info.version` in `openapi.yaml` is now 8.18.0.
+
+## 8.17.0 - 2026-12-01
+
+Additive. Global chat: operators send one-way announcements to all stewards in their line group (MET-A-032, #505).
+
+- New `GET /api/v1/announcements` lists the line group's announcements, newest first, for stewards and operators. They belong to the line group, not to an activation, so they work outside a scenario.
+- New `POST /api/v1/announcements` lets an operator send one, with the same `clientMessageId` retry rules as station messages. Stewards get 403.
+- New `announcement.schema.json` and `announcement-request.schema.json`.
+- An accepted announcement is pushed as the `announcement` Socket.IO event to the line group's operators and stewards, and written to the incident log as `ANNOUNCEMENT_SENT`.
+
+## 8.16.0 - 2026-12-01
+
+- Reject non-ring roundtrip patterns without a turnback at each end.
+
+## 8.15.0 - 2026-12-01
+
+- Check inferred turnback segments are available when creating roundtrip patterns.
+- Allow administrators to list, delete and restore inactive scenarios. Deleted scenarios are hidden from operators.
+- Allow administrators to save scenario edits as a new version.
+- Allow administrators to list, preview and select existing scenario versions.
+
+## 8.14.0 - 2026-11-30
+
+Additive. Added a new `ANALYST` role, for the Operations Analyst who needs their own login and page to review past incidents (MET-A-024, #365).
+
+- `role` in `login-response.schema.json` and `me.schema.json` can now be `ANALYST`.
+- `role` in `user.schema.json`, `user-create.schema.json` and `user-update.schema.json` can now be `ANALYST`.
+- Like the other users, an analyst belongs to one line group and only sees that line group's data.
+- `info.version` in `openapi.yaml` is now 8.14.0.
+
+## 8.13.0 - 2026-11-24
+
+Additive. Steward phones register for push notifications (MET-A-018, ADR 0014).
+
+- New `PUT /api/v1/me/push-token` with `push-token-request.schema.json` (`pushToken`), for the STEWARD role. Stores the phone's Firebase Cloud Messaging token on the current login session and answers 204. Other roles get 403 `E0002`. Logging out or logging in again removes the token, and a token another account still holds is moved to this one.
+- `info.version` in `openapi.yaml` is now 8.13.0.
+
+## 8.12.1 - 2026-11-24
+
+No change to the shape. Clarifies `POST /api/v1/station-threads/{station}/messages` (MET-A-029): an idempotent `clientMessageId` repeat requires matching sender role and line group in addition to station, `activationId`, `text`, and `writtenAt` (`409 E0007` otherwise).
+
+## 8.12.0 - 2026-11-23
+
+Additive. Admins can disable and delete user accounts, and an edit signs the user out (MET-A-030, #426).
+
+- After an admin edits a user with `PATCH /api/v1/users/{userId}`, the user's sessions are ended and their sockets disconnected, so they sign in again with the new values.
+- `user.schema.json` has a required `disabled` field, and `user-update.schema.json` accepts `disabled`. A disabled account cannot sign in until an admin enables it again, and it is still in the list.
+- New `DELETE /api/v1/users/{userId}` soft-deletes an account: it cannot sign in and is left out of the list, but stays in the database so activations and log events keep their user. It returns 204, 404 for an unknown or already deleted account, and 409 when admins try to delete themselves.
+- Admins cannot disable or delete their own account.
+
 ## 8.11.1 - 2026-11-22
 
 No change to the shape. `POST /api/v1/scenario-suggestions` is no longer a draft: the server serves it (#371).

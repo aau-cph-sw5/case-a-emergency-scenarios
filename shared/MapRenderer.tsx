@@ -1,10 +1,18 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { View, Pressable, Text as RNText } from "react-native";
 import Svg, { Text, Line, Circle, Path, G } from "react-native-svg";
-import { getCrossovers, getLines, getStation } from "../mockData/data";
-import { text, radius, colors as theme, coverageColors } from "./Theme";
+import { getLines, getStation } from "../mockData/data";
+import { getCrossovers } from "./network/crossovers";
+import {
+  text,
+  radius,
+  colors as theme,
+  coverageColors,
+  mutedOpacity,
+} from "./Theme";
 import type { CoverageLevel } from "./components/stationState";
 import { connectionKey } from "./network/network";
+import { DEFAULT_VIEWBOX } from "./mapViewBox";
 
 type MapLine = {
   name: string;
@@ -19,9 +27,24 @@ type BlockedTrack = {
   stationB: string;
 };
 
+// Each track is two strips, inner and outer, at these distances from the centre line.
+const TRACK_INNER_OFFSET = 6;
+const TRACK_OUTER_OFFSET = 10;
+// Midway between a track's two strips, where a crossover meets the track.
+const TRACK_CENTRE_OFFSET = (TRACK_INNER_OFFSET + TRACK_OUTER_OFFSET) / 2;
+const CROSSOVER_STROKE_WIDTH = 3;
+
 export type MapCrossover = {
   stationA: string;
   stationB: string;
+  color: string;
+  // Place along the stretch from stationA (0) to stationB (1), mid-stretch when absent.
+  position?: number;
+};
+
+export type MapTurnbackExtension = {
+  from: string;
+  toward: string;
   color: string;
 };
 
@@ -207,31 +230,107 @@ const LABEL_BELOW_RIGHT = ["GLS", "HOL", "EBR", "SLU", "MOP", "NEL"];
 const LABEL_BELOW_LEFT = ["FBA", "EHP"];
 const LABEL_HORIZONTAL_RIGHT = ["ISB", "UNI", "KHS", "BC", "ØRE", "VEA"];
 
+export type StationSize = "default" | "mobile";
+
+type StationMetrics = {
+  plainRadius: number;
+  markedRadius: number;
+  strokeWidth: number;
+  ringGapWidth: number;
+  outerRingWidth: number;
+  staffingFontSize: number;
+  staffingDy: number;
+  labelFontSize: number;
+  markedLabelFontSize: number;
+  edgeAwareLabels: boolean;
+};
+
+const LABEL_GAP = 6;
+
+const STATION_METRICS: Record<StationSize, StationMetrics> = {
+  default: {
+    plainRadius: 10,
+    markedRadius: 10,
+    strokeWidth: 5,
+    ringGapWidth: 3,
+    outerRingWidth: 3,
+    staffingFontSize: 14,
+    staffingDy: 5,
+    labelFontSize: 16,
+    markedLabelFontSize: 16,
+    edgeAwareLabels: false,
+  },
+  // Bold mobile sizing keeps required stations, staffing digits, and labels
+  // legible in the 21:9 steward preview without colliding at 38-unit spacing.
+  mobile: {
+    plainRadius: 11,
+    markedRadius: 16,
+    strokeWidth: 1.5,
+    ringGapWidth: 2,
+    outerRingWidth: 2,
+    staffingFontSize: 21,
+    staffingDy: 7,
+    labelFontSize: 18,
+    markedLabelFontSize: 20,
+    edgeAwareLabels: true,
+  },
+};
+
+type StationAppearance =
+  | { kind: "plain" }
+  | { kind: "highlight"; color: string }
+  | { kind: "coverage"; colors: { fill: string; text: string }; own: boolean };
+
 function Station({
   name,
   x,
   y,
-  highlightColor,
+  appearance,
   requiredStaffing,
   isStop = false,
   ringOnly = false,
-  coverage,
+  stationSize = "default",
   onPress,
 }: {
   name: string;
   x: number;
   y: number;
-  // Set only for the station to highlight, e.g. the steward's own (MET-A-010).
-  highlightColor?: string;
+  appearance: StationAppearance;
   requiredStaffing?: number;
   isStop?: boolean;
   ringOnly?: boolean;
-  // The live coverage fills the dot instead of the highlight (#310).
-  coverage?: { fill: string; text: string };
+  stationSize?: StationSize;
   onPress?: (station: string) => void;
 }) {
   const [hover, setHover] = useState(false);
-  const baseRadius = 10;
+  const metrics = STATION_METRICS[stationSize];
+  const isMarked = appearance.kind !== "plain";
+  const ownStationRing = appearance.kind === "coverage" && appearance.own;
+  const baseRadius = isMarked ? metrics.markedRadius : metrics.plainRadius;
+  const dotRadius = hover ? baseRadius + 3 : baseRadius;
+  const dotOuterEdge = baseRadius + metrics.strokeWidth / 2;
+  const baseOuterRingEdge =
+    dotOuterEdge + metrics.ringGapWidth + metrics.outerRingWidth;
+  const ringGapRadius =
+    dotRadius + metrics.strokeWidth / 2 + metrics.ringGapWidth / 2;
+  const outerRingRadius =
+    dotRadius +
+    metrics.strokeWidth / 2 +
+    metrics.ringGapWidth +
+    metrics.outerRingWidth / 2;
+  const labelFontSize = isMarked
+    ? metrics.markedLabelFontSize
+    : metrics.labelFontSize;
+  const dotFill =
+    appearance.kind === "coverage"
+      ? appearance.colors.fill
+      : appearance.kind === "highlight"
+        ? appearance.color
+        : theme.background;
+  const staffingFill =
+    appearance.kind === "coverage" ? appearance.colors.text : theme.text;
+  const labelFill =
+    appearance.kind === "highlight" ? appearance.color : theme.text;
   // Tilted and placed beside the dot, clear of the tracks. A track rising to
   // the right would lie along the usual label, so those stations mirror it.
   const mirrored =
@@ -242,25 +341,65 @@ function Station({
   const belowRight =
     LABEL_BELOW_RIGHT.includes(name) || (ringOnly && name === "RHP");
   const belowLeft = LABEL_BELOW_LEFT.includes(name);
+  const isHorizontalLabel = insideRing || outsideRight || horizontalRight;
+  const visualEdge = ownStationRing ? baseOuterRingEdge : dotOuterEdge;
+  const diagEdge = Math.round(visualEdge * 0.72);
+  const labelOffset = metrics.edgeAwareLabels
+    ? (isHorizontalLabel ? visualEdge : diagEdge) + LABEL_GAP
+    : (ownStationRing ? baseOuterRingEdge : baseRadius) + LABEL_GAP;
   const labelX =
     mirrored || insideRing || belowLeft
-      ? x - baseRadius - 6 - (ringOnly && name === "FB" ? 7 : 0)
-      : x + baseRadius + 6;
-  const labelY =
-    insideRing || outsideRight || horizontalRight
-      ? y + 5
-      : belowRight || belowLeft
-        ? y + 20
-        : y - baseRadius - 2 - (name === "NØ" ? 5 : 0);
+      ? x - labelOffset - (ringOnly && name === "FB" ? 7 : 0)
+      : x + labelOffset;
+  const horizontalY = metrics.edgeAwareLabels
+    ? y + Math.round(labelFontSize * 0.34)
+    : y + 5;
+  const belowY = metrics.edgeAwareLabels
+    ? y + diagEdge + Math.round(labelFontSize * 0.75)
+    : y + 20;
+  const aboveY =
+    (metrics.edgeAwareLabels ? y - diagEdge : y - baseRadius) -
+    2 -
+    (name === "NØ" ? 5 : 0);
+  const labelY = isHorizontalLabel
+    ? horizontalY
+    : belowRight || belowLeft
+      ? belowY
+      : aboveY;
   return (
     <G>
+      {ownStationRing && (
+        <>
+          <Circle
+            testID={`own-station-gap-${name}`}
+            cx={x}
+            cy={y}
+            r={ringGapRadius}
+            fill="none"
+            stroke={theme.background}
+            strokeWidth={metrics.ringGapWidth}
+            pointerEvents="none"
+          />
+          <Circle
+            testID={`own-station-ring-${name}`}
+            cx={x}
+            cy={y}
+            r={outerRingRadius}
+            fill="none"
+            stroke={theme.text}
+            strokeWidth={metrics.outerRingWidth}
+            pointerEvents="none"
+          />
+        </>
+      )}
       <Circle
+        testID={`station-dot-${name}`}
         cx={x}
         cy={y}
-        r={hover ? baseRadius + 3 : baseRadius}
-        fill={coverage?.fill ?? highlightColor ?? theme.background}
+        r={dotRadius}
+        fill={dotFill}
         stroke={theme.text}
-        strokeWidth={5}
+        strokeWidth={metrics.strokeWidth}
         onPress={onPress ? () => onPress(name) : undefined}
         accessibilityLabel={onPress ? `Vælg station ${name}` : undefined}
         {...({
@@ -273,26 +412,28 @@ function Station({
       )}
       {requiredStaffing !== undefined && (
         <Text
+          testID={`station-staffing-${name}`}
           x={x}
-          y={y + 5}
+          y={y + metrics.staffingDy}
           textAnchor="middle"
-          fontSize={14}
+          fontSize={metrics.staffingFontSize}
           fontWeight="bold"
-          fill={coverage?.text ?? theme.text}
+          fill={staffingFill}
         >
           {requiredStaffing}
         </Text>
       )}
       <Text
         {...text.mapLabel}
-        fontSize={16}
+        testID={`station-label-${name}`}
+        fontSize={labelFontSize}
         fontWeight="700"
         x={labelX}
         y={labelY}
         textAnchor={mirrored || insideRing || belowLeft ? "end" : "start"}
-        transform={`rotate(${insideRing || outsideRight || horizontalRight ? 0 : mirrored || belowRight ? 45 : -45} ${labelX} ${labelY})`}
+        transform={`rotate(${isHorizontalLabel ? 0 : mirrored || belowRight ? 45 : -45} ${labelX} ${labelY})`}
         onPress={onPress ? () => onPress(name) : undefined}
-        {...(highlightColor ? { fill: highlightColor } : {})}
+        fill={labelFill}
       >
         {name}
       </Text>
@@ -330,8 +471,8 @@ function TrackSegment({
   const [hover, setHover] = useState(false);
   const w = hover ? 6 : 4;
   const strips: [number, string, number][] = [
-    [4, blocked ? theme.blockedTrack : colorA, w],
-    [8, blocked ? theme.blockedTrack : colorB, w],
+    [TRACK_INNER_OFFSET, blocked ? theme.blockedTrack : colorA, w],
+    [TRACK_OUTER_OFFSET, blocked ? theme.blockedTrack : colorB, w],
   ];
   const side = track === 1 ? -1 : 1;
   const press = () => console.log(`Track ${track}: ${stationA} → ${stationB}`);
@@ -518,7 +659,7 @@ function GetColors(
 export default function MapRender({
   lines,
   colors,
-  viewBox = "0 0 950 700",
+  viewBox = DEFAULT_VIEWBOX,
   showLineButtons = true,
   renderLineButtons,
   lineGroups,
@@ -526,6 +667,7 @@ export default function MapRender({
   highlightColor = theme.text,
   markedStations = [],
   stopStations = [],
+  mutedStations = [],
   blockedTracks = [],
   initiallyHidden = [],
   requiredStaffing = {},
@@ -535,6 +677,8 @@ export default function MapRender({
   ringStations = defaultRingStations,
   availableSegments,
   crossovers,
+  turnbackExtensions = [],
+  stationSize = "default",
   onStationPress,
 }: {
   lines: MapLine[];
@@ -552,6 +696,9 @@ export default function MapRender({
   // scenario needs staff at (#183). Leaving it out draws the map as before.
   markedStations?: readonly string[];
   stopStations?: readonly string[];
+  // Optional: stations that are drawn faded, for example a station no running
+  // route reaches. Leaving it out draws the map as before.
+  mutedStations?: readonly string[];
   // Optional: the tracks a scenario blocks, drawn in their own style (#183).
   blockedTracks?: readonly BlockedTrack[];
   // Optional: lines that start switched off until their button is pressed.
@@ -566,6 +713,9 @@ export default function MapRender({
   stationPositions?: Readonly<Record<string, [number, number]>>;
   ringStations?: string[];
   crossovers?: readonly MapCrossover[];
+  turnbackExtensions?: readonly MapTurnbackExtension[];
+  // Optional: larger station dots and slimmer borders for the mobile steward map.
+  stationSize?: StationSize;
   onStationPress?: (station: string) => void;
   availableSegments?: readonly {
     trackNumber: number;
@@ -579,15 +729,16 @@ export default function MapRender({
       : (stationPositions?.[station] ?? getStation(station));
   const displayedCrossovers =
     crossovers ?? (positions ? [] : defaultCrossovers);
-  // Each station once, so a station both marked and highlighted is drawn once.
+  const muted = new Set(mutedStations);
+  // Each station once, with highlightStation last so its outer ring sits above
+  // neighbouring stations.
   const highlighted = [
-    ...new Set([
-      ...markedStations,
-      ...(highlightStation !== undefined ? [highlightStation] : []),
-    ]),
+    ...new Set(
+      markedStations.filter((station) => station !== highlightStation),
+    ),
+    ...(highlightStation !== undefined ? [highlightStation] : []),
   ];
-  const highlightFor = (station: string) =>
-    highlighted.includes(station) ? highlightColor : undefined;
+  const highlightedSet = new Set(highlighted);
   const [hidden, setHidden] = useState<string[]>(initiallyHidden);
   const visible = lines.filter((l) => !hidden.includes(l.name));
   const connections = new Map<string, [string, string]>();
@@ -608,6 +759,36 @@ export default function MapRender({
       ),
     ),
   ];
+  const orderedStations = [
+    ...visibleStations.filter((station) => !highlightedSet.has(station)),
+    ...highlighted,
+  ].filter((station) => position(station) !== undefined);
+  const stationAppearance = (station: string): StationAppearance => {
+    if (!highlightedSet.has(station)) return { kind: "plain" };
+    const level = stationCoverage[station];
+    if (level) {
+      return {
+        kind: "coverage",
+        colors: coverageColors[level],
+        own: station === highlightStation,
+      };
+    }
+    return { kind: "highlight", color: highlightColor };
+  };
+  const turnbackGroups = new Map<
+    string,
+    { from: string; toward: string; colors: string[] }
+  >();
+  for (const turn of turnbackExtensions) {
+    const key = JSON.stringify([turn.from, turn.toward]);
+    const group = turnbackGroups.get(key) ?? {
+      from: turn.from,
+      toward: turn.toward,
+      colors: [],
+    };
+    if (!group.colors.includes(turn.color)) group.colors.push(turn.color);
+    turnbackGroups.set(key, group);
+  }
   const lineButtons = showLineButtons ? (
     <LineButtons
       colors={colors}
@@ -691,100 +872,189 @@ export default function MapRender({
               </Fragment>
             );
           })}
-        {displayedCrossovers.map(({ stationA, stationB, color }) => {
-          const a = position(stationA);
-          const b = position(stationB);
-          const visibleSegment = visible.some((line) =>
-            line.connections.some(
-              ([first, second]) =>
-                (first === stationA && second === stationB) ||
-                (first === stationB && second === stationA),
-            ),
-          );
-          if (!a || !b || !visibleSegment) return null;
-          const dx = b[0] - a[0];
-          const dy = b[1] - a[1];
-          const length = Math.hypot(dx, dy);
-          if (length === 0) return null;
-          const delta = Math.min(12 / length, 0.28);
-          const first = 0.5 - delta;
-          const last = 0.5 + delta;
-          const { ox, oy } = GetOffset(...a, ...b, 6);
-          const negativeCurve =
-            ringCurve(stationA, stationB, -6, ringStations, position) ??
-            ringCurve(stationB, stationA, -6, ringStations, position);
-          const positiveCurve =
-            ringCurve(stationA, stationB, 6, ringStations, position) ??
-            ringCurve(stationB, stationA, 6, ringStations, position);
-          const point = (t: number, side: -1 | 1): [number, number] => {
-            const curve = side === -1 ? negativeCurve : positiveCurve;
-            return curve
-              ? curvePoint(curve, t)
-              : [a[0] + dx * t + side * ox, a[1] + dy * t + side * oy];
-          };
-          const [x1, y1] = point(first, -1);
-          const [x2, y2] = point(last, 1);
-          const [x3, y3] = point(first, 1);
-          const [x4, y4] = point(last, -1);
+        {[...turnbackGroups.values()].map(({ from, toward, colors }) => {
+          const a = position(from);
+          const b = position(toward);
+          if (!a || !b) return null;
           return (
             <G
-              key={`${stationA}-${stationB}`}
-              testID={`crossover-${stationA}-${stationB}`}
-              accessibilityLabel={`Sporskifte mellem ${stationA} og ${stationB}`}
+              key={`${from}-${toward}`}
+              testID={`turnback-${from}-${toward}`}
+              accessibilityLabel={`Vending fra ${from} mod ${toward}`}
             >
-              <Line
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
-                stroke={color}
-                strokeWidth={3}
-              />
-              <Line
-                x1={x3}
-                y1={y3}
-                x2={x4}
-                y2={y4}
-                stroke={color}
-                strokeWidth={3}
-              />
+              {[
+                -TRACK_OUTER_OFFSET,
+                -TRACK_INNER_OFFSET,
+                TRACK_INNER_OFFSET,
+                TRACK_OUTER_OFFSET,
+              ].map((offset) => {
+                const curve = ringCurve(
+                  from,
+                  toward,
+                  offset,
+                  ringStations,
+                  position,
+                );
+                let points: [number, number][];
+                if (curve) {
+                  const first = curvePoint(curve, 0);
+                  const last = curvePoint(curve, 1);
+                  const start =
+                    Math.hypot(first[0] - a[0], first[1] - a[1]) <=
+                    Math.hypot(last[0] - a[0], last[1] - a[1])
+                      ? 0
+                      : 1;
+                  points = Array.from({ length: 13 }, (_, index) =>
+                    curvePoint(curve, start + ((0.5 - start) * index) / 12),
+                  );
+                } else {
+                  const { ox, oy } = GetOffset(...a, ...b, offset);
+                  points = [
+                    [a[0] + ox, a[1] + oy],
+                    [(a[0] + b[0]) / 2 + ox, (a[1] + b[1]) / 2 + oy],
+                  ];
+                }
+                return (
+                  <Path
+                    key={offset}
+                    d={points
+                      .map(([x, y], index) => `${index ? "L" : "M"} ${x} ${y}`)
+                      .join(" ")}
+                    fill="none"
+                    stroke={
+                      Math.abs(offset) === TRACK_INNER_OFFSET
+                        ? colors[0]
+                        : (colors[1] ?? colors[0])
+                    }
+                    strokeWidth={4}
+                    pointerEvents="none"
+                  />
+                );
+              })}
             </G>
           );
         })}
+        {displayedCrossovers.map(
+          ({ stationA, stationB, color, position: along = 0.5 }) => {
+            const a = position(stationA);
+            const b = position(stationB);
+            const visibleSegment =
+              turnbackExtensions.some(
+                (turn) =>
+                  connectionKey(turn.from, turn.toward) ===
+                  connectionKey(stationA, stationB),
+              ) ||
+              visible.some((line) =>
+                line.connections.some(
+                  ([first, second]) =>
+                    (first === stationA && second === stationB) ||
+                    (first === stationB && second === stationA),
+                ),
+              );
+            if (!a || !b || !visibleSegment) return null;
+            const dx = b[0] - a[0];
+            const dy = b[1] - a[1];
+            const length = Math.hypot(dx, dy);
+            if (length === 0) return null;
+            const delta = Math.min(12 / length, 0.28);
+            const centre = Math.min(Math.max(along, delta), 1 - delta);
+            const first = centre - delta;
+            const last = centre + delta;
+            const { ox, oy } = GetOffset(...a, ...b, TRACK_CENTRE_OFFSET);
+            const negativeCurve =
+              ringCurve(
+                stationA,
+                stationB,
+                -TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              ) ??
+              ringCurve(
+                stationB,
+                stationA,
+                -TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              );
+            const positiveCurve =
+              ringCurve(
+                stationA,
+                stationB,
+                TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              ) ??
+              ringCurve(
+                stationB,
+                stationA,
+                TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              );
+            const point = (t: number, side: -1 | 1): [number, number] => {
+              const curve = side === -1 ? negativeCurve : positiveCurve;
+              return curve
+                ? curvePoint(curve, t)
+                : [a[0] + dx * t + side * ox, a[1] + dy * t + side * oy];
+            };
+            const [x1, y1] = point(first, -1);
+            const [x2, y2] = point(last, 1);
+            const [x3, y3] = point(first, 1);
+            const [x4, y4] = point(last, -1);
+            return (
+              <G
+                key={`${stationA}-${stationB}`}
+                testID={`crossover-${stationA}-${stationB}`}
+                accessibilityLabel={`Sporskifte mellem ${stationA} og ${stationB}`}
+              >
+                <Line
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={color}
+                  strokeWidth={CROSSOVER_STROKE_WIDTH}
+                />
+                <Line
+                  x1={x3}
+                  y1={y3}
+                  x2={x4}
+                  y2={y4}
+                  stroke={color}
+                  strokeWidth={CROSSOVER_STROKE_WIDTH}
+                />
+              </G>
+            );
+          },
+        )}
         {/* Stations and labels sit above every track, including shared lines. */}
-        {visibleStations
-          .filter((station) => !highlighted.includes(station))
-          .map((station) => (
+        {orderedStations.map((station) => {
+          const isHighlighted = highlightedSet.has(station);
+          const [x, y] = position(station)!;
+          const node = (
             <Station
-              key={station}
               name={station}
-              x={position(station)![0]}
-              y={position(station)![1]}
-              highlightColor={highlightFor(station)}
+              x={x}
+              y={y}
+              appearance={stationAppearance(station)}
+              requiredStaffing={
+                isHighlighted ? requiredStaffing[station] : undefined
+              }
               isStop={stopStations.includes(station)}
               ringOnly={ringOnly}
+              stationSize={stationSize}
               onPress={onStationPress}
             />
-          ))}
-        {highlighted
-          .filter((station) => position(station) !== undefined)
-          .map((station) => (
-            <Station
-              key={`highlight-${station}`}
-              name={station}
-              x={position(station)![0]}
-              y={position(station)![1]}
-              {...(station === highlightStation || !stationCoverage[station]
-                ? { highlightColor }
-                : // The coverage colour says it all; the steward's own
-                  // station keeps its own colour.
-                  { coverage: coverageColors[stationCoverage[station]] })}
-              requiredStaffing={requiredStaffing[station]}
-              isStop={stopStations.includes(station)}
-              ringOnly={ringOnly}
-              onPress={onStationPress}
-            />
-          ))}
+          );
+          // A station no route reaches is drawn muted; a marked station never is.
+          return muted.has(station) && !isHighlighted ? (
+            <G key={station} opacity={mutedOpacity}>
+              {node}
+            </G>
+          ) : (
+            <Fragment key={station}>{node}</Fragment>
+          );
+        })}
       </Svg>
     </View>
   );

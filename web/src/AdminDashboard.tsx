@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { operatorCssVars } from "../../shared/Theme";
+import { AdministrationLog } from "./components/AdministrationLog";
+import { TopBar } from "./components/TopBar";
 import { UserAdmin } from "./components/UserAdmin";
 import { ScenarioBuilder } from "./ScenarioBuilder";
 
-type Page = "home" | "users";
+type Page = "home" | "users" | "logs";
 
 export function AdminDashboard({
   token,
@@ -18,26 +21,38 @@ export function AdminDashboard({
         token={token}
         onLogout={onLogout}
         onUsers={() => setPage("users")}
+        homeActions={
+          <button
+            className="admin-home-card"
+            type="button"
+            onClick={() => setPage("logs")}
+          >
+            <strong>Aktivitetslog</strong>
+            <span>Se ændringer af brugere og scenarier</span>
+          </button>
+        }
       />
     );
   return (
-    <main className="admin-dashboard user-admin-dashboard">
-      <header className="admin-header">
-        <h1>Admin</h1>
-        <button onClick={onLogout} type="button">
-          Log ud
-        </button>
-      </header>
-      <>
+    <main
+      className="admin-dashboard user-admin-dashboard"
+      style={operatorCssVars}
+    >
+      <TopBar name="Admin" onLogout={onLogout} />
+      <div className="admin-content">
         <button
-          className="admin-back"
+          className="admin-back user-admin-back"
           type="button"
           onClick={() => setPage("home")}
         >
           Tilbage
         </button>
-        <UserAdmin token={token} />
-      </>
+        {page === "logs" ? (
+          <AdministrationLog key={token} token={token} />
+        ) : (
+          <UserAdmin token={token} onLogout={onLogout} />
+        )}
+      </div>
     </main>
   );
 }

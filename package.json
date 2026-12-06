@@ -51,6 +51,7 @@
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces --if-present",
     "start": "node dist/src/server.js",
     "measure": "tsx --env-file=.env scripts/measure-latency.mjs",
+    "eval:suggestion": "tsx scripts/evaluate-scenario-suggestion.ts",
     "seed:network": "tsx --env-file=.env scripts/seed-network.ts"
   },
   "dependencies": {
@@ -59,6 +60,7 @@
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.6",
     "express": "^5.2.1",
+    "firebase-admin": "14.5.1",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
     "postgres": "^3.4.9",

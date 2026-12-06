@@ -32,18 +32,22 @@ jest.mock("../../web/src/OperatorDashboard", () => ({
   ),
 }));
 jest.mock("../../web/src/socket", () => ({ socket: {} }));
+jest.mock("../../web/src/components/OperatorSections.css", () => ({}));
 jest.mock("../../web/src/ScenarioBuilder", () => ({
   ScenarioBuilder: ({
     onLogout,
     onUsers,
+    homeActions,
   }: {
     onLogout: () => void;
     onUsers: () => void;
+    homeActions?: React.ReactNode;
   }) => (
     <main>
       <h1>Admin</h1>
       <button onClick={onLogout}>Log ud</button>
       <button onClick={onUsers}>Brugere</button>
+      {homeActions}
     </main>
   ),
 }));
@@ -136,6 +140,7 @@ describe("operator app session states", () => {
     expect(container.textContent).toContain("Operator log ud");
     // User management is only on the admin dashboard.
     expect(container.textContent).not.toContain("Brugere");
+    expect(container.textContent).not.toContain("Aktivitetslog");
     expect(useAuthenticatedSocket).toHaveBeenCalledWith(
       expect.anything(),
       session.token,
@@ -155,6 +160,7 @@ describe("operator app session states", () => {
     await showApp();
     expect(container.querySelector("h1")?.textContent).toBe("Admin");
     expect(container.textContent).toContain("Brugere");
+    expect(container.textContent).toContain("Aktivitetslog");
     expect(container.textContent).not.toContain("Operator log ud");
     expect(useAuthenticatedSocket).toHaveBeenLastCalledWith(
       expect.anything(),
@@ -163,5 +169,31 @@ describe("operator app session states", () => {
     );
     await act(async () => container.querySelector("button")?.click());
     expect(signOut).toHaveBeenCalled();
+  });
+  it("tells a steward that the web app is not for their account", async () => {
+    setSession({
+      status: "signed-in",
+      session: { ...session, role: "STEWARD" },
+    });
+    await showApp();
+    expect(container.querySelector(".auth-notice")?.textContent).toBe(
+      "Denne konto har ikke adgang til webappen.",
+    );
+    expect(container.textContent).not.toContain("Operator log ud");
+  });
+});
+
+describe("analyst web app", () => {
+  it("test that an analyst see their own analyst-page after signing in", async () => {
+    setSession({
+      status: "signed-in",
+      session: { ...session, role: "ANALYST" },
+    });
+    await showApp();
+    expect(
+      container.querySelector(".operator-profile strong")?.textContent,
+    ).toBe("Analyst");
+    expect(container.textContent).not.toContain("Operator log ud");
+    expect(container.querySelector("h1")?.textContent).not.toBe("Admin");
   });
 });

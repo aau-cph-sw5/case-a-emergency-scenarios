@@ -28,12 +28,14 @@ const admin: User = {
   username: "admin",
   role: "ADMIN",
   lineGroup: "M1_M2",
+  disabled: false,
 };
 const operator: User = {
   userId: 2,
   username: "operator",
   role: "OPERATOR",
   lineGroup: "M1_M2",
+  disabled: false,
 };
 
 const fetchMock = jest.fn<typeof fetch>();
@@ -62,9 +64,9 @@ function sentBody(method: string) {
 }
 
 // Opens the Brugere page from the admin's front page.
-async function mount() {
+async function mount(onLogout: () => void = () => {}) {
   await act(async () =>
-    root.render(<AdminDashboard token={token} onLogout={() => {}} />),
+    root.render(<AdminDashboard token={token} onLogout={onLogout} />),
   );
   await click("Brugere");
 }
@@ -148,6 +150,17 @@ beforeEach(() => {
       );
       return response(users.find((user) => user.userId === Number(match[1])));
     }
+    if (match && method === "DELETE") {
+      users = users.filter((user) => user.userId !== Number(match[1]));
+      // 204 has no body, so reading it as JSON fails, as in a browser.
+      return {
+        ok: true,
+        status: 204,
+        json: async () => {
+          throw new SyntaxError("Unexpected end of JSON input");
+        },
+      } as unknown as Response;
+    }
     throw new Error(`Unexpected request: ${method} ${path}`);
   });
   container = document.createElement("div");
@@ -203,7 +216,7 @@ describe("the Brugere page (MET-A-030)", () => {
     expect(container.querySelector("form")).toBeNull();
   });
 
-  it("asks in Danish for a username and a password of 12 characters with a digit", async () => {
+  it("asks in Danish for a username and a password of 8 characters with a digit", async () => {
     await mount();
     await click("Ny bruger");
     await click("Opret bruger");
@@ -213,9 +226,9 @@ describe("the Brugere page (MET-A-030)", () => {
     await click("Opret bruger");
     expect(formAlert()).toBe("Udfyld adgangskoden.");
 
-    await type("Adgangskode", "abcdefghij1");
+    await type("Adgangskode", "abcdef1");
     await click("Opret bruger");
-    expect(formAlert()).toBe("Adgangskoden skal være mindst 12 tegn.");
+    expect(formAlert()).toBe("Adgangskoden skal være mindst 8 tegn.");
 
     await type("Adgangskode", "a-long-password");
     await click("Opret bruger");
@@ -223,19 +236,49 @@ describe("the Brugere page (MET-A-030)", () => {
     // Nothing is sent until the fields are valid.
     expect(requests("POST")).toHaveLength(0);
   });
+  it("shows the updated password requirements when the server rejects a user", async () => {
+    const normalFetch = fetchMock.getMockImplementation()!;
+
+    fetchMock.mockImplementation(async (path, init) =>
+      init?.method === "POST"
+        ? response(
+            {
+              error: {
+                code: "E0006",
+                message: "Invalid request body",
+              },
+            },
+            400,
+          )
+        : normalFetch(path, init),
+    );
+
+    await mount();
+    await click("Ny bruger");
+    await type("Brugernavn", "new-steward");
+    await type("Adgangskode", "abcdefg1");
+    await click("Opret bruger");
+
+    expect(requests("POST")).toHaveLength(1);
+    expect(formAlert()).toBe(
+      "Udfyld alle felter. Adgangskoden skal være mindst 8 tegn og indeholde mindst ét tal.",
+    );
+    expect(formHeading()).toBe("Opret bruger");
+    expect(field<HTMLInputElement>("Brugernavn").value).toBe("new-steward");
+  });
 
   it("creates a user, closes the form and shows the user in the list", async () => {
     await mount();
     await click("Ny bruger");
     await type("Brugernavn", "new-steward");
-    await type("Adgangskode", "a-long-password-1");
+    await type("Adgangskode", "abcdefg1");
     await choose("Rolle", "STEWARD");
     await choose("Linjegruppe", "M3_M4");
     await click("Opret bruger");
 
     expect(sentBody("POST")).toEqual({
       username: "new-steward",
-      password: "a-long-password-1",
+      password: "abcdefg1",
       role: "STEWARD",
       lineGroup: "M3_M4",
     });
@@ -293,7 +336,7 @@ describe("the Brugere page (MET-A-030)", () => {
     await editRow(1);
     await type("Adgangskode", "short1");
     await click("Gem ændringer");
-    expect(formAlert()).toBe("Adgangskoden skal være mindst 12 tegn.");
+    expect(formAlert()).toBe("Adgangskoden skal være mindst 8 tegn.");
 
     await type("Adgangskode", "a-new-password");
     await click("Gem ændringer");
@@ -301,6 +344,35 @@ describe("the Brugere page (MET-A-030)", () => {
     expect(requests("PATCH")).toHaveLength(0);
   });
 
+  it("allows an admin to change a password to exactly 8 characters", async () => {
+    await mount();
+    await editRow(1);
+
+    await type("Adgangskode", "abcdefg1");
+    await click("Gem ændringer");
+
+    expect(requests("PATCH")).toHaveLength(1);
+    expect(requests("PATCH")[0][0]).toBe("/api/v1/users/2");
+    expect(sentBody("PATCH")).toEqual({
+      password: "abcdefg1",
+    });
+    expect(status()).toBe("operator er gemt.");
+    expect(container.querySelector("form")).toBeNull();
+  });
+
+  it("uses the same minimum password length when creating and editing users", async () => {
+    await mount();
+    await click("Ny bruger");
+
+    expect(field<HTMLInputElement>("Adgangskode").minLength).toBe(8);
+    expect(field<HTMLInputElement>("Adgangskode").required).toBe(true);
+
+    await click("Annullér");
+    await editRow(1);
+
+    expect(field<HTMLInputElement>("Adgangskode").minLength).toBe(8);
+    expect(field<HTMLInputElement>("Adgangskode").required).toBe(false);
+  });
   it("sends only the changed fields, closes the form and shows the saved values", async () => {
     await mount();
     await editRow(1);
@@ -319,6 +391,85 @@ describe("the Brugere page (MET-A-030)", () => {
     await mount();
     await editRow(0);
     expect(field<HTMLSelectElement>("Rolle").disabled).toBe(true);
+  });
+
+  it("warns only the admin editing their own account about being signed out", async () => {
+    const warning =
+      "Når du gemmer, bliver du logget ud og skal logge ind igen.";
+    await mount();
+    await editRow(1);
+    expect(container.textContent).not.toContain(warning);
+    await click("Annullér");
+    await editRow(0);
+    expect(container.querySelector(".user-form-note")?.textContent).toBe(
+      warning,
+    );
+  });
+
+  it("signs the admin out after saving their own account", async () => {
+    const onLogout = jest.fn();
+    await mount(onLogout);
+    await editRow(0);
+    await choose("Linjegruppe", "M3_M4");
+    await click("Gem ændringer");
+
+    expect(sentBody("PATCH")).toEqual({ lineGroup: "M3_M4" });
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not sign the admin out after saving another account", async () => {
+    const onLogout = jest.fn();
+    await mount(onLogout);
+    await editRow(1);
+    await choose("Linjegruppe", "M3_M4");
+    await click("Gem ændringer");
+
+    expect(status()).toBe("operator er gemt.");
+    expect(onLogout).not.toHaveBeenCalled();
+  });
+
+  it("disables an account, fades its row and enables it again", async () => {
+    await mount();
+    const row = () => container.querySelectorAll("tbody tr")[1];
+    expect(row().className).toBe("");
+    expect(row().textContent).toContain("Aktiv");
+
+    await click("Deaktivér");
+    expect(sentBody("PATCH")).toEqual({ disabled: true });
+    expect(status()).toBe("operator er deaktiveret.");
+    expect(row().className).toBe("user-disabled");
+    expect(row().textContent).toContain("Deaktiveret");
+
+    await click("Aktivér");
+    expect(sentBody("PATCH")).toEqual({ disabled: false });
+    expect(status()).toBe("operator er aktiveret igen.");
+    expect(row().className).toBe("");
+  });
+
+  it("deletes an account only after the admin confirms", async () => {
+    const confirm = jest.spyOn(window, "confirm").mockReturnValue(false);
+    await mount();
+    await click("Slet");
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(requests("DELETE")).toHaveLength(0);
+
+    confirm.mockReturnValue(true);
+    await click("Slet");
+    const [path] = requests("DELETE")[0];
+    expect(path).toBe("/api/v1/users/2");
+    expect(status()).toBe("operator er slettet.");
+    expect(container.querySelector("tbody")?.textContent).not.toContain(
+      "operator",
+    );
+  });
+
+  it("offers no disable or delete on the admin's own account", async () => {
+    await mount();
+    const ownRow = container.querySelectorAll("tbody tr")[0];
+    const labels = [...ownRow.querySelectorAll("button")].map(
+      (element) => element.textContent,
+    );
+    expect(labels).toEqual(["Rediger"]);
   });
 
   it("shows a message when the list cannot be fetched", async () => {

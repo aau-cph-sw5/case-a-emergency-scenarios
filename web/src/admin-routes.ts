@@ -1,51 +1,25 @@
-import { getCrossovers, type Crossover } from "../../mockData/data";
-import {
-  connectionKey,
-  edgeAllowed,
-  type MapNetwork,
-} from "../../shared/network/network";
+import type { LineGroupLabel } from "../../shared/auth/line-groups";
+import { getCrossovers } from "../../shared/network/crossovers";
+import { selectTurnbacks } from "../../shared/network/turnbacks";
+import { connectionKey, type MapNetwork } from "../../shared/network/network";
 
-export type LineGroup = "M1/M2" | "M3/M4";
-export function groupCrossovers(group: LineGroup) {
+export function groupCrossovers(group: LineGroupLabel) {
   return getCrossovers().filter((crossover) => crossover.lineGroup === group);
 }
 
-export function crossoverOnSegment(
-  group: LineGroup,
-  a: string,
-  b: string,
-): Crossover | undefined {
-  return groupCrossovers(group).find(
-    ({ between }) => between.includes(a) && between.includes(b),
-  );
-}
-
-export function roundtripTurnbacks(group: LineGroup, path: readonly string[]) {
-  if (path.length < 2) return { start: false, end: false };
-  return {
-    start: crossoverOnSegment(group, path[0], path[1]) !== undefined,
-    end:
-      crossoverOnSegment(
-        group,
-        path[path.length - 2],
-        path[path.length - 1],
-      ) !== undefined,
-  };
-}
-
-export function usesCrossover(
+export function roundtripTurnbacks(
+  group: LineGroupLabel,
   path: readonly string[],
-  crossover: Pick<Crossover, "between">,
+  lines: MapNetwork["lines"],
+  segments?: MapNetwork["segments"],
 ) {
-  if (path.length < 2 || (path.length > 2 && path[0] === path[path.length - 1]))
-    return false;
-  const [a, b] = crossover.between;
-  const matches = (first: string, second: string) =>
-    (first === a && second === b) || (first === b && second === a);
-  return (
-    matches(path[0], path[1]) ||
-    matches(path[path.length - 2], path[path.length - 1])
+  const selected = selectTurnbacks(
+    group,
+    path,
+    groupLines(group, lines),
+    segments,
   );
+  return { start: Boolean(selected.start), end: Boolean(selected.end) };
 }
 
 export type Route = {
@@ -59,13 +33,17 @@ export type Route = {
   maximumTrains: number;
   stations: string[];
   stops?: string[];
+  displayIncomplete?: boolean;
 };
 
-export function groupLines(group: LineGroup, lines: MapNetwork["lines"]) {
+export function groupLines(group: LineGroupLabel, lines: MapNetwork["lines"]) {
   return lines.filter((line) => group.split("/").includes(line.name));
 }
 
-export function groupStations(group: LineGroup, lines: MapNetwork["lines"]) {
+export function groupStations(
+  group: LineGroupLabel,
+  lines: MapNetwork["lines"],
+) {
   return [
     ...new Set(
       groupLines(group, lines).flatMap((line) => line.connections.flat()),
@@ -73,47 +51,8 @@ export function groupStations(group: LineGroup, lines: MapNetwork["lines"]) {
   ].sort((a, b) => a.localeCompare(b, "da"));
 }
 
-// Return the shortest routes first, so alternate paths around the ring remain selectable.
-export function routesBetween(
-  group: LineGroup,
-  from: string,
-  to: string,
-  lines: MapNetwork["lines"],
-  segments?: MapNetwork["segments"],
-  trackNumber?: 1 | 2 | 12,
-): string[][] {
-  if (!from || !to || from === to) return [];
-  const neighbours = new Map<string, Set<string>>();
-  const tracks = trackNumber === 12 ? [1, 2] : trackNumber ? [trackNumber] : [];
-  for (const line of groupLines(group, lines)) {
-    for (const [a, b] of line.connections) {
-      if (!edgeAllowed(line, segments, tracks, a, b)) continue;
-      if (!neighbours.has(a)) neighbours.set(a, new Set());
-      if (!neighbours.has(b)) neighbours.set(b, new Set());
-      neighbours.get(a)!.add(b);
-      neighbours.get(b)!.add(a);
-    }
-  }
-  const pending = [[from]];
-  const routes: string[][] = [];
-  while (pending.length && routes.length < 8) {
-    const path = pending.shift()!;
-    const station = path[path.length - 1];
-    if (station === to) {
-      routes.push(path);
-      continue;
-    }
-    for (const next of [...(neighbours.get(station) ?? [])].sort((a, b) =>
-      a.localeCompare(b, "da"),
-    )) {
-      if (!path.includes(next)) pending.push([...path, next]);
-    }
-  }
-  return routes;
-}
-
 export function coverageCandidates(
-  group: LineGroup,
+  group: LineGroupLabel,
   lines: MapNetwork["lines"],
   segments: MapNetwork["segments"],
   routes: Route[],
@@ -132,6 +71,19 @@ export function coverageCandidates(
         route.stations[index],
       );
       for (const track of tracks) used.add(`${track}:${key}`);
+    }
+    if (route.type === "ROUNDTRIP") {
+      const turns = selectTurnbacks(
+        group,
+        route.stations,
+        groupLines(group, lines),
+        segments,
+      );
+      for (const turn of [turns.start, turns.end]) {
+        if (!turn?.extension) continue;
+        const key = connectionKey(...turn.extension);
+        for (const track of [1, 2]) used.add(`${track}:${key}`);
+      }
     }
   }
   return segments

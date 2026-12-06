@@ -1,5 +1,10 @@
-import { render, screen } from "@testing-library/react-native";
-import { describe, expect, it } from "@jest/globals";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state";
 import { LiveCoverage } from "../../web/src/components/LiveCoverage";
@@ -34,7 +39,7 @@ function activation(deployments: ScenarioState["deployments"]): ScenarioState {
 }
 
 // The data layer as LiveDataProvider would hand it out, without a server.
-function withLive(live: Partial<LiveData>) {
+function withLive(live: Partial<LiveData>, token?: string) {
   const value = {
     live: {
       activations: [],
@@ -51,7 +56,7 @@ function withLive(live: Partial<LiveData>) {
   };
   return (
     <LiveDataContext value={value}>
-      <LiveCoverage />
+      <LiveCoverage token={token} />
     </LiveDataContext>
   );
 }
@@ -71,8 +76,10 @@ describe("LiveCoverage", () => {
         ],
       }),
     );
-    expect(await screen.findByText("0/2")).toBeTruthy();
-    expect(screen.getByText("1 på vej")).toBeTruthy();
+    // Two needed, one on the way: one yellow cell and one red.
+    expect(await screen.findByText("af 1 stationer dækket")).toBeTruthy();
+    expect(screen.getAllByTestId("station-slot-PENDING")).toHaveLength(1);
+    expect(screen.getAllByTestId("station-slot-UNMANNED")).toHaveLength(1);
 
     view.rerender(
       withLive({
@@ -84,8 +91,8 @@ describe("LiveCoverage", () => {
         ],
       }),
     );
-    expect(await screen.findByText("2/2")).toBeTruthy();
-    expect(screen.getByText("Fuldt bemandet")).toBeTruthy();
+    expect(await screen.findAllByTestId("station-slot-MANNED")).toHaveLength(2);
+    expect(screen.getByTestId("coverage-cell-covered")).toBeTruthy();
   });
 
   it("says that coverage may be out of date while the socket is down", async () => {
@@ -121,5 +128,88 @@ describe("LiveCoverage", () => {
       screen.getByText("Kunne ikke hente dækning: Serverfejl"),
     ).toBeTruthy();
     expect(screen.queryByText("Intet aktivt scenarie.")).toBeNull();
+  });
+
+  describe("required staffing (#541)", () => {
+    const originalFetch = globalThis.fetch;
+    afterEach(() => {
+      globalThis.fetch = originalFetch;
+      jest.restoreAllMocks();
+    });
+
+    it("uses what the server says the station requires now", async () => {
+      render(
+        withLive({
+          activations: [
+            {
+              ...activation([{ fulfills: "Station A", status: "MANNED" }]),
+              staffing: [{ station: "Station A", required: 3 }],
+            },
+          ],
+        }),
+      );
+      // Three required instead of the scenario's two: one green, two red.
+      expect(
+        await screen.findAllByTestId("station-slot-UNMANNED"),
+      ).toHaveLength(2);
+      expect(screen.getAllByTestId("station-slot-MANNED")).toHaveLength(1);
+      // No token, no buttons.
+      expect(screen.queryByTestId("staffing-stepper")).toBeNull();
+    });
+
+    it("sends the new number when the operator presses plus", async () => {
+      const fetchMock = jest.fn<typeof fetch>(
+        async () =>
+          new Response(JSON.stringify(activation([])), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }),
+      );
+      globalThis.fetch = fetchMock;
+      render(
+        withLive(
+          {
+            activations: [
+              {
+                ...activation([]),
+                staffing: [{ station: "Station A", required: 2 }],
+              },
+            ],
+          },
+          "operator-token",
+        ),
+      );
+      fireEvent.press(
+        await screen.findByLabelText("Flere stewards på Station A"),
+      );
+
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      const [path, init] = fetchMock.mock.calls[0];
+      expect(path).toBe("/api/v1/activations/1/staffing/Station%20A");
+      expect(init?.method).toBe("PUT");
+      expect(JSON.parse(String(init?.body))).toEqual({ required: 3 });
+      expect((init?.headers as Record<string, string>).Authorization).toBe(
+        "Bearer operator-token",
+      );
+    });
+
+    it("says so when the server refuses the change", async () => {
+      globalThis.fetch = jest.fn<typeof fetch>(
+        async () =>
+          new Response(
+            JSON.stringify({ error: { code: "E1003", message: "stood down" } }),
+            { status: 409, headers: { "Content-Type": "application/json" } },
+          ),
+      );
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      render(withLive({ activations: [activation([])] }, "operator-token"));
+      fireEvent.press(
+        await screen.findByLabelText("Færre stewards på Station A"),
+      );
+
+      expect(
+        await screen.findByText("Kunne ikke ændre bemandingen. Prøv igen."),
+      ).toBeTruthy();
+    });
   });
 });

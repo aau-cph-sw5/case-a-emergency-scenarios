@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import "./ScenarioStaffingControls.css";
 
 const taskSuggestions = [
@@ -129,10 +129,33 @@ const weekdays = [
   ["søn", "Søndag"],
 ] as const;
 
+// Existing scenarios can use English abbreviations and hyphens as well as the
+// Danish labels used by the editor. Keep unknown values visible to the user.
+export function staffingDayParts(pattern: string): [string, string] {
+  const names: Record<string, string> = {
+    mon: "man",
+    tue: "tir",
+    tues: "tir",
+    wed: "ons",
+    thu: "tor",
+    thur: "tor",
+    thurs: "tor",
+    fri: "fre",
+    sat: "lør",
+    sun: "søn",
+  };
+  const [from = "", to = ""] = pattern
+    .toLocaleLowerCase("da")
+    .split(/[–—-]/)
+    .map((item) => item.trim());
+  return [names[from] ?? from, names[to] ?? to];
+}
+
 export function validStaffingDays(pattern: string): boolean {
-  const [from, to, extra] = pattern.toLocaleLowerCase("da").split("–");
+  const parts = pattern.split(/[–—-]/);
+  const [from, to] = staffingDayParts(pattern);
   return (
-    extra === undefined &&
+    parts.length === 2 &&
     weekdays.some(([day]) => day === from) &&
     weekdays.some(([day]) => day === to)
   );
@@ -169,32 +192,34 @@ export function WeekdaySelect({
     triggerRef.current?.focus();
   }
 
+  // On the trigger and the options, which are the elements that take focus.
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === "Escape" && open) {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    if (!open) {
+      setOpen(true);
+      return;
+    }
+    const options = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
+    );
+    const current = options.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    options[(current + step + options.length) % options.length]?.focus();
+  }
+
   return (
     <div
       className="admin-station-select admin-weekday-select"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.preventDefault();
-          close();
-          return;
-        }
-        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-        event.preventDefault();
-        if (!open) {
-          setOpen(true);
-          return;
-        }
-        const options = Array.from(
-          menuRef.current?.querySelectorAll<HTMLButtonElement>("button") ?? [],
-        );
-        const current = options.indexOf(
-          document.activeElement as HTMLButtonElement,
-        );
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        options[(current + step + options.length) % options.length]?.focus();
       }}
     >
       <span className="admin-station-label">{fieldLabel}</span>
@@ -207,13 +232,14 @@ export function WeekdaySelect({
         aria-controls={menuId}
         aria-haspopup="true"
         onClick={() => setOpen(!open)}
+        onKeyDown={handleKeyDown}
       >
         <span
           className={
             selected ? "admin-station-value" : "admin-station-placeholder"
           }
         >
-          {selected?.[1] ?? "Vælg dag"}
+          {selected?.[1] ?? (value || "Vælg dag")}
         </span>
         <span className="admin-station-chevron" aria-hidden="true" />
       </button>
@@ -235,6 +261,7 @@ export function WeekdaySelect({
                 onChange(day);
                 close();
               }}
+              onKeyDown={handleKeyDown}
             >
               {name}
               {day === value && (

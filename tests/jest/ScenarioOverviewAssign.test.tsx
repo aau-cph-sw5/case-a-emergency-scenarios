@@ -1,26 +1,51 @@
 import { describe, expect, it, jest } from "@jest/globals";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import {
-  oneRowPerStation,
   ScenarioMap,
   ScenarioOverview,
 } from "../../mobile/src/screens/ScenarioOverview";
-import { Circle } from "react-native-svg";
+import { oneRowPerStation } from "../../mobile/src/screens/steward-map-data";
+import { Circle, Line, Text as SvgText } from "react-native-svg";
+import {
+  circleByTestId,
+  makeRouteScenario,
+  makeRouteSnapshot,
+  metroMapNetwork,
+} from "../helpers/metro-map";
 import { network as networkFixture } from "../helpers/network";
 import { buildMapNetwork } from "../../shared/network/network";
 import type { Network } from "../../shared/types/v1/network";
 import activeState from "../../fixtures/v1/scenario-state.json";
 import scenario from "../../fixtures/v1/scenarios/DEMO-001.json";
-import { buildSnapshot } from "../../shared/offline/scenario-snapshot";
+import {
+  buildSnapshot,
+  createSnapshotStore,
+  type SnapshotStorage,
+} from "../../shared/offline/scenario-snapshot";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../shared/types/v1/scenario-state";
-import { colors, steward } from "../../shared/Theme";
+import { colors, coverageColors, palette, steward } from "../../shared/Theme";
 
 // User 9 has no deployment in the fixture, so the steward has no status yet.
 const snapshot = buildSnapshot(
   {
     active: true,
     state: activeState as ScenarioState,
+    scenario: scenario as Scenario,
+  },
+  "9",
+  new Date(),
+);
+// Steward 7 is on the way to Station B in the fixture, which requires one, so
+// Station B is full for steward 9 (#507). Here it requires two, so steward 9
+// can go there too.
+const roomy = buildSnapshot(
+  {
+    active: true,
+    state: {
+      ...(activeState as ScenarioState),
+      staffing: [{ station: "Station B", required: 2 }],
+    },
     scenario: scenario as Scenario,
   },
   "9",
@@ -91,10 +116,279 @@ describe("ScenarioMap network (MET-A-030)", () => {
   });
 });
 
+function svgTextByTestId(testID: string) {
+  return screen
+    .UNSAFE_queryAllByType(SvgText)
+    .find((node) => node.props.testID === testID);
+}
+
+function memoryStorage(): SnapshotStorage {
+  const data = new Map<string, string>();
+  return {
+    getItem: async (key) => data.get(key) ?? null,
+    setItem: async (key, value) => {
+      data.set(key, value);
+    },
+    removeItem: async (key) => {
+      data.delete(key);
+    },
+  };
+}
+
+describe("ScenarioMap routes and closures (MET-A-031, #466)", () => {
+  it.each(["online", "offline"] as const)(
+    "draws the scoped M1/M2 routes in Metro colours from an %s snapshot, without DIDs or a colour switch",
+    async (mode) => {
+      let routeSnapshot = makeRouteSnapshot(makeRouteScenario());
+      if (mode === "offline") {
+        const store = createSnapshotStore(memoryStorage());
+        await store.save(routeSnapshot);
+        routeSnapshot = (await store.load("9"))!;
+      }
+      render(
+        <ScenarioMap
+          snapshot={routeSnapshot}
+          network={metroMapNetwork}
+          networkIsCached={mode === "offline"}
+          networkStatus="ready"
+        />,
+      );
+
+      const strokes = new Set(
+        screen.UNSAFE_queryAllByType(Line).map((line) => line.props.stroke),
+      );
+      expect(strokes).toContain(palette.metroLineOne);
+      expect(strokes).toContain(palette.metroLineTwo);
+      expect(strokes).toContain(colors.blockedTrack);
+      // M3 and M4 belong to the other line group.
+      expect(strokes).not.toContain(palette.metroLineThree);
+      expect(strokes).not.toContain(palette.metroLineFour);
+      for (const station of ["KBH", "RAD", "GLS", "ORI"]) {
+        expect(circleByTestId(`station-dot-${station}`)).toBeUndefined();
+      }
+
+      const svgTexts = screen
+        .UNSAFE_queryAllByType(SvgText)
+        .map((node) => [node.props.children].flat().join(""));
+      expect(svgTexts).not.toContain("11");
+      expect(svgTexts).not.toContain("22");
+      expect(screen.queryByTestId("metro-line-controls")).toBeNull();
+      expect(
+        screen.queryByText("En eller flere ruter kan ikke vises på kortet."),
+      ).toBeNull();
+      expect(screen.queryByText("Viser gemt metronetværk.") !== null).toBe(
+        mode === "offline",
+      );
+    },
+  );
+
+  it("draws a single-track closure dashed next to a solid running lane on the same segment", () => {
+    const routeSnapshot = makeRouteSnapshot(makeRouteScenario());
+    render(
+      <ScenarioMap
+        snapshot={routeSnapshot}
+        network={metroMapNetwork}
+        networkStatus="ready"
+      />,
+    );
+
+    const kgnToIsb = screen
+      .UNSAFE_queryAllByType(Line)
+      .filter(
+        (line) =>
+          Math.min(line.props.x1, line.props.x2) === 200 &&
+          Math.max(line.props.x1, line.props.x2) === 300 &&
+          line.props.y1 === line.props.y2,
+      );
+    const solidRunning = kgnToIsb.filter(
+      (line) =>
+        line.props.stroke === palette.metroLineOne &&
+        line.props.strokeDasharray === undefined,
+    );
+    const dashedClosed = kgnToIsb.filter(
+      (line) =>
+        line.props.stroke === colors.blockedTrack &&
+        line.props.strokeDasharray === "10 6",
+    );
+
+    expect(solidRunning).toHaveLength(2);
+    expect(dashedClosed).toHaveLength(2);
+    // Track 1 and track 2 sit on opposite sides of the station centreline (y=200).
+    expect(solidRunning.every((line) => line.props.y1 < 200)).toBe(true);
+    expect(dashedClosed.every((line) => line.props.y1 > 200)).toBe(true);
+  });
+
+  it("draws the own-station outer ring over live coverage and clears it on checkout", () => {
+    const partialSnapshot = makeRouteSnapshot(makeRouteScenario(), [
+      {
+        status: "MANNED",
+        staff: "9",
+        fulfills: "KGN",
+        reportedAt: "2026-11-24T09:00:00Z",
+        arrivedAt: "2026-11-24T09:00:00Z",
+      },
+    ]);
+
+    const view = render(
+      <ScenarioMap
+        snapshot={partialSnapshot}
+        assignedStation="KGN"
+        network={metroMapNetwork}
+        networkStatus="ready"
+      />,
+    );
+
+    expect(circleByTestId("station-dot-KGN")?.props.fill).toBe(
+      coverageColors.partial.fill,
+    );
+    expect(circleByTestId("station-dot-KGN")?.props.r).toBe(16);
+    expect(circleByTestId("station-dot-KGN")?.props.strokeWidth).toBe(1.5);
+    expect(circleByTestId("own-station-gap-KGN")?.props.stroke).toBe(
+      colors.background,
+    );
+    expect(circleByTestId("own-station-gap-KGN")?.props.strokeWidth).toBe(2);
+    expect(circleByTestId("own-station-ring-KGN")?.props.stroke).toBe(
+      colors.text,
+    );
+    expect(circleByTestId("own-station-ring-KGN")?.props.strokeWidth).toBe(2);
+    expect(svgTextByTestId("station-staffing-KGN")?.props.fontSize).toBe(21);
+    expect(svgTextByTestId("station-label-KGN")?.props.fill).toBe(colors.text);
+    expect(svgTextByTestId("station-label-KGN")?.props.fontSize).toBe(20);
+
+    // Plain pass-through stations use the smaller mobile dot and 1.5-unit border.
+    expect(circleByTestId("station-dot-FOR")?.props.r).toBe(11);
+    expect(circleByTestId("station-dot-FOR")?.props.strokeWidth).toBe(1.5);
+    expect(svgTextByTestId("station-label-FOR")?.props.fontSize).toBe(18);
+
+    // Other required stations keep coverage fill without an outer ring.
+    expect(circleByTestId("station-dot-ISB")?.props.fill).toBe(
+      coverageColors.gap.fill,
+    );
+    expect(circleByTestId("station-dot-ISB")?.props.r).toBe(16);
+    expect(circleByTestId("station-dot-ISB")?.props.strokeWidth).toBe(1.5);
+    expect(circleByTestId("own-station-gap-ISB")).toBeUndefined();
+    expect(circleByTestId("own-station-ring-ISB")).toBeUndefined();
+
+    // After check-out, no own-station ring is shown.
+    view.rerender(
+      <ScenarioMap
+        snapshot={partialSnapshot}
+        checkedOutStation="KGN"
+        network={metroMapNetwork}
+        networkStatus="ready"
+      />,
+    );
+    expect(circleByTestId("own-station-gap-KGN")).toBeUndefined();
+    expect(circleByTestId("own-station-ring-KGN")).toBeUndefined();
+  });
+
+  it("shows the missing-route alert alongside cached, incomplete, and missing-stretch notes", () => {
+    const brokenScenario = makeRouteScenario({
+      covers: [{ trackNumber: 1, stationA: "KGN", stationB: "UNKNOWN" }],
+      versions: [
+        {
+          ...makeRouteScenario().versions[0],
+          operatingPlan: {
+            name: "Broken plan",
+            patterns: [
+              {
+                operationType: "PENDULUM",
+                routeCode: "KGN-UNKNOWN",
+                trackNumber: 1,
+                maximumTrains: 1,
+                did: "11",
+                description: "Unresolvable route",
+                route: [
+                  { sequence: 1, station: "KGN" },
+                  { sequence: 2, station: "UNKNOWN" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    const brokenSnapshot = makeRouteSnapshot(brokenScenario);
+
+    render(
+      <ScenarioMap
+        snapshot={brokenSnapshot}
+        network={metroMapNetwork}
+        networkIsCached
+        networkStatus="incomplete"
+      />,
+    );
+
+    expect(screen.getByText("Viser gemt metronetværk.")).toBeTruthy();
+    expect(
+      screen.getByText("Det hentede metronetværk er ufuldstændigt."),
+    ).toBeTruthy();
+    const missingStretchAlert = screen.getByText(
+      "Den berørte strækning kan ikke vises fuldt ud på dette kort.",
+    );
+    const missingRoutesAlert = screen.getByText(
+      "En eller flere ruter kan ikke vises på kortet.",
+    );
+    expect(missingStretchAlert.props.accessibilityRole).toBe("alert");
+    expect(missingRoutesAlert.props.accessibilityRole).toBe("alert");
+  });
+
+  it.each([
+    [
+      "covers",
+      makeRouteScenario({ covers: [] }),
+      makeRouteScenario(),
+      (line: { props: { stroke: string; strokeDasharray?: string } }) =>
+        line.props.stroke === colors.blockedTrack &&
+        line.props.strokeDasharray === "10 6",
+    ],
+    [
+      "operating patterns",
+      makeRouteScenario({
+        versions: [
+          {
+            ...makeRouteScenario().versions[0],
+            operatingPlan: {
+              name: "M1 only",
+              patterns: [
+                makeRouteScenario().versions[0].operatingPlan.patterns[0],
+              ],
+            },
+          },
+        ],
+      }),
+      makeRouteScenario(),
+      (line: { props: { stroke: string } }) =>
+        line.props.stroke === palette.metroLineTwo,
+    ],
+  ])(
+    "draws the map again when the %s change under the same scenario version",
+    (_change, before, after, isNewLine) => {
+      const view = render(
+        <ScenarioMap
+          snapshot={makeRouteSnapshot(before)}
+          network={metroMapNetwork}
+          networkStatus="ready"
+        />,
+      );
+      expect(screen.UNSAFE_queryAllByType(Line).some(isNewLine)).toBe(false);
+
+      view.rerender(
+        <ScenarioMap
+          snapshot={makeRouteSnapshot(after)}
+          network={metroMapNetwork}
+          networkStatus="ready"
+        />,
+      );
+      expect(screen.UNSAFE_queryAllByType(Line).some(isNewLine)).toBe(true);
+    },
+  );
+});
+
 describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
   it("selects the tapped station while the steward has none (#376)", () => {
     const onSelect = jest.fn();
-    render(<ScenarioOverview snapshot={snapshot} onSelect={onSelect} />);
+    render(<ScenarioOverview snapshot={roomy} onSelect={onSelect} />);
     expect(screen.getByText("Vælg nærmeste station")).toBeTruthy();
     fireEvent.press(screen.getByLabelText("Vælg Station B"));
     expect(onSelect).toHaveBeenCalledWith("Station B");
@@ -103,12 +397,43 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
   it("marks the selected station", () => {
     render(
       <ScenarioOverview
-        snapshot={snapshot}
+        snapshot={roomy}
         onSelect={jest.fn()}
         selected="Station B"
       />,
     );
     expect(screen.getByLabelText("Vælg Station B")).toBeSelected();
+  });
+
+  // #507: a station other stewards already have enough of is greyed out,
+  // says so and cannot be chosen, since the server would refuse it.
+  it("greys out a full station and does not offer it", () => {
+    const onSelect = jest.fn();
+    render(<ScenarioOverview snapshot={snapshot} onSelect={onSelect} />);
+    expect(screen.queryByLabelText("Vælg Station B")).toBeNull();
+    expect(screen.getByText("1 på vej · nok stewards")).toBeTruthy();
+    expect(screen.getByTestId("station-full")).toBeTruthy();
+    expect(screen.getByText("0/1")).toHaveStyle({ color: steward.muted });
+  });
+
+  it("shows the server's required staffing", () => {
+    render(<ScenarioOverview snapshot={roomy} />);
+    expect(screen.getByText("0/2")).toBeTruthy();
+    expect(screen.queryByTestId("station-full")).toBeNull();
+  });
+
+  it("never marks the steward's own station as full", () => {
+    const own = buildSnapshot(
+      {
+        active: true,
+        state: activeState as ScenarioState,
+        scenario: scenario as Scenario,
+      },
+      "7",
+      new Date(),
+    );
+    render(<ScenarioOverview snapshot={own} assignedStation="Station B" />);
+    expect(screen.queryByTestId("station-full")).toBeNull();
   });
 
   it("offers no selection when the steward cannot choose a station", () => {
@@ -117,11 +442,14 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
     expect(screen.getByText("Påvirkede stationer")).toBeTruthy();
   });
 
-  it("shows the tasks only after check in", () => {
+  // The tasks show as soon as the steward is on the way, so they can prepare
+  // before they arrive, and stay after check in (#510).
+  it("shows the tasks on the way and after check in", () => {
     render(
       <ScenarioOverview snapshot={snapshot} assignedStation="Station B" />,
     );
-    expect(screen.queryByText("Opgaver på Station B")).toBeNull();
+    expect(screen.getByText("Opgaver på Station B")).toBeTruthy();
+    expect(screen.getByLabelText("Din opgave")).toBeTruthy();
     screen.unmount();
     render(
       <ScenarioOverview
@@ -193,8 +521,8 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
   // Two colours only (#375): red when nobody is there or on the way, black
   // otherwise. In the fixture a steward is on the way to Station B.
   it("shows the count in black when someone is on the way, red when nobody is", () => {
-    render(<ScenarioOverview snapshot={snapshot} />);
-    expect(screen.getByText("0/1")).toHaveStyle({ color: colors.text });
+    render(<ScenarioOverview snapshot={roomy} />);
+    expect(screen.getByText("0/2")).toHaveStyle({ color: colors.text });
     screen.unmount();
     const nobody = buildSnapshot(
       {
@@ -209,13 +537,14 @@ describe("ScenarioOverview stations (MET-A-015, #263, #376)", () => {
     expect(screen.getByText("0/1")).toHaveStyle({ color: steward.nobody });
   });
 
-  // The own row is filled yellow on the way and green after check in.
-  // On the way the own row is the yellow one; after check in the same card
-  // shows the tasks of the own station instead of the stations (#376).
+  // The own row is filled yellow on the way and green after check in. On the
+  // way the card already shows the tasks (#510), and the stations, with the
+  // yellow own row, open on request; after check in the tasks stay (#376).
   it("shows the own row on the way and the tasks after check in", () => {
     render(
       <ScenarioOverview snapshot={snapshot} assignedStation="Station B" />,
     );
+    fireEvent.press(screen.getByText("Vis alle 1"));
     expect(screen.getByText("0/1")).toHaveStyle({ color: colors.text });
     screen.unmount();
     render(

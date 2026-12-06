@@ -13,6 +13,7 @@ const user = {
   username: "operator-2",
   role: "OPERATOR",
   lineGroup: "M1_M2",
+  disabled: false,
 };
 const checkCreate = (body) => validate(body, "user-create.schema.json");
 const checkUpdate = (body) => validate(body, "user-update.schema.json");
@@ -30,21 +31,26 @@ test("rejects a user to create without one of its fields", () => {
   }
 });
 
-test("rejects an empty username and a password under 12 characters", () => {
+test("rejects an empty username and a password under 8 characters", () => {
   assert.notDeepEqual(checkCreate({ ...create, username: "" }), []);
-  assert.notDeepEqual(checkCreate({ ...create, password: "abcdefghij1" }), []);
-  assert.deepEqual(checkCreate({ ...create, password: "abcdefghijk1" }), []);
+  assert.notDeepEqual(checkCreate({ ...create, password: "abcdef1" }), []);
+  assert.deepEqual(checkCreate({ ...create, password: "abcdefg1" }), []);
 });
 
 test("rejects a password without a digit, wherever the digit is", () => {
-  assert.notDeepEqual(checkCreate({ ...create, password: "abcdefghijkl" }), []);
-  for (const password of ["1bcdefghijkl", "abcde1ghijkl", "abcdefghijk1"]) {
+  assert.notDeepEqual(checkCreate({ ...create, password: "abcdefgh" }), []);
+  for (const password of ["1bcdefgh", "abcde1gh", "abcdefg1"]) {
     assert.deepEqual(checkCreate({ ...create, password }), [], password);
   }
 });
 
+test("enforces the minimum password length when editing", () => {
+  assert.notDeepEqual(checkUpdate({ password: "abcdef1" }), []);
+  assert.deepEqual(checkUpdate({ password: "abcdefg1" }), []);
+});
+
 test("accepts every role and line group, and nothing else", () => {
-  for (const role of ["STEWARD", "OPERATOR", "ADMIN"]) {
+  for (const role of ["STEWARD", "OPERATOR", "ADMIN", "ANALYST"]) {
     assert.deepEqual(checkCreate({ ...create, role }), [], role);
   }
   for (const lineGroup of ["M1_M2", "M3_M4"]) {

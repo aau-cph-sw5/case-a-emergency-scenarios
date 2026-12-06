@@ -13,7 +13,7 @@ import { useSocketState } from "../../../shared/socket/useSocketState";
 import type { Scenario } from "../../../shared/types/v1/scenario";
 import type { ScenarioState } from "../../../shared/types/v1/scenario-state";
 import { fetchActiveActivations } from "../activations";
-import { userMessage } from "../get-json";
+import { logError, userMessage } from "../get-json";
 import {
   fetchScenario,
   fetchScenarios,
@@ -57,15 +57,18 @@ type LiveContext = {
 // LiveDataProvider makes a new loader per login.
 function scenarioLoader(token: string) {
   const requests = new Map<string, Promise<Scenario>>();
-  return (scenarioId: string) => {
+  const load = (scenarioId: string) => {
     let request = requests.get(scenarioId);
     if (request === undefined) {
       request = fetchScenario(token, scenarioId);
       requests.set(scenarioId, request);
-      request.catch(() => requests.delete(scenarioId));
+      request.catch(() => {
+        if (requests.get(scenarioId) === request) requests.delete(scenarioId);
+      });
     }
     return request;
   };
+  return { load, clear: () => requests.clear() };
 }
 
 // Exported for tests, which provide a value directly instead of a server.
@@ -110,7 +113,7 @@ export function LiveDataProvider({
         setActivationsError(null);
       } catch (e) {
         if (controller.signal.aborted || mine !== latest) return;
-        console.error(e);
+        logError(e);
         setActivationsError(userMessage(e));
       } finally {
         if (mine === latest) setIsLoading(false);
@@ -118,7 +121,8 @@ export function LiveDataProvider({
     }
     socket.on("connect", load);
     socket.on("activations-changed", load);
-    load();
+    // load catches its own errors, so the promise never rejects.
+    void load();
     return () => {
       controller.abort();
       socket.off("connect", load);
@@ -128,10 +132,12 @@ export function LiveDataProvider({
 
   // A newly created scenario invalidates the list; reconnect also catches
   // changes made while the operator was offline.
+  const loader = useMemo(() => scenarioLoader(token), [token]);
   const scenariosLoadRef = useRef<AbortController | null>(null);
   const reloadScenarios = useCallback(() => {
     // Aborting the older load makes its answer count as ignored, so a slow
     // older answer cannot overwrite a newer one.
+    loader.clear();
     scenariosLoadRef.current?.abort();
     const controller = new AbortController();
     scenariosLoadRef.current = controller;
@@ -143,11 +149,11 @@ export function LiveDataProvider({
       },
       (e: unknown) => {
         if (controller.signal.aborted) return;
-        console.error(e);
+        logError(e);
         setScenariosError(userMessage(e));
       },
     );
-  }, [token]);
+  }, [token, loader]);
   useEffect(() => {
     socket.on("scenarios-changed", reloadScenarios);
     socket.on("connect", reloadScenarios);
@@ -159,7 +165,7 @@ export function LiveDataProvider({
     };
   }, [socket, reloadScenarios]);
 
-  const loadScenario = useMemo(() => scenarioLoader(token), [token]);
+  const loadScenario = loader.load;
 
   const value = useMemo(
     () => ({

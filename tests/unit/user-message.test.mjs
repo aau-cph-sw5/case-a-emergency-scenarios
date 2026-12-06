@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, userMessage } from "../../web/src/get-json.ts";
+import { ApiError, logError, userMessage } from "../../web/src/get-json.ts";
 
 const url = "/api/v1/scenarios/X/activate";
 
@@ -28,4 +28,16 @@ test("a network or timeout error reads as no connection", () => {
 test("the developer message never reaches the user", () => {
   const error = new ApiError(`POST ${url} failed with 500`, 500);
   assert.doesNotMatch(userMessage(error), /api|POST|\//);
+});
+
+test("logError writes a server error text on a single line", (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+
+  logError(new ApiError("bad\r\n[INFO] faked line\nend", 500));
+  logError("plain\ntext");
+
+  assert.deepEqual(
+    logged.mock.calls.map((call) => call.arguments),
+    [["ApiError: bad [INFO] faked line end"], ["plain text"]],
+  );
 });

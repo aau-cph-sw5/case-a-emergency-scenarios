@@ -5,6 +5,15 @@ import {
   type DeploymentReport,
 } from "./deployment-status.js";
 import type { LineGroup } from "../../shared/auth/line-groups.js";
+import type { ScenarioState } from "../../shared/types/v1/scenario-state.js";
+
+// How many stewards each station requires (#507). Optional in the contract for
+// copies saved before 8.19.0, but the server always sends it.
+export type Staffing = NonNullable<ScenarioState["staffing"]>;
+
+// The incident event that records an operator's change of a station's
+// required staffing (#541). Its payload holds stationId, previous and required.
+export const STAFFING_CHANGED = "STAFFING_CHANGED";
 
 export const ACTIVATION_STATUSES = ["ACTIVE", "CLOSED"] as const;
 export type ActivationStatus = (typeof ACTIVATION_STATUSES)[number];
@@ -19,6 +28,7 @@ export type StoredActivation = {
   actor: string;
   sequence: number;
   deployments: Deployment[];
+  staffing: Staffing;
 };
 
 export async function lockActivationLifecycle(db: Db): Promise<void> {
@@ -40,6 +50,7 @@ export async function listActivations(
       actor: string;
       sequence: string;
       deployments: Deployment[];
+      staffing: Staffing;
     }[]
   >`
     SELECT a.id, a.scenario_id, a.line_group, a.activated_at, a.deactivated_at,
@@ -48,7 +59,25 @@ export async function listActivations(
         'status', 'UNMANNED', 'staff', NULL, 'fulfills', st.code
       ) ORDER BY r.id)
       FROM station_requirements r JOIN stations st ON st.id = r.station_id
-      WHERE r.scenario_version_id = a.scenario_version_id), '[]'::json) AS deployments
+      WHERE r.scenario_version_id = a.scenario_version_id), '[]'::json) AS deployments,
+      -- Summed per station: the seed import allows a station twice in a version.
+      -- The number an operator last set in the activation wins (#541); the
+      -- incident log is where it is kept, so it survives a restart.
+      COALESCE((SELECT json_agg(json_build_object(
+        'station', s.code, 'required', s.required
+      ) ORDER BY s.first_id)
+      FROM (SELECT st.code,
+          COALESCE((SELECT (c.payload->>'required')::int
+            FROM incident_events c
+            WHERE c.activation_id = a.id::text
+              AND c.type = ${STAFFING_CHANGED}
+              AND c.payload->>'stationId' = st.code
+            ORDER BY c.sequence DESC LIMIT 1),
+            SUM(r.minimum_staffing)::int) AS required,
+          MIN(r.id) AS first_id
+        FROM station_requirements r JOIN stations st ON st.id = r.station_id
+        WHERE r.scenario_version_id = a.scenario_version_id
+        GROUP BY st.code) s), '[]'::json) AS staffing
     FROM incident_activations a
     JOIN users u ON u.id = a.activated_by
     JOIN incident_events e ON e.activation_id = a.id::text
@@ -77,6 +106,7 @@ export async function listActivations(
       row.deployments,
       reports.get(row.id) ?? [],
     ),
+    staffing: row.staffing,
   }));
 }
 
