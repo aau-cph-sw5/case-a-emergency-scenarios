@@ -166,7 +166,10 @@ export async function restoreScenarioHandler(
   request: Request<{ scenarioId: string }>,
   response: Response,
 ) {
-  const scenario = await restoreScenario(request.params.scenarioId);
+  const scenario = await restoreScenario(
+    (response.locals.user as AuthUser).userId,
+    request.params.scenarioId,
+  );
   if (!scenario) {
     response
       .status(404)
@@ -247,7 +250,10 @@ export async function deleteScenarioHandler(
       .json(errorBody(ERROR_CODES.NOT_FOUND, "Scenario not found."));
     return;
   }
-  const result = await deleteScenario(scenario.scenarioId);
+  const result = await deleteScenario(
+    (response.locals.user as AuthUser).userId,
+    scenario.scenarioId,
+  );
   if (result === "active") {
     response
       .status(409)

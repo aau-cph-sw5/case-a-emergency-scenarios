@@ -79,6 +79,34 @@ it("shows a loading message followed by the audit fields in Copenhagen time", as
   expect(button("Vis flere logposter")).toBeUndefined();
 });
 
+it.each([
+  ["ACCOUNT_DELETED", "Bruger slettet", "12", "Bruger #12"],
+  [
+    "SCENARIO_DELETED",
+    "Scenarie slettet",
+    entry.targetId,
+    "Scenarie DEMO-SCENARIO",
+  ],
+  [
+    "SCENARIO_RESTORED",
+    "Scenarie gendannet",
+    entry.targetId,
+    "Scenarie DEMO-SCENARIO",
+  ],
+] as const)("shows and filters %s", async (action, label, targetId, target) => {
+  fetchMock.mockResolvedValue(response([{ ...entry, action, targetId }]));
+  await showLog();
+  const row = container.querySelector("tbody tr")!;
+  expect(row.textContent).toContain(label);
+  expect(row.textContent).toContain(target);
+  await act(async () => {
+    const select = container.querySelector("select")!;
+    select.value = action;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(requestParams().get("action")).toBe(action);
+});
+
 it("combines the filters, aborts stale requests, and clears both filters in one action", async () => {
   let resolveStale!: (value: Response) => void;
   fetchMock

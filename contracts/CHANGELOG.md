@@ -1,5 +1,12 @@
 # Scenario State Contract Changelog
 
+## 9.5.0 - 2026-12-06
+
+Additive. Deleting an account, deleting a scenario, and restoring a scenario
+record administration log entries in the same transaction as the change.
+`GET /api/v1/admin/logs` returns and filters by `ACCOUNT_DELETED`,
+`SCENARIO_DELETED`, and `SCENARIO_RESTORED`.
+
 ## 9.4.0 - 2026-12-06
 
 Additive. The operator sets how many stewards a station requires during an active scenario (#507, #541). In the usability test of MET-A-027, S2 explained that extra stewards are sometimes needed, and the operator should decide that, not stewards overbooking a station.

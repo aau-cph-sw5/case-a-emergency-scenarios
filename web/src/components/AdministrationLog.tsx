@@ -15,8 +15,11 @@ import { ApiError, userMessage } from "../get-json";
 const ACTION_LABELS: Record<AdministrationLogEntry["action"], string> = {
   ACCOUNT_CREATED: "Bruger oprettet",
   ACCOUNT_UPDATED: "Bruger redigeret",
+  ACCOUNT_DELETED: "Bruger slettet",
   SCENARIO_CREATED: "Scenarie oprettet",
   SCENARIO_UPDATED: "Scenarie redigeret",
+  SCENARIO_DELETED: "Scenarie slettet",
+  SCENARIO_RESTORED: "Scenarie gendannet",
 };
 
 const dateTime = new Intl.DateTimeFormat("da-DK", {
