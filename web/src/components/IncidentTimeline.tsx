@@ -3,11 +3,10 @@ import { LINE_GROUP_LABELS } from "../../../shared/auth/line-groups";
 import {
   describeIncidentEvent,
   formatCopenhagenTime,
-  formatCopenhagenTimeOnDay,
   formatDuration,
 } from "../analyst-format";
 import { useIncidentEvents } from "../data/useIncidents";
-import type { Incident } from "../incidents";
+import type { Incident, IncidentEvent } from "../incidents";
 import { ActiveIncidentBadge, AnalystAlert } from "./IncidentParts";
 
 // Matches the single-column breakpoint in AnalystDashboard.css.
@@ -48,15 +47,14 @@ export function IncidentTimeline({
     );
   }
 
-  const { startedAt } = incident;
-  const duration = formatDuration(startedAt, incident.endedAt);
+  const duration = formatDuration(incident.startedAt, incident.endedAt);
   const isLoading = timeline.status === "loading";
   const showSnapshotNote =
     timeline.status === "ready"
       ? timeline.data.status === "ACTIVE"
       : incident.status === "ACTIVE";
 
-  function renderTimeline() {
+  function renderTimeline(startedAt: string) {
     switch (timeline.status) {
       case "idle":
         return null;
@@ -93,54 +91,16 @@ export function IncidentTimeline({
               <span>Hændelse</span>
             </div>
             <ol className="analyst-timeline" aria-label="Hændelsesforløb">
-              {events.map((event, index) => {
-                const described = describeIncidentEvent(event, stationNames);
-                return (
-                  <li
-                    key={event.id}
-                    className={`analyst-event analyst-event--${described.tone}`}
-                  >
-                    <span className="analyst-event-tag">
-                      {described.category}
-                    </span>
-                    <div className="analyst-event-time">
-                      <time
-                        className="analyst-server-time"
-                        dateTime={event.serverTime}
-                      >
-                        {formatCopenhagenTimeOnDay(
-                          event.serverTime,
-                          events[index - 1]?.serverTime ?? startedAt,
-                        )}
-                      </time>
-                      {event.clientTime && (
-                        <span className="analyst-client-time">
-                          Enhedstid:{" "}
-                          <time dateTime={event.clientTime}>
-                            {formatCopenhagenTimeOnDay(
-                              event.clientTime,
-                              event.serverTime,
-                            )}
-                          </time>
-                        </span>
-                      )}
-                    </div>
-                    <span className="analyst-event-actor">
-                      {described.actor}
-                    </span>
-                    <div className="analyst-event-body">
-                      <p className="analyst-event-summary">
-                        {described.summary}
-                      </p>
-                      {described.detail && (
-                        <blockquote className="analyst-event-message">
-                          {described.detail}
-                        </blockquote>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
+              {events.map((event, index) => (
+                <TimelineEventRow
+                  key={event.id}
+                  event={event}
+                  previousServerTime={
+                    events[index - 1]?.serverTime ?? startedAt
+                  }
+                  stationNames={stationNames}
+                />
+              ))}
             </ol>
           </>
         );
@@ -150,7 +110,7 @@ export function IncidentTimeline({
 
   return (
     <section
-      className="analyst-card"
+      className="analyst-card analyst-timeline-card"
       aria-labelledby="analyst-timeline-heading"
     >
       <div className="analyst-timeline-header">
@@ -210,7 +170,52 @@ export function IncidentTimeline({
         </div>
       )}
 
-      {renderTimeline()}
+      {renderTimeline(incident.startedAt)}
     </section>
+  );
+}
+
+function TimelineEventRow({
+  event,
+  previousServerTime,
+  stationNames,
+}: {
+  event: IncidentEvent;
+  // The row above, or the incident start for the first row. The date shows
+  // only when the day differs from it.
+  previousServerTime: string;
+  stationNames?: Record<string, string>;
+}) {
+  const described = describeIncidentEvent(event, stationNames);
+  return (
+    <li className={`analyst-event analyst-event--${described.tone}`}>
+      <span className="analyst-event-tag">{described.category}</span>
+      <div className="analyst-event-time">
+        <time className="analyst-server-time" dateTime={event.serverTime}>
+          {formatCopenhagenTime(event.serverTime, {
+            sameDayAs: previousServerTime,
+          })}
+        </time>
+        {event.clientTime && (
+          <span className="analyst-client-time">
+            Enhedstid:{" "}
+            <time dateTime={event.clientTime}>
+              {formatCopenhagenTime(event.clientTime, {
+                sameDayAs: event.serverTime,
+              })}
+            </time>
+          </span>
+        )}
+      </div>
+      <span className="analyst-event-actor">{described.actor}</span>
+      <div className="analyst-event-body">
+        <p className="analyst-event-summary">{described.summary}</p>
+        {described.detail && (
+          <blockquote className="analyst-event-message">
+            {described.detail}
+          </blockquote>
+        )}
+      </div>
+    </li>
   );
 }

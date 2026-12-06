@@ -279,6 +279,74 @@ describe("AnalystDashboard", () => {
     expect(container.innerHTML).not.toContain("steward-hidden-103");
   });
 
+  it("shows the date in a row only where the Copenhagen day changes", async () => {
+    // Starts at 23:50 on 14 July, Copenhagen time, and runs past midnight.
+    jest
+      .mocked(fetchIncidents)
+      .mockResolvedValue([
+        { ...closedIncident, startedAt: "2026-07-14T21:50:00.000Z" },
+      ]);
+    const position = (
+      id: string,
+      sequence: number,
+      serverTime: string,
+      clientTime: string,
+    ) =>
+      makeIncidentEvent({
+        id,
+        sequence,
+        type: "POSITION_REPORTED",
+        schemaVersion: 3,
+        actorRole: "STEWARD",
+        serverTime,
+        clientTime,
+        payload: { stationId: "NOR", taskDone: false, event: "EN_ROUTE" },
+      });
+    jest
+      .mocked(fetchIncidentEvents)
+      .mockResolvedValue([
+        position(
+          "e-1",
+          1,
+          "2026-07-14T21:55:00.000Z",
+          "2026-07-14T21:54:00.000Z",
+        ),
+        position(
+          "e-2",
+          2,
+          "2026-07-14T22:05:00.000Z",
+          "2026-07-14T21:59:30.000Z",
+        ),
+        position(
+          "e-3",
+          3,
+          "2026-07-14T22:10:00.000Z",
+          "2026-07-14T22:09:00.000Z",
+        ),
+      ]);
+
+    await renderDashboard();
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>(".analyst-incident-option")!
+        .click(),
+    );
+
+    const times = [...container.querySelectorAll(".analyst-event")].map(
+      (row) => [
+        row.querySelector(".analyst-server-time")?.textContent,
+        row.querySelector(".analyst-client-time time")?.textContent,
+      ],
+    );
+    expect(times).toEqual([
+      ["23:55:00", "23:54:00"],
+      // Past midnight: a new day for the server time, and the device time is
+      // still on the day before.
+      ["15.07.2026 00:05:00", "14.07.2026 23:59:30"],
+      ["00:10:00", "00:09:00"],
+    ]);
+  });
+
   it("renders an empty timeline as an empty state rather than an error", async () => {
     jest.mocked(fetchIncidents).mockResolvedValue([closedIncident]);
     jest.mocked(fetchIncidentEvents).mockResolvedValue([]);

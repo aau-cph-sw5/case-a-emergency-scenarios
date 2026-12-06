@@ -37,22 +37,15 @@ function copenhagenParts(iso: string) {
   };
 }
 
-// Formats an ISO timestamp in Europe/Copenhagen as DD.MM.YYYY HH:mm:ss.
-export function formatCopenhagenTime(iso: string): string {
-  const { day, clock } = copenhagenParts(iso);
-  return `${day} ${clock}`;
-}
-
-// Formats an ISO timestamp as HH:mm:ss when it falls on the same Copenhagen
-// day as `reference`, and with the date in front when it does not.
-export function formatCopenhagenTimeOnDay(
+// Formats an ISO timestamp in Europe/Copenhagen as DD.MM.YYYY HH:mm:ss, or as
+// HH:mm:ss when it falls on the same Copenhagen day as `sameDayAs`.
+export function formatCopenhagenTime(
   iso: string,
-  reference: string,
+  { sameDayAs }: { sameDayAs?: string } = {},
 ): string {
-  const time = copenhagenParts(iso);
-  return time.day === copenhagenParts(reference).day
-    ? time.clock
-    : `${time.day} ${time.clock}`;
+  const { day, clock } = copenhagenParts(iso);
+  if (sameDayAs && day === copenhagenParts(sameDayAs).day) return clock;
+  return `${day} ${clock}`;
 }
 
 export function formatDuration(

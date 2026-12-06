@@ -238,29 +238,24 @@
   color: var(--operator-ink);
 }
 
+.analyst-timeline-card {
+  container: timeline / inline-size;
+}
+
+/* The header and every event share three tracks: tag over time, actor, and
+   what happened. The rail sits in the inset to their left. */
 .analyst-timeline-columns,
 .analyst-timeline {
   --event-rail-inset: 28px;
-}
-
-/* One set of columns for the labels and every event: tag over time, actor,
-   then what happened. Each divider starts right of the rail, so the rail
-   reads as one line. */
-.analyst-timeline-columns,
-.analyst-event {
   display: grid;
-  grid-template-columns: 124px 136px minmax(0, 1fr);
+  grid-template-columns: 132px 136px minmax(0, 1fr);
   column-gap: 20px;
-  background: linear-gradient(
-      var(--operator-option-border),
-      var(--operator-option-border)
-    )
-    no-repeat var(--event-rail-inset) 100% /
-    calc(100% - var(--event-rail-inset)) 1px;
+  margin: 0 0 0 var(--event-rail-inset);
 }
 
 .analyst-timeline-columns {
-  padding: 0 0 8px var(--event-rail-inset);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--operator-option-border);
   font-size: var(--operator-text-12);
   font-weight: 700;
   line-height: 1.5;
@@ -271,111 +266,107 @@
 
 .analyst-timeline {
   list-style: none;
-  margin: 0;
   padding: 0;
 }
 
 .analyst-event {
+  --event-pad-y: 14px;
+  --event-tag-pad-y: 3px;
+  --event-tag-line: 16px;
+  --event-node-size: 12px;
+  --event-rail-width: 2px;
+  /* The rail node is centred on the tag. */
+  --event-node-y: calc(
+    var(--event-pad-y) + var(--event-tag-pad-y) + var(--event-tag-line) / 2
+  );
+  --event-tone: var(--operator-muted);
   position: relative;
-  grid-template-areas:
-    "tag  actor info"
-    "time actor info";
-  /* The 1fr row takes the height of a long message, so the time stays right
-     under the tag. */
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
   grid-template-rows: auto 1fr;
   row-gap: 6px;
   align-items: baseline;
-  padding: 14px 0 14px var(--event-rail-inset);
-  --event-tone: var(--operator-muted);
-  --event-node-ring: var(--operator-muted);
-  --event-tint: var(--operator-well);
-  --event-tag-text: var(--operator-ink);
+  padding: var(--event-pad-y) 0;
+  border-bottom: 1px solid var(--operator-option-border);
 }
 
 .analyst-event:last-child {
   padding-bottom: 0;
-  background: none;
+  border-bottom: 0;
 }
 
-/* The rail node, centred on the tag: 14px padding plus half the 22px tag. */
 .analyst-event::before {
   content: "";
   position: absolute;
-  left: 0;
-  top: 19px;
+  left: calc(-1 * var(--event-rail-inset));
+  top: calc(var(--event-node-y) - var(--event-node-size) / 2);
   z-index: 1;
-  width: 12px;
-  height: 12px;
+  width: var(--event-node-size);
+  height: var(--event-node-size);
   border-radius: 50%;
   background: var(--event-tone);
   border: 2px solid var(--operator-white);
-  box-shadow: 0 0 0 1px var(--event-node-ring);
+  /* Yellow and blue get a darker ring, so the node stands out on white. */
+  box-shadow: 0 0 0 1px var(--event-node-ring, var(--event-tone));
 }
 
-/* The rail runs from this node to the next one. */
+/* The rail runs from this node to the next one, across the divider. */
 .analyst-event:not(:last-child)::after {
   content: "";
   position: absolute;
-  left: 5px;
-  top: 25px;
-  width: 2px;
-  height: 100%;
+  left: calc(
+    (var(--event-node-size) - var(--event-rail-width)) / 2 -
+      var(--event-rail-inset)
+  );
+  top: var(--event-node-y);
+  width: var(--event-rail-width);
+  height: calc(100% + 1px);
   background: var(--operator-option-border);
 }
 
 .analyst-event--scenario {
   --event-tone: var(--operator-ink);
-  --event-node-ring: var(--operator-ink);
   --event-tint: var(--operator-ink);
   --event-tag-text: var(--operator-white);
 }
 
 .analyst-event--green {
   --event-tone: var(--operator-green);
-  --event-node-ring: var(--operator-green);
-  --event-tint: color-mix(
-    in srgb,
-    var(--operator-green) 12%,
-    var(--operator-white)
-  );
 }
 
 .analyst-event--yellow {
   --event-tone: var(--operator-yellow);
   --event-node-ring: var(--operator-yellow-text);
-  --event-tint: color-mix(
-    in srgb,
-    var(--operator-yellow) 22%,
-    var(--operator-white)
-  );
+  --event-tint: var(--operator-warning-tint);
 }
 
 .analyst-event--blue {
   --event-tone: var(--operator-blue);
   --event-node-ring: var(--operator-focus);
-  --event-tint: color-mix(
-    in srgb,
-    var(--operator-blue) 12%,
-    var(--operator-white)
-  );
 }
 
 .analyst-event-tag {
-  grid-area: tag;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
   justify-self: start;
-  padding: 3px 8px;
+  padding: var(--event-tag-pad-y) 8px;
   border-radius: var(--operator-radius-control);
-  background: var(--event-tint);
-  color: var(--event-tag-text);
+  background: var(
+    --event-tint,
+    color-mix(in srgb, var(--event-tone) 12%, var(--operator-white))
+  );
+  color: var(--event-tag-text, var(--operator-ink));
   font-size: var(--operator-text-12);
   font-weight: 700;
-  line-height: 16px;
+  line-height: var(--event-tag-line);
   white-space: nowrap;
 }
 
 .analyst-event-time {
-  grid-area: time;
-  align-self: start;
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -396,7 +387,8 @@
 }
 
 .analyst-event-actor {
-  grid-area: actor;
+  grid-column: 2;
+  grid-row: 1 / span 2;
   font-size: var(--operator-text-13);
   font-weight: 700;
   line-height: 1.4;
@@ -405,7 +397,8 @@
 }
 
 .analyst-event-body {
-  grid-area: info;
+  grid-column: 3;
+  grid-row: 1 / span 2;
   min-width: 0;
 }
 
@@ -446,32 +439,47 @@
   .analyst-filter-dates {
     grid-template-columns: 1fr;
   }
+}
 
+/* Stack each event when the card is too narrow for three columns and a
+   readable information column. Tag and time stay on one line, and the tag
+   column fits the widest tag. */
+@container timeline (max-width: 620px) {
   .analyst-timeline-columns {
     display: none;
   }
 
-  .analyst-event {
-    /* Fits the widest tag, so every row's time starts at the same x. */
-    grid-template-columns: 96px minmax(0, 1fr);
-    grid-template-areas:
-      "tag   time"
-      "actor actor"
-      "info  info";
-    grid-template-rows: auto;
+  .analyst-timeline {
+    grid-template-columns: max-content minmax(0, 1fr);
     column-gap: 10px;
+  }
+
+  .analyst-event {
+    grid-template-rows: auto;
     row-gap: 4px;
   }
 
-  .analyst-event-actor {
-    margin-top: 6px;
+  .analyst-event-tag {
+    align-self: baseline;
   }
 
   .analyst-event-time {
-    align-self: baseline;
+    grid-column: 2;
+    grid-row: 1;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 8px;
+  }
+
+  .analyst-event-actor {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 6px;
+  }
+
+  .analyst-event-body {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 }

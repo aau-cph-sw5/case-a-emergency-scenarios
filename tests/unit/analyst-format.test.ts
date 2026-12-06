@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   describeIncidentEvent,
   formatCopenhagenTime,
-  formatCopenhagenTimeOnDay,
   formatDuration,
 } from "../../web/src/analyst-format.ts";
 import { makeIncidentEvent } from "../helpers/incident-events.ts";
@@ -19,15 +18,19 @@ test("formatCopenhagenTime formats winter (CET) and summer (CEST) times in Europ
   );
 });
 
-test("formatCopenhagenTimeOnDay leaves out the date only on the reference's Copenhagen day", () => {
+test("formatCopenhagenTime leaves out the date only on the sameDayAs Copenhagen day", () => {
   // 23:30 and 00:30 summer time are on different Copenhagen days, though both
   // are on 14 July in UTC.
   assert.equal(
-    formatCopenhagenTimeOnDay("2026-07-14T21:30:05Z", "2026-07-14T05:00:00Z"),
+    formatCopenhagenTime("2026-07-14T21:30:05Z", {
+      sameDayAs: "2026-07-14T05:00:00Z",
+    }),
     "23:30:05",
   );
   assert.equal(
-    formatCopenhagenTimeOnDay("2026-07-14T22:30:05Z", "2026-07-14T21:30:05Z"),
+    formatCopenhagenTime("2026-07-14T22:30:05Z", {
+      sameDayAs: "2026-07-14T21:30:05Z",
+    }),
     "15.07.2026 00:30:05",
   );
 });
