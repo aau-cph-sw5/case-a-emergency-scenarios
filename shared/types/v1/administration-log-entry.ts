@@ -10,8 +10,11 @@ export interface AdministrationLogEntry {
   action:
     | "ACCOUNT_CREATED"
     | "ACCOUNT_UPDATED"
+    | "ACCOUNT_DELETED"
     | "SCENARIO_CREATED"
-    | "SCENARIO_UPDATED";
+    | "SCENARIO_UPDATED"
+    | "SCENARIO_DELETED"
+    | "SCENARIO_RESTORED";
   actorUserId: number;
   actorUsername: string;
   occurredAt: string;

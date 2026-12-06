@@ -59,19 +59,26 @@ export async function selectCurrentScenarioVersion(
   });
 }
 
-export async function restoreScenario(id: string) {
+export async function restoreScenario(actorUserId: number, id: string) {
   return getDatabase().begin(async (tx) => {
     await lockActivationLifecycle(tx);
-    return restoreDeletedScenario(tx, id);
+    const scenario = await restoreDeletedScenario(tx, id);
+    if (scenario) {
+      await insertAdministrationLog(tx, "SCENARIO_RESTORED", actorUserId, id);
+    }
+    return scenario;
   });
 }
 
 export async function deleteScenario(
+  actorUserId: number,
   id: string,
 ): Promise<"ok" | "active" | "missing"> {
   return getDatabase().begin(async (tx) => {
     await lockActivationLifecycle(tx);
     if (await hasActiveScenario(tx, id)) return "active";
-    return (await markScenarioDeleted(tx, id)) ? "ok" : "missing";
+    if (!(await markScenarioDeleted(tx, id))) return "missing";
+    await insertAdministrationLog(tx, "SCENARIO_DELETED", actorUserId, id);
+    return "ok";
   });
 }

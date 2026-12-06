@@ -1,6 +1,6 @@
 # Scenario State Contract Changelog
 
-## 9.6.0 - 2026-12-06
+## 9.7.0 - 2026-12-06
 
 Additive. Added the ability to read events from an incident (MET-A-024, #364).
 
@@ -8,10 +8,18 @@ Additive. Added the ability to read events from an incident (MET-A-024, #364).
 - Each event also has `clientTime`: the device's own time if it sent one, otherwise `null`. `serverTime` stays the time reference.
 - Only `ANALYST` can use it.
 - An unknown activation or one in another line group than the one the analyst-user belongs to, answers 404 `E0004`.
-- `info.version` in `openapi.yaml` is now 9.6.0.
+- `info.version` in `openapi.yaml` is now 9.7.0.
+
+## 9.6.0 - 2026-12-06
+
+Additive. Deleting an account, deleting a scenario, and restoring a scenario
+record administration log entries in the same transaction as the change.
+`GET /api/v1/admin/logs` returns and filters by `ACCOUNT_DELETED`,
+`SCENARIO_DELETED`, and `SCENARIO_RESTORED`.
+
+`info.version` in `openapi.yaml` is now 9.6.0.
 
 ## 9.5.0 - 2026-12-06
-
 Additive. `GET /api/v1/network` now returns `crossovers`.
 
 - `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.

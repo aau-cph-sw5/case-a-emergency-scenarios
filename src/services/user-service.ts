@@ -115,7 +115,15 @@ export async function deleteUser(
   if (userId === admin.userId) return { kind: "own-account" };
   const deleted = await getDatabase().begin(async (tx) => {
     const found = await userRepository.deleteUser(userId, tx);
-    if (found) await authSessionRepository.revokeAllSessionsForUser(userId, tx);
+    if (found) {
+      await authSessionRepository.revokeAllSessionsForUser(userId, tx);
+      await insertAdministrationLog(
+        tx,
+        "ACCOUNT_DELETED",
+        admin.userId,
+        String(userId),
+      );
+    }
     return found;
   });
   return deleted ? { kind: "deleted" } : { kind: "not-found" };
