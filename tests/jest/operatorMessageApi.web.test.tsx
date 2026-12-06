@@ -19,6 +19,9 @@ import {
 jest.mock("../../web/src/local-settings", () => ({
   notificationTestShortcuts: false,
 }));
+jest.mock("../../web/src/data/useNetwork", () => ({
+  useNetwork: () => ({ network: null, error: null, retry: () => undefined }),
+}));
 
 const token = `header.${btoa(JSON.stringify({ userId: 1 }))}.signature`;
 const timestamp = "2026-11-17T08:36:00.000Z";
@@ -489,7 +492,7 @@ it("allows messaging when saved session data is malformed or browser storage is 
   }
 });
 
-it("keeps unread counts when history fails and sorts by recent activity instead of unread count", async () => {
+it("keeps unread counts when history fails and keeps the station order when messages arrive", async () => {
   const messages = {
     FOR: [
       stationMessage(1, "FOR", "First"),
@@ -524,7 +527,7 @@ it("keeps unread counts when history fails and sorts by recent activity instead 
 
   await render();
   await click(launcher());
-  expect(stationOrder()).toEqual(["ORE", "FOR"]);
+  expect(stationOrder()).toEqual(["FOR", "ORE"]);
   expect(stationButton("FOR").textContent).toContain("3 ulæst");
   expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([threadsPath]);
 
@@ -534,7 +537,7 @@ it("keeps unread counts when history fails and sorts by recent activity instead 
   ).toContain("Luk og åbn samtalen igen");
   expect(stationButton("FOR").textContent).toContain("3 ulæst");
   expect(launcher().getAttribute("aria-label")).toContain("4 ulæste");
-  expect(stationOrder()).toEqual(["ORE", "FOR"]);
+  expect(stationOrder()).toEqual(["FOR", "ORE"]);
 
   historyFails = false;
   await click(
@@ -546,7 +549,7 @@ it("keeps unread counts when history fails and sorts by recent activity instead 
   expect(history()).toContain("Third");
   expect(stationButton("FOR").textContent).toBe("FOR");
   expect(stationButton("ORE").textContent).toContain("1 ulæst");
-  expect(stationOrder()).toEqual(["ORE", "FOR"]);
+  expect(stationOrder()).toEqual(["FOR", "ORE"]);
 
   const reply = {
     ...stationMessage(5, "FOR", "Operator reply"),

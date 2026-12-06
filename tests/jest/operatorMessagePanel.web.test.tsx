@@ -9,20 +9,36 @@ import { useStationThreads } from "../../web/src/data/useStationThreads";
 jest.mock("../../web/src/local-settings", () => ({
   notificationTestShortcuts: true,
 }));
-jest.mock("../../web/src/data/liveData", () => {
-  const activations = [
-    {
-      activationId: 1,
-      lineGroup: "M3_M4",
-      deployments: [
-        { fulfills: "FOR" },
-        { fulfills: "ORE" },
-        { fulfills: "SOT" },
+const mockDeployments = () => [
+  { fulfills: "FOR", status: "UNMANNED", staff: null },
+  { fulfills: "ORE", status: "MANNED", staff: "7" },
+  { fulfills: "SOT", status: "UNMANNED", staff: null },
+];
+const mockActivation = {
+  activationId: 1,
+  lineGroup: "M3_M4",
+  deployments: mockDeployments(),
+};
+jest.mock("../../web/src/data/liveData", () => ({
+  useLiveData: () => ({ activations: [mockActivation], isConnected: true }),
+}));
+jest.mock("../../web/src/data/useNetwork", () => ({
+  useNetwork: () => ({
+    network: {
+      lines: [
+        {
+          name: "M3",
+          connections: [
+            ["SOT", "FOR"],
+            ["FOR", "ORE"],
+          ],
+        },
       ],
     },
-  ];
-  return { useLiveData: () => ({ activations, isConnected: true }) };
-});
+    error: null,
+    retry: () => undefined,
+  }),
+}));
 jest.mock("../../web/src/data/useStationThreads");
 
 const stationThreads = jest.mocked(useStationThreads);
@@ -113,7 +129,7 @@ function setup(token = "test") {
   };
 }
 
-it("keeps recent conversations first while clearing unread badges and sending to an empty chat", async () => {
+it("puts staffed stations first and follows the line while clearing unread badges and sending to an empty chat", async () => {
   const send = jest.fn(
     async (
       station: string,
@@ -177,8 +193,8 @@ it("keeps recent conversations first while clearing unread badges and sending to
     await panel.click(panel.launcher());
     expect(panel.stationButtons()).toEqual([
       panel.stationButton("ORE"),
-      panel.stationButton("FOR"),
       panel.stationButton("SOT"),
+      panel.stationButton("FOR"),
     ]);
     await panel.click(panel.stationButton("FOR"));
     expect(panel.stationButton("FOR").textContent).toBe("FOR");
@@ -314,6 +330,56 @@ it("handles fake chats, pinning, and sending without touching the server", async
       JSON.parse(sessionStorage.getItem("metro-station-messages:10:1")!),
     ).toEqual({ readIds: [], pinned: [] });
   } finally {
+    await panel.destroy();
+  }
+});
+
+it("reorders the chats when staffing changes without closing the open conversation", async () => {
+  const message = stationMessage(1, "SOT", "Perronen er fyldt");
+  const sotThread = {
+    activationId: 1,
+    station: "SOT",
+    state: "UNANSWERED" as const,
+    unansweredSince: writtenAt,
+    lastMessageAt: writtenAt,
+    stationMessageIds: [message.id],
+    messages: [message],
+  };
+  stationThreads.mockImplementation((_token, _activationId, station) => ({
+    threads: [sotThread, { ...sotThread, station: "NOR", messages: [] }],
+    thread: station === "SOT" ? sotThread : null,
+    listError: null,
+    threadError: null,
+    closed: false,
+    reload: jest.fn(),
+    send: jest.fn<ReturnType<typeof useStationThreads>["send"]>(),
+  }));
+  const panel = setup();
+  const order = () =>
+    panel
+      .stationButtons()
+      .map((button) => button.querySelector("strong")?.textContent);
+  try {
+    await panel.render();
+    await panel.click(panel.launcher());
+    expect(order()).toEqual(["ORE", "SOT", "FOR", "NOR"]);
+    await panel.click(panel.stationButton("SOT"));
+
+    mockActivation.deployments = [
+      { fulfills: "FOR", status: "PENDING", staff: "8" },
+      { fulfills: "ORE", status: "CHECKED_OUT", staff: "7" },
+      { fulfills: "SOT", status: "UNMANNED", staff: null },
+    ];
+    await panel.render();
+    expect(order()).toEqual(["FOR", "SOT", "ORE", "NOR"]);
+    expect(panel.stationButton("SOT").getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(panel.messages()[0].querySelector("p")?.textContent).toBe(
+      "Perronen er fyldt",
+    );
+  } finally {
+    mockActivation.deployments = mockDeployments();
     await panel.destroy();
   }
 });

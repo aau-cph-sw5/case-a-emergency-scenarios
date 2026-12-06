@@ -28,6 +28,9 @@ import type { ScenarioState } from "../../../shared/types/v1/scenario-state";
 import type { StationMessage } from "../../../shared/types/v1/station-message";
 import type { StationMessageRequest } from "../../../shared/types/v1/station-message-request";
 import { useLiveData } from "../data/liveData";
+import { useNetwork } from "../data/useNetwork";
+import { placesHeld } from "../../../shared/scenario/staffing";
+import { lineOrder, sortStationChats } from "./station-chat-order";
 import { useStationThreads } from "../data/useStationThreads";
 import { ApiError } from "../get-json";
 import { notificationTestShortcuts } from "../local-settings";
@@ -351,7 +354,8 @@ function ActiveMessages({
   >({});
   const nextTestIdRef = useRef(0);
   const testing = Object.keys(testThreads).length > 0;
-  const { activationId, deployments } = activation;
+  const { activationId, deployments, lineGroup } = activation;
+  const { network } = useNetwork(token);
   const { threads, thread, listError, threadError, closed, reload, send } =
     useStationThreads(
       token,
@@ -458,32 +462,26 @@ function ActiveMessages({
     }));
   }
 
-  const stationChats = [
-    ...new Set([
-      ...(testing
-        ? Object.keys(testThreads)
-        : (threads?.map(({ station }) => station) ?? [])),
-      ...stations,
-    ]),
-  ]
-    .map((name) => {
-      const summary = threads?.find((entry) => entry.station === name);
-      const messages = testThreads[name] ?? noMessages;
+  const stationChats = sortStationChats(
+    [
+      ...new Set([
+        ...(testing
+          ? Object.keys(testThreads)
+          : (threads?.map(({ station }) => station) ?? [])),
+        ...stations,
+      ]),
+    ].map((name) => {
       const ids = testing
-        ? messages
+        ? (testThreads[name] ?? noMessages)
             .filter(({ sender }) => sender === "STATION")
             .map(({ id }) => id)
-        : (summary?.stationMessageIds ?? []);
-      const lastMessageAt = testing
-        ? messages.at(-1)?.receivedAt
-        : summary?.lastMessageAt;
-      return {
-        name,
-        unread: ids.filter((id) => !readIds.has(id)).length,
-        lastMessageAt: lastMessageAt ? Date.parse(lastMessageAt) : 0,
-      };
-    })
-    .sort((a, b) => b.lastMessageAt - a.lastMessageAt);
+        : (threads?.find((entry) => entry.station === name)
+            ?.stationMessageIds ?? []);
+      return { name, unread: ids.filter((id) => !readIds.has(id)).length };
+    }),
+    (name) => placesHeld(deployments ?? [], name) > 0,
+    network ? lineOrder(network.lines, lineGroup) : [],
+  );
   const stationUnreadCount = stationChats.reduce(
     (total, chat) => total + chat.unread,
     0,
