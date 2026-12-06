@@ -9,6 +9,7 @@ import { getDatabase } from "../../src/db/client.js";
 import { attachSocketHandlers } from "../../src/realtime/socket-server.js";
 import { validate } from "../../src/validation/contract-validator.js";
 import { ERROR_CODES } from "../../shared/error-codes.js";
+import type { AdministrationLogEntry } from "../../shared/types/v1/administration-log-entry.js";
 import { seedTestUsers } from "../../scripts/seed-test-users.js";
 import { closeOwnerDatabase, getOwnerDatabase } from "./helpers.js";
 
@@ -180,6 +181,111 @@ test("the list has every account in the contract's shape, without passwords", as
   for (const user of users) {
     // user.schema.json allows no other fields, so a password hash fails it.
     assert.deepEqual(validate(user, "user.schema.json"), []);
+  }
+});
+
+test("administration logs are admin-only and record successful account changes", async () => {
+  const path = "/api/v1/admin/logs";
+  assert.equal((await fetch(`${baseUrl}${path}`)).status, 401);
+  for (const token of [
+    await tokenFor(`${PREFIX}operator`, "operator123"),
+    await tokenFor(`${PREFIX}steward`, "steward123", "mobile"),
+    await tokenFor(`${PREFIX}analyst`, "analyst123"),
+  ]) {
+    assert.equal((await request("GET", path, token)).status, 403);
+  }
+
+  const token = await adminToken();
+  for (const query of [
+    "limit=101",
+    "limit=1&limit=2",
+    "beforeId=0",
+    "beforeId=2147483648",
+    "action=UNKNOWN",
+    "action=ACCOUNT_UPDATED&action=ACCOUNT_CREATED",
+    "date=2026-02-29",
+    "date=2026-03-29&date=2026-03-30",
+    "date=0000-03-29",
+  ]) {
+    assert.equal((await request("GET", `${path}?${query}`, token)).status, 400);
+  }
+  assert.deepEqual(
+    await (await request("GET", `${path}?beforeId=1`, token)).json(),
+    [],
+  );
+  const { userId } = await createAccount(token, `${CREATED}-audit`);
+  const password = "audit-password-1";
+  assert.equal(
+    (await request("PATCH", `/api/v1/users/${userId}`, token, { password }))
+      .status,
+    200,
+  );
+  assert.equal(
+    (
+      await request("PATCH", `/api/v1/users/${adminId}`, token, {
+        role: "OPERATOR",
+      })
+    ).status,
+    409,
+  );
+
+  async function entry(
+    query: string,
+    action: AdministrationLogEntry["action"],
+  ) {
+    const response = await request("GET", `${path}?limit=1${query}`, token);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const body = await response.text();
+    assert.ok(!body.includes(password));
+    const logs = JSON.parse(body) as AdministrationLogEntry[];
+    assert.equal(logs.length, 1);
+    const [log] = logs;
+    assert.deepEqual(validate(log, "administration-log-entry.schema.json"), []);
+    assert.equal(log.action, action);
+    assert.equal(log.actorUserId, adminId);
+    assert.equal(log.actorUsername, `${PREFIX}admin`);
+    assert.equal(log.targetId, String(userId));
+    return log;
+  }
+
+  const edit = await entry("", "ACCOUNT_UPDATED");
+  await entry(`&beforeId=${edit.id}`, "ACCOUNT_CREATED");
+});
+
+test("administration log filters apply before pagination using Copenhagen calendar days", async () => {
+  const token = await adminToken();
+  const before = "view351-before-midnight";
+  const first = "view351-first-minute";
+  const last = "view351-last-minute";
+  const otherAction = "view351-other-action";
+  const after = "view351-next-midnight";
+  try {
+    // On 29 March the offset changes from +01:00 to +02:00.
+    await owner`
+      INSERT INTO administration_logs (action, actor_user_id, occurred_at, target_id)
+      VALUES
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-28T22:59:59Z', ${before}),
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-28T23:00:00Z', ${first}),
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-29T21:59:59Z', ${last}),
+        ('ACCOUNT_UPDATED', ${adminId}, '2026-03-29T21:59:59Z', ${otherAction}),
+        ('SCENARIO_UPDATED', ${adminId}, '2026-03-29T22:00:00Z', ${after})
+    `;
+    const query =
+      "/api/v1/admin/logs?action=SCENARIO_UPDATED&date=2026-03-29&limit=1";
+    const ids: string[] = [];
+    let cursor = "";
+    for (let count = 0; count < 3; count++) {
+      const response = await request("GET", query + cursor, token);
+      assert.equal(response.status, 200);
+      const [log] = (await response.json()) as AdministrationLogEntry[];
+      if (!log) break;
+      ids.push(log.targetId);
+      cursor = `&beforeId=${log.id}`;
+    }
+    assert.deepEqual(ids, [last, first]);
+  } finally {
+    await owner`DELETE FROM administration_logs WHERE target_id LIKE 'view351-%'`;
   }
 });
 

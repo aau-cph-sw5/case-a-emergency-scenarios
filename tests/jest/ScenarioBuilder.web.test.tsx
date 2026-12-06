@@ -21,6 +21,9 @@ import {
 import type { Scenario } from "../../shared/types/v1/scenario";
 import { getLines, getStation } from "../../mockData/data";
 jest.mock("../../web/src/AdminDashboard.css", () => ({}));
+jest.mock("../../web/src/components/AdministrationLog", () => ({
+  AdministrationLog: () => <h1>Aktivitetslog</h1>,
+}));
 jest.mock("../../web/src/components/UserAdmin", () => ({
   UserAdmin: () => <div>Brugeradministration</div>,
 }));
@@ -930,6 +933,15 @@ describe("scenario builder integration", () => {
     expect(container.textContent).toContain("Brugeradministration");
     await act(async () => button("Tilbage").click());
     expect(container.textContent).toContain("Scenarier");
+  });
+  it("opens the activity log from the integrated admin dashboard and returns", async () => {
+    await act(async () =>
+      root.render(<AdminDashboard token={token} onLogout={onLogout} />),
+    );
+    await act(async () => button("Aktivitetslog").click());
+    expect(container.querySelector("h1")?.textContent).toBe("Aktivitetslog");
+    await act(async () => button("Tilbage").click());
+    expect(container.querySelector("h1")?.textContent).toBe("Admin");
   });
   it("asks before signing out with an unfinished scenario", async () => {
     await act(async () =>

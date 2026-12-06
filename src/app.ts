@@ -1,4 +1,5 @@
 import express from "express";
+import { administrationLogRouter } from "./routes/administration-log-routes.js";
 import { announcementRouter } from "./routes/announcement-routes.js";
 import { authRouter } from "./routes/auth-routes.js";
 import { healthRouter } from "./routes/health-routes.js";
@@ -25,5 +26,6 @@ app.use(metroLineRouter);
 app.use(networkRouter);
 app.use(positionReportRouter);
 app.use(userRouter);
+app.use(administrationLogRouter);
 app.use(stationMessageRouter);
 app.use(announcementRouter);
