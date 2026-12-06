@@ -307,3 +307,57 @@ test("signing out clears a network after any pending save", async () => {
   await Promise.all([save, clear]);
   assert.equal(await loadNetwork(storage), null);
 });
+
+// The test network plus a track 2 segment stored the other way round, B to A,
+// and one crossover between the two tracks.
+const withCrossover: Network = {
+  ...network,
+  segments: [
+    ...network.segments,
+    { id: 2, trackNumber: 2, stationA: "B", stationB: "A" },
+  ],
+  crossovers: [
+    {
+      id: 1,
+      fromSegmentId: 1,
+      fromPosition: 0.3,
+      toSegmentId: 2,
+      toPosition: 0.7,
+      x: null,
+      y: null,
+    },
+  ],
+};
+
+test("accepts a network with or without crossovers", () => {
+  assert.equal(isNetwork(network), true);
+  assert.equal(isNetwork(withCrossover), true);
+});
+
+test("rejects a crossover with a position outside 0 to 1 or a malformed field", () => {
+  const [crossover] = withCrossover.crossovers!;
+  for (const bad of [
+    { ...crossover, fromPosition: 1.5 },
+    { ...crossover, toPosition: -0.1 },
+    { ...crossover, x: "10" },
+    { ...crossover, id: "1" },
+  ]) {
+    assert.equal(isNetwork({ ...withCrossover, crossovers: [bad] }), false);
+  }
+});
+
+test("the map places a crossover on its track 1 segment at its position", () => {
+  assert.deepEqual(buildMapNetwork(withCrossover).crossovers, [
+    { stationA: "A", stationB: "B", position: 0.3 },
+  ]);
+});
+
+test("the map skips a crossover without its segment, and has none without crossovers", () => {
+  const [crossover] = withCrossover.crossovers!;
+  const missing = { ...crossover, fromSegmentId: 99 };
+  assert.deepEqual(
+    buildMapNetwork({ ...withCrossover, crossovers: [missing] }).crossovers,
+    [],
+  );
+  assert.deepEqual(buildMapNetwork(network).crossovers, []);
+});
