@@ -363,8 +363,7 @@
 .analyst-event-tag {
   grid-area: tag;
   justify-self: start;
-  padding: 3px 8px 3px 6px;
-  border-left: 4px solid var(--event-tone);
+  padding: 3px 8px;
   border-radius: var(--operator-radius-control);
   background: var(--event-tint);
   color: var(--event-tag-text);
@@ -421,7 +420,6 @@
 .analyst-event-message {
   margin: 8px 0 0;
   padding: 8px 12px;
-  border-left: var(--operator-rule-width) solid var(--operator-ink);
   border-radius: var(--operator-radius-control);
   background: var(--operator-well);
   font-size: var(--operator-text-14);
