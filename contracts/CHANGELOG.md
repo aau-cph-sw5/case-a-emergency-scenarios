@@ -6,6 +6,11 @@ Additive. Deleting an account, deleting a scenario, and restoring a scenario
 record administration log entries in the same transaction as the change.
 `GET /api/v1/admin/logs` returns and filters by `ACCOUNT_DELETED`,
 `SCENARIO_DELETED`, and `SCENARIO_RESTORED`.
+Additive. `GET /api/v1/network` now returns `crossovers`.
+
+- `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.
+- The field is optional, so a network saved before this change is still valid.
+- `info.version` in `openapi.yaml` is now 9.5.0.
 
 ## 9.4.0 - 2026-12-06
 
