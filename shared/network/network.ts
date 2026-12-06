@@ -50,7 +50,28 @@ export function isNetwork(value: unknown): value is Network {
           pattern.trackNumber === 12) &&
         Array.isArray(pattern.stops) &&
         pattern.stops.every((stop: unknown) => typeof stop === "string"),
-    )
+    ) &&
+    (value.crossovers === undefined ||
+      (Array.isArray(value.crossovers) &&
+        value.crossovers.every(
+          (crossover: unknown) =>
+            object(crossover) &&
+            Number.isInteger(crossover.id) &&
+            Number.isInteger(crossover.fromSegmentId) &&
+            Number.isInteger(crossover.toSegmentId) &&
+            typeof crossover.fromPosition === "number" &&
+            crossover.fromPosition >= 0 &&
+            crossover.fromPosition <= 1 &&
+            typeof crossover.toPosition === "number" &&
+            crossover.toPosition >= 0 &&
+            crossover.toPosition <= 1 &&
+            (crossover.x === null ||
+              (typeof crossover.x === "number" &&
+                Number.isFinite(crossover.x))) &&
+            (crossover.y === null ||
+              (typeof crossover.y === "number" &&
+                Number.isFinite(crossover.y))),
+        )))
   );
 }
 
@@ -68,6 +89,7 @@ export type MapNetwork = {
     connectionTracks?: Record<string, number[]>;
   }[];
   segments: Network["segments"];
+  crossovers?: { stationA: string; stationB: string; position: number }[];
   incomplete: boolean;
   ringStations: string[];
 };
@@ -158,11 +180,28 @@ export function buildMapNetwork(network: Network): MapNetwork {
   }
   if (["M1", "M2", "M3", "M4"].some((line) => !lines.has(line)))
     incomplete = true;
+
+  const segmentsById = new Map(
+    network.segments.map((segment) => [segment.id, segment]),
+  );
+  const crossovers = (network.crossovers ?? []).flatMap((crossover) => {
+    const segment = segmentsById.get(crossover.fromSegmentId);
+    return segment
+      ? [
+          {
+            stationA: segment.stationA,
+            stationB: segment.stationB,
+            position: crossover.fromPosition,
+          },
+        ]
+      : [];
+  });
   return {
     stationNames,
     positions,
     lines: [...lines.values()],
     segments: network.segments,
+    crossovers,
     incomplete,
     ringStations:
       lines.get("M3")?.connections.map(([station]) => station) ?? [],

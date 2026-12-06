@@ -21,6 +21,7 @@ export interface NetworkSeed {
     color: string;
     stops: string[];
   }[];
+  crossovers?: { stationA: string; stationB: string; position: number }[];
 }
 
 // Check the complete input before opening a transaction or changing data.
@@ -36,6 +37,9 @@ export function validateNetwork(data: NetworkSeed): string[] {
       "Network data must contain stations, segments and normalPatterns arrays.",
     ];
   }
+  if (data.crossovers !== undefined && !Array.isArray(data.crossovers))
+    return ["crossovers must be an array when given."];
+
   const stationCodes = new Set<string>();
   data.stations.forEach((station, index) => {
     if (
@@ -83,6 +87,42 @@ export function validateNetwork(data: NetworkSeed): string[] {
       errors.push(`segments[${index}] repeats a track segment.`);
     segmentKeys.add(key);
   });
+
+  const crossoverStretches = new Set<string>();
+  (data.crossovers ?? []).forEach((crossover, index) => {
+    if (
+      !crossover ||
+      !stationCodes.has(crossover.stationA) ||
+      !stationCodes.has(crossover.stationB) ||
+      crossover.stationA === crossover.stationB ||
+      !Number.isFinite(crossover.position) ||
+      crossover.position < 0 ||
+      crossover.position > 1
+    ) {
+      errors.push(
+        `crossovers[${index}] needs two different known stations and a position from 0 to 1.`,
+      );
+      return;
+    }
+    const [firstStation, secondStation] =
+      crossover.stationA < crossover.stationB
+        ? [crossover.stationA, crossover.stationB]
+        : [crossover.stationB, crossover.stationA];
+    const onTrack = (trackNumber: number) =>
+      segmentKeys.has(
+        JSON.stringify([trackNumber, firstStation, secondStation]),
+      );
+    if (!onTrack(1) || !onTrack(2))
+      errors.push(
+        `crossovers[${index}] must lie on a stretch with both track 1 and track 2.`,
+      );
+    // One crossover per stretch, so a reseed can move it instead of adding one.
+    const stretch = JSON.stringify([firstStation, secondStation]);
+    if (crossoverStretches.has(stretch))
+      errors.push(`crossovers[${index}] repeats a stretch.`);
+    crossoverStretches.add(stretch);
+  });
+
   const patternKeys = new Set<string>();
   data.normalPatterns.forEach((pattern, index) => {
     if (
@@ -115,6 +155,29 @@ export function validateNetwork(data: NetworkSeed): string[] {
   return errors;
 }
 
+async function findSegment(
+  client: pg.Client,
+  trackNumber: 1 | 2,
+  a: number,
+  b: number,
+) {
+  const result = await client.query(
+    `SELECT id, station_a_id FROM track_segments
+     WHERE track_number = $1
+       AND ((station_a_id = $2 AND station_b_id = $3)
+         OR (station_a_id = $3 AND station_b_id = $2))`,
+    [trackNumber, a, b],
+  );
+  const row = result.rows[0];
+  if (!row) throw new Error(`Track ${trackNumber} segment is missing.`);
+  return { id: row.id as number, sameDirection: row.station_a_id === a };
+}
+
+// Rounds away float noise such as 1 - 0.7 = 0.30000000000000004.
+function along(position: number, sameDirection: boolean) {
+  return sameDirection ? position : Number((1 - position).toFixed(9));
+}
+
 export async function seedNetwork(
   client: pg.Client,
   data: NetworkSeed,
@@ -123,9 +186,9 @@ export async function seedNetwork(
   if (errors.length) throw new Error(errors.join("\n"));
   await client.query("BEGIN");
   try {
-    // Serialize normal-pattern upserts: their existing schema has no unique key.
+    // Serialize normal-pattern and crossover upserts: their existing schema has no unique key.
     await client.query(
-      "LOCK TABLE operating_patterns IN SHARE ROW EXCLUSIVE MODE",
+      "LOCK TABLE operating_patterns, crossovers IN SHARE ROW EXCLUSIVE MODE",
     );
     const stationIds = new Map<string, number>();
     for (const station of data.stations) {
@@ -153,6 +216,57 @@ export async function seedNetwork(
         [segment.trackNumber, a, b],
       );
     }
+    for (const crossover of data.crossovers ?? []) {
+      const a = stationIds.get(crossover.stationA)!;
+      const b = stationIds.get(crossover.stationB)!;
+      const from = await findSegment(client, 1, a, b);
+      const to = await findSegment(client, 2, a, b);
+      const fromPosition = along(crossover.position, from.sameDirection);
+      const toPosition = along(crossover.position, to.sameDirection);
+
+      // The stretch identifies the crossover, so a new position replaces the old one.
+      const existing = await client.query(
+        `SELECT id, from_track_segment_id = $1
+                  AND from_position = $3 AND to_position = $4 AS unchanged
+         FROM crossovers
+         WHERE (from_track_segment_id = $1 AND to_track_segment_id = $2)
+            OR (from_track_segment_id = $2 AND to_track_segment_id = $1)
+         ORDER BY id`,
+        [from.id, to.id, fromPosition, toPosition],
+      );
+      const [kept, ...extra] = existing.rows as {
+        id: number;
+        unchanged: boolean;
+      }[];
+      if (!kept) {
+        await client.query(
+          `INSERT INTO crossovers (from_track_segment_id, from_position, to_track_segment_id, to_position)
+           VALUES ($1, $2, $3, $4)`,
+          [from.id, fromPosition, to.id, toPosition],
+        );
+        continue;
+      }
+      // Deleted before the update, since an extra row may already hold the new position.
+      if (extra.length)
+        await client.query("DELETE FROM crossovers WHERE id = ANY($1)", [
+          extra.map((row) => row.id),
+        ]);
+      if (!kept.unchanged) {
+        await client.query(
+          `UPDATE crossovers
+           SET from_track_segment_id = $1, from_position = $2,
+               to_track_segment_id = $3, to_position = $4
+           WHERE id = $5`,
+          [from.id, fromPosition, to.id, toPosition, kept.id],
+        );
+        // A drawn position for the old place would now be wrong.
+        await client.query(
+          "DELETE FROM crossover_map_positions WHERE crossover_id = $1",
+          [kept.id],
+        );
+      }
+    }
+
     for (const pattern of data.normalPatterns) {
       const existing = await client.query(
         "SELECT id FROM operating_patterns WHERE normal_line = $1 AND route_code = $2",
