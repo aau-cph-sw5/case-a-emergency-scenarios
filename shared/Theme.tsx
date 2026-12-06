@@ -332,6 +332,8 @@ export const operatorCssVars = {
   "--operator-white": palette.metroWhite,
   // Red for text and alerts: Metro Deep Red, legible on white at small sizes.
   "--operator-red-text": palette.metroDeepRed,
+  // Yellow for lines and text on white, where M2 yellow is too light to see.
+  "--operator-yellow-text": palette.darkYellow,
   // Hover of an ink button: ink lightened 18% towards white.
   "--operator-ink-hover": `color-mix(in srgb, ${palette.metroBlack} 82%, ${palette.metroWhite})`,
   // Notice and warning background: a pale tint of yellow.

@@ -237,90 +237,177 @@
   color: var(--operator-ink);
 }
 
+/* One set of columns for the labels and every event: tag over time, actor,
+   then what happened. */
+.analyst-timeline-columns,
+.analyst-event {
+  display: grid;
+  grid-template-columns: 124px 136px minmax(0, 1fr);
+  column-gap: 20px;
+}
+
+.analyst-timeline-columns {
+  padding: 0 0 8px var(--event-rail-inset);
+  border-bottom: 1px solid var(--operator-option-border);
+  font-size: var(--operator-text-12);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--operator-muted);
+}
+
+.analyst-timeline-columns,
+.analyst-timeline {
+  --event-rail-inset: 28px;
+}
+
 .analyst-timeline {
   list-style: none;
-  margin: 0 0 0 6px;
-  padding: 0 0 0 18px;
-  border-left: 2px solid var(--operator-option-border);
+  margin: 0;
+  padding: 0;
 }
 
 .analyst-event {
   position: relative;
-  display: grid;
-  grid-template-columns: 204px minmax(0, 1fr);
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--operator-option-border);
-  --event-accent: var(--operator-muted);
+  grid-template-areas:
+    "tag  actor info"
+    "time actor info";
+  /* The 1fr row takes the height of a long message, so the time stays right
+     under the tag. */
+  grid-template-rows: auto 1fr;
+  row-gap: 6px;
+  align-items: baseline;
+  padding: 14px 0 14px var(--event-rail-inset);
+  /* The divider starts right of the rail, so the rail reads as one line. */
+  background: linear-gradient(
+      var(--operator-option-border),
+      var(--operator-option-border)
+    )
+    no-repeat var(--event-rail-inset) 100% /
+    calc(100% - var(--event-rail-inset)) 1px;
+  --event-tone: var(--operator-muted);
+  --event-node-ring: var(--operator-muted);
+  --event-tint: var(--operator-well);
+  --event-tag-text: var(--operator-ink);
 }
 
 .analyst-event:last-child {
-  border-bottom: 0;
+  padding-bottom: 0;
+  background: none;
 }
 
+/* The rail node, centred on the tag: 14px padding plus half the 22px tag. */
 .analyst-event::before {
   content: "";
   position: absolute;
-  left: -25px;
-  top: 17px;
+  left: 0;
+  top: 19px;
+  z-index: 1;
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: var(--event-accent);
+  background: var(--event-tone);
   border: 2px solid var(--operator-white);
-  box-shadow: 0 0 0 1px var(--operator-ink);
+  box-shadow: 0 0 0 1px var(--event-node-ring);
+}
+
+/* The rail runs from this node to the next one. */
+.analyst-event:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 25px;
+  width: 2px;
+  height: 100%;
+  background: var(--operator-option-border);
 }
 
 .analyst-event--scenario {
-  --event-accent: var(--operator-ink);
+  --event-tone: var(--operator-ink);
+  --event-node-ring: var(--operator-ink);
+  --event-tint: var(--operator-ink);
+  --event-tag-text: var(--operator-white);
 }
 
 .analyst-event--green {
-  --event-accent: var(--operator-green);
+  --event-tone: var(--operator-green);
+  --event-node-ring: var(--operator-green);
+  --event-tint: color-mix(
+    in srgb,
+    var(--operator-green) 12%,
+    var(--operator-white)
+  );
 }
 
 .analyst-event--yellow {
-  --event-accent: var(--operator-yellow);
+  --event-tone: var(--operator-yellow);
+  --event-node-ring: var(--operator-yellow-text);
+  --event-tint: color-mix(
+    in srgb,
+    var(--operator-yellow) 22%,
+    var(--operator-white)
+  );
 }
 
 .analyst-event--blue {
-  --event-accent: var(--operator-blue);
+  --event-tone: var(--operator-blue);
+  --event-node-ring: var(--operator-focus);
+  --event-tint: color-mix(
+    in srgb,
+    var(--operator-blue) 12%,
+    var(--operator-white)
+  );
+}
+
+.analyst-event-tag {
+  grid-area: tag;
+  justify-self: start;
+  padding: 3px 8px 3px 6px;
+  border-left: 4px solid var(--event-tone);
+  border-radius: var(--operator-radius-control);
+  background: var(--event-tint);
+  color: var(--event-tag-text);
+  font-size: var(--operator-text-12);
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .analyst-event-time {
+  grid-area: time;
+  align-self: start;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   font-variant-numeric: tabular-nums;
 }
 
 .analyst-server-time {
-  font-size: var(--operator-text-13);
+  font-size: var(--operator-text-14);
   font-weight: 700;
+  line-height: 1.3;
   color: var(--operator-ink);
 }
 
 .analyst-client-time {
   font-size: var(--operator-text-12);
+  line-height: 1.35;
   color: var(--operator-muted);
 }
 
-.analyst-event-body {
-  min-width: 0;
-}
-
-.analyst-event-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
 .analyst-event-actor {
+  grid-area: actor;
   font-size: var(--operator-text-13);
   font-weight: 700;
+  line-height: 1.4;
   color: var(--operator-ink);
+  overflow-wrap: anywhere;
+}
+
+.analyst-event-body {
+  grid-area: info;
+  min-width: 0;
 }
 
 .analyst-event-summary {
@@ -362,8 +449,30 @@
     grid-template-columns: 1fr;
   }
 
+  .analyst-timeline-columns {
+    display: none;
+  }
+
   .analyst-event {
-    grid-template-columns: 1fr;
-    gap: 6px;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "tag   time"
+      "actor actor"
+      "info  info";
+    grid-template-rows: auto;
+    column-gap: 10px;
+    row-gap: 4px;
+  }
+
+  .analyst-event-actor {
+    margin-top: 6px;
+  }
+
+  .analyst-event-time {
+    align-self: baseline;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
   }
 }

@@ -84,51 +84,57 @@ export function IncidentTimeline({
           );
         }
         return (
-          <ol className="analyst-timeline" aria-label="Hændelsesforløb">
-            {events.map((event) => {
-              const described = describeIncidentEvent(event, stationNames);
-              const serverTime = formatCopenhagenTime(event.serverTime);
-              return (
-                <li
-                  key={event.id}
-                  className={`analyst-event analyst-event--${described.tone}`}
-                >
-                  <div className="analyst-event-time">
-                    <time
-                      className="analyst-server-time"
-                      dateTime={event.serverTime}
-                    >
-                      {serverTime}
-                    </time>
-                    {event.clientTime && (
-                      <span className="analyst-client-time">
-                        Enhedstid:{" "}
-                        <time dateTime={event.clientTime}>
-                          {formatCopenhagenTime(event.clientTime)}
-                        </time>
-                      </span>
-                    )}
-                  </div>
-                  <div className="analyst-event-body">
-                    <div className="analyst-event-meta">
-                      <span className="analyst-event-actor">
-                        {described.actor}
-                      </span>
-                      <span className="analyst-badge">
-                        {described.category}
-                      </span>
+          <>
+            <div className="analyst-timeline-columns" aria-hidden="true">
+              <span>Type og tid</span>
+              <span>Aktør</span>
+              <span>Hændelse</span>
+            </div>
+            <ol className="analyst-timeline" aria-label="Hændelsesforløb">
+              {events.map((event) => {
+                const described = describeIncidentEvent(event, stationNames);
+                return (
+                  <li
+                    key={event.id}
+                    className={`analyst-event analyst-event--${described.tone}`}
+                  >
+                    <span className="analyst-event-tag">
+                      {described.category}
+                    </span>
+                    <div className="analyst-event-time">
+                      <time
+                        className="analyst-server-time"
+                        dateTime={event.serverTime}
+                      >
+                        {formatCopenhagenTime(event.serverTime)}
+                      </time>
+                      {event.clientTime && (
+                        <span className="analyst-client-time">
+                          Enhedstid:{" "}
+                          <time dateTime={event.clientTime}>
+                            {formatCopenhagenTime(event.clientTime)}
+                          </time>
+                        </span>
+                      )}
                     </div>
-                    <p className="analyst-event-summary">{described.summary}</p>
-                    {described.detail && (
-                      <blockquote className="analyst-event-message">
-                        {described.detail}
-                      </blockquote>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                    <span className="analyst-event-actor">
+                      {described.actor}
+                    </span>
+                    <div className="analyst-event-body">
+                      <p className="analyst-event-summary">
+                        {described.summary}
+                      </p>
+                      {described.detail && (
+                        <blockquote className="analyst-event-message">
+                          {described.detail}
+                        </blockquote>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
         );
       }
     }
