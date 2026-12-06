@@ -7,7 +7,9 @@ import {
   coverageShare,
   densityFor,
   levelFor,
+  liveRequirements,
   type ActiveDeployments,
+  type StaffingChange,
 } from "./stationState";
 import StationRow from "./stationRow";
 import { CoverageOverview } from "./coverageOverview";
@@ -30,6 +32,9 @@ type Props =
       mode?: "live-coverage";
       activeDeployments: ActiveDeployments;
       operatorLayout?: boolean;
+      // The operator's plus and minus buttons (#541). Without it the rows
+      // have none.
+      onChangeStaffing?: StaffingChange;
     };
 
 type Requirement = NonNullable<
@@ -152,7 +157,13 @@ export default function ScenarioStationList(props: Props) {
   const version = scenario.versions.find(
     (item) => item.version === scenario.currentVersion,
   );
-  const requirements = version?.stationRequirements ?? [];
+  const planned = version?.stationRequirements ?? [];
+  // While the scenario is active, each station requires what the server says
+  // now, which the operator can change (#541).
+  const requirements =
+    props.mode === "needed-only"
+      ? planned
+      : liveRequirements(planned, props.activeDeployments);
   const stations = sortByNeed(requirements, props);
   const needed = requirements.reduce((sum, r) => sum + r.minimumStaffing, 0);
   const operatorLayout =
@@ -190,6 +201,7 @@ export default function ScenarioStationList(props: Props) {
             deployments={props.activeDeployments}
             operatorLayout={props.operatorLayout}
             density={densityFor(stations.length)}
+            onChangeStaffing={props.onChangeStaffing}
           />
         )
       }

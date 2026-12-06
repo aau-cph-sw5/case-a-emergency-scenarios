@@ -1,13 +1,18 @@
+import { useCallback } from "react";
 import { Text, View } from "react-native";
 import { text } from "../../../shared/Theme";
 import ScenarioStationList from "../../../shared/components/stationView";
 import { useLiveData } from "../data/liveData";
 import { useScenario } from "../data/useScenario";
+import { logError } from "../get-json";
+import { putStaffing } from "../staffing";
 
 // The station coverage of the active scenario (MET-A-011, #184). It reads
 // only from the data layer, which loads again on "activations-changed" and on
 // reconnect, so a new position report updates the list without a refresh.
-export function LiveCoverage() {
+// With a token, each station row has the operator's plus and minus buttons
+// for its required staffing (#541); the new number arrives the same way.
+export function LiveCoverage({ token }: { token?: string } = {}) {
   const {
     activations,
     isConnected,
@@ -17,6 +22,19 @@ export function LiveCoverage() {
   // The newest activation, as the dashboard showed before.
   const active = activations.at(-1) ?? null;
   const { scenario, error } = useScenario(active?.scenarioId ?? null);
+  const activationId = active?.activationId;
+  const changeStaffing = useCallback(
+    async (station: string, required: number) => {
+      if (token === undefined || activationId === undefined) return;
+      try {
+        await putStaffing(token, activationId, station, required);
+      } catch (e) {
+        logError(e);
+        throw e;
+      }
+    },
+    [token, activationId],
+  );
 
   if (isLoading) return <Text style={text.body}>Henter dækning…</Text>;
   // With nothing loaded yet, a failed load must not read as "nothing active".
@@ -54,6 +72,7 @@ export function LiveCoverage() {
         scenario={scenario}
         activeDeployments={active}
         operatorLayout
+        onChangeStaffing={token === undefined ? undefined : changeStaffing}
       />
     </View>
   );
