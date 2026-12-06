@@ -3,6 +3,7 @@ import { LINE_GROUP_LABELS } from "../../../shared/auth/line-groups";
 import {
   describeIncidentEvent,
   formatCopenhagenTime,
+  formatCopenhagenTimeOnDay,
   formatDuration,
 } from "../analyst-format";
 import { useIncidentEvents } from "../data/useIncidents";
@@ -47,7 +48,8 @@ export function IncidentTimeline({
     );
   }
 
-  const duration = formatDuration(incident.startedAt, incident.endedAt);
+  const { startedAt } = incident;
+  const duration = formatDuration(startedAt, incident.endedAt);
   const isLoading = timeline.status === "loading";
   const showSnapshotNote =
     timeline.status === "ready"
@@ -91,7 +93,7 @@ export function IncidentTimeline({
               <span>Hændelse</span>
             </div>
             <ol className="analyst-timeline" aria-label="Hændelsesforløb">
-              {events.map((event) => {
+              {events.map((event, index) => {
                 const described = describeIncidentEvent(event, stationNames);
                 return (
                   <li
@@ -106,13 +108,19 @@ export function IncidentTimeline({
                         className="analyst-server-time"
                         dateTime={event.serverTime}
                       >
-                        {formatCopenhagenTime(event.serverTime)}
+                        {formatCopenhagenTimeOnDay(
+                          event.serverTime,
+                          events[index - 1]?.serverTime ?? startedAt,
+                        )}
                       </time>
                       {event.clientTime && (
                         <span className="analyst-client-time">
                           Enhedstid:{" "}
                           <time dateTime={event.clientTime}>
-                            {formatCopenhagenTime(event.clientTime)}
+                            {formatCopenhagenTimeOnDay(
+                              event.clientTime,
+                              event.serverTime,
+                            )}
                           </time>
                         </span>
                       )}

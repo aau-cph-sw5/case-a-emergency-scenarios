@@ -26,14 +26,33 @@ const COPENHAGEN_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
-// Formats an ISO timestamp in Europe/Copenhagen as DD.MM.YYYY HH:mm:ss.
-export function formatCopenhagenTime(iso: string): string {
-  const date = new Date(iso);
+function copenhagenParts(iso: string) {
   const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
-  for (const part of COPENHAGEN_FORMATTER.formatToParts(date)) {
+  for (const part of COPENHAGEN_FORMATTER.formatToParts(new Date(iso))) {
     parts[part.type] = part.value;
   }
-  return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+  return {
+    day: `${parts.day}.${parts.month}.${parts.year}`,
+    clock: `${parts.hour}:${parts.minute}:${parts.second}`,
+  };
+}
+
+// Formats an ISO timestamp in Europe/Copenhagen as DD.MM.YYYY HH:mm:ss.
+export function formatCopenhagenTime(iso: string): string {
+  const { day, clock } = copenhagenParts(iso);
+  return `${day} ${clock}`;
+}
+
+// Formats an ISO timestamp as HH:mm:ss when it falls on the same Copenhagen
+// day as `reference`, and with the date in front when it does not.
+export function formatCopenhagenTimeOnDay(
+  iso: string,
+  reference: string,
+): string {
+  const time = copenhagenParts(iso);
+  return time.day === copenhagenParts(reference).day
+    ? time.clock
+    : `${time.day} ${time.clock}`;
 }
 
 export function formatDuration(

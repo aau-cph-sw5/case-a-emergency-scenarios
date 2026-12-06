@@ -208,6 +208,7 @@
 
 .analyst-timeline-title h2 {
   margin: 0;
+  text-wrap: balance;
 }
 
 .analyst-summary {
@@ -237,29 +238,35 @@
   color: var(--operator-ink);
 }
 
+.analyst-timeline-columns,
+.analyst-timeline {
+  --event-rail-inset: 28px;
+}
+
 /* One set of columns for the labels and every event: tag over time, actor,
-   then what happened. */
+   then what happened. Each divider starts right of the rail, so the rail
+   reads as one line. */
 .analyst-timeline-columns,
 .analyst-event {
   display: grid;
   grid-template-columns: 124px 136px minmax(0, 1fr);
   column-gap: 20px;
+  background: linear-gradient(
+      var(--operator-option-border),
+      var(--operator-option-border)
+    )
+    no-repeat var(--event-rail-inset) 100% /
+    calc(100% - var(--event-rail-inset)) 1px;
 }
 
 .analyst-timeline-columns {
   padding: 0 0 8px var(--event-rail-inset);
-  border-bottom: 1px solid var(--operator-option-border);
   font-size: var(--operator-text-12);
   font-weight: 700;
   line-height: 1.5;
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--operator-muted);
-}
-
-.analyst-timeline-columns,
-.analyst-timeline {
-  --event-rail-inset: 28px;
 }
 
 .analyst-timeline {
@@ -279,13 +286,6 @@
   row-gap: 6px;
   align-items: baseline;
   padding: 14px 0 14px var(--event-rail-inset);
-  /* The divider starts right of the rail, so the rail reads as one line. */
-  background: linear-gradient(
-      var(--operator-option-border),
-      var(--operator-option-border)
-    )
-    no-repeat var(--event-rail-inset) 100% /
-    calc(100% - var(--event-rail-inset)) 1px;
   --event-tone: var(--operator-muted);
   --event-node-ring: var(--operator-muted);
   --event-tint: var(--operator-well);
@@ -454,7 +454,8 @@
   }
 
   .analyst-event {
-    grid-template-columns: auto minmax(0, 1fr);
+    /* Fits the widest tag, so every row's time starts at the same x. */
+    grid-template-columns: 96px minmax(0, 1fr);
     grid-template-areas:
       "tag   time"
       "actor actor"

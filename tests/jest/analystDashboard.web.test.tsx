@@ -267,8 +267,13 @@ describe("AnalystDashboard", () => {
     const rows = [...container.querySelectorAll(".analyst-event")];
     expect(rows).toHaveLength(2);
     expect(rows[0].textContent).toContain("På vej til Nørreport");
-    expect(rows[0].textContent).toContain("Enhedstid: 15.07.2026 00:33:12");
-    expect(rows[0].textContent).toContain("15.07.2026 00:35:00");
+    // Same Copenhagen day as the incident start, so the rows show the clock only.
+    expect(rows[0].querySelector(".analyst-server-time")?.textContent).toBe(
+      "00:35:00",
+    );
+    expect(rows[0].querySelector(".analyst-client-time")?.textContent).toBe(
+      "Enhedstid: 00:33:12",
+    );
     expect(rows[1].textContent).toContain("Besked fra Kongens Nytorv");
     expect(rows[1].textContent).toContain("Alt roligt på perronen");
     expect(container.innerHTML).not.toContain("steward-hidden-103");
