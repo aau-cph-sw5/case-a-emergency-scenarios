@@ -25,11 +25,15 @@ so that they match the other web-pages. */
   display: flex;
   gap: 12px;
   width: 100%;
-  padding: 0 12px;
+  padding: 12px;
   border: 0;
+  border-bottom: 1px solid var(--operator-option-border);
   background: transparent;
   color: inherit;
   text-align: left;
+}
+.analyst-event:first-child {
+  border-top: 1px solid var(--operator-option-border);
 }
 /* The chosen event looks like the chosen incident in the list. */
 .analyst-event:hover,

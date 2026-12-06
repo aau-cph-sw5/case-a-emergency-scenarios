@@ -195,7 +195,6 @@ function GraphicStyleEvent({
         style={{
           width: 260,
           paddingLeft: spacing.large,
-          paddingBottom: spacing.large,
         }}
       >
         {!(isFirst && isLast) && (
@@ -205,10 +204,10 @@ function GraphicStyleEvent({
               position: "absolute",
               left: -1,
               width: 2,
-              top: isFirst ? 11 : 0,
-              bottom: isLast ? undefined : 0,
-              height: isLast ? 11 : undefined,
-              backgroundColor: colors.subtleBorder,
+              top: isFirst ? 11 : -spacing.medium,
+              bottom: isLast ? undefined : -spacing.medium - 1,
+              height: isLast ? spacing.medium + 11 : undefined,
+              backgroundColor: palette.networkGrey,
             }}
           />
         )}
