@@ -249,7 +249,20 @@ test("administration logs are admin-only and record successful account changes",
     return log;
   }
 
-  const edit = await entry("", "ACCOUNT_UPDATED");
+  const accountPath = `/api/v1/users/${userId}`;
+  assert.equal((await request("DELETE", accountPath, token)).status, 204);
+  assert.equal((await request("DELETE", accountPath, token)).status, 404);
+  assert.equal(
+    (await request("DELETE", `/api/v1/users/${adminId}`, token)).status,
+    409,
+  );
+  const deletion = await entry("", "ACCOUNT_DELETED");
+  const filteredDeletion = await entry(
+    "&action=ACCOUNT_DELETED",
+    "ACCOUNT_DELETED",
+  );
+  assert.equal(filteredDeletion.id, deletion.id);
+  const edit = await entry(`&beforeId=${deletion.id}`, "ACCOUNT_UPDATED");
   await entry(`&beforeId=${edit.id}`, "ACCOUNT_CREATED");
 });
 

@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 9.5.0
+  version: 9.6.0
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -1469,10 +1469,10 @@ paths:
       summary: List administration logs
       description: >
         Requires the ADMIN role (MET-A-030). Lists successful account and
-        scenario creations and edits in descending log ID order. Optional
-        action and date filters apply before pagination. Pass the last entry's
-        ID as beforeId and retain the same filters to load the next page.
-        Returns an empty array when no entries match.
+        scenario creations, edits, deletions, and scenario restorations in
+        descending log ID order. Optional action and date filters apply before
+        pagination. Pass the last entry's ID as beforeId and retain the same
+        filters to load the next page. Returns an empty array when no entries match.
       security:
         - bearerAuth: []
       parameters:
@@ -1498,8 +1498,11 @@ paths:
               [
                 ACCOUNT_CREATED,
                 ACCOUNT_UPDATED,
+                ACCOUNT_DELETED,
                 SCENARIO_CREATED,
                 SCENARIO_UPDATED,
+                SCENARIO_DELETED,
+                SCENARIO_RESTORED,
               ]
         - name: date
           in: query

@@ -794,37 +794,48 @@ test("deleted scenarios are hidden from operators and can be restored by admins"
   assert.equal((await post(request(id), adminToken)).status, 201);
   const url = `${baseUrl}/api/v1/scenarios/${id}`;
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
-  assert.equal(
-    (await fetch(url, { method: "DELETE", headers: auth(operatorToken) }))
-      .status,
-    403,
-  );
-  assert.equal(
-    (await fetch(url, { method: "DELETE", headers: auth(adminToken) })).status,
-    200,
-  );
+  const adminHeaders = auth(adminToken);
+  const remove = (headers: { Authorization: string }) =>
+    fetch(url, { method: "DELETE", headers });
+  const restore = (headers: { Authorization: string }) =>
+    fetch(`${url}/restore`, { method: "POST", headers });
+  assert.equal((await remove(auth(operatorToken))).status, 403);
+  assert.equal((await remove(adminHeaders)).status, 200);
+  assert.equal((await remove(adminHeaders)).status, 404);
   assert.equal(
     (await fetch(url, { headers: auth(operatorToken) })).status,
     404,
   );
   const deleted = await (
     await fetch(`${baseUrl}/api/v1/deleted-scenarios`, {
-      headers: auth(adminToken),
+      headers: adminHeaders,
     })
   ).json();
   assert.ok(
     deleted.some((item: { scenarioId: string }) => item.scenarioId === id),
   );
-  assert.equal(
-    (
-      await fetch(`${url}/restore`, {
-        method: "POST",
-        headers: auth(adminToken),
-      })
-    ).status,
-    200,
+  assert.equal((await restore(auth(operatorToken))).status, 403);
+  assert.equal((await restore(adminHeaders)).status, 200);
+  assert.equal((await restore(adminHeaders)).status, 404);
+  assert.equal((await fetch(url, { headers: adminHeaders })).status, 200);
+
+  const response = await fetch(`${baseUrl}/api/v1/admin/logs?limit=3`, {
+    headers: adminHeaders,
+  });
+  assert.equal(response.status, 200);
+  const logs = (await response.json()) as AdministrationLogEntry[];
+  assert.deepEqual(
+    logs.map(({ action, actorUsername, targetId }) => [
+      action,
+      actorUsername,
+      targetId,
+    ]),
+    [
+      ["SCENARIO_RESTORED", "create-operator", id],
+      ["SCENARIO_DELETED", "create-operator", id],
+      ["SCENARIO_CREATED", "create-operator", id],
+    ],
   );
-  assert.equal((await fetch(url, { headers: auth(adminToken) })).status, 200);
 });
 
 test("scenario edits create a new version and reject stale writes", async () => {
