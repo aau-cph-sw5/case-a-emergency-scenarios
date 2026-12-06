@@ -173,6 +173,32 @@ describe("MapRender", () => {
     );
   });
 
+  it("draws a crossover at its position along the stretch, kept clear of the stations", () => {
+    const centre = (position?: number) => {
+      const view = render(
+        <MapRender
+          lines={[{ name: "M2", tracks: [1, 2], connections: [["A", "B"]] }]}
+          colors={colors}
+          positions={{ A: [0, 0], B: [100, 0] }}
+          crossovers={[
+            { stationA: "A", stationB: "B", color: "#f00", position },
+          ]}
+        />,
+      );
+      const [first] = screen
+        .UNSAFE_queryAllByType(Line)
+        .filter((line) => line.props.stroke === "#f00");
+      const middle = (first.props.x1 + first.props.x2) / 2;
+      view.unmount();
+      return middle;
+    };
+    expect(centre(undefined)).toBeCloseTo(50);
+    expect(centre(0.25)).toBeCloseTo(25);
+    // The X is 24 wide here, so it stops 12 short of either station.
+    expect(centre(0)).toBeCloseTo(12);
+    expect(centre(1)).toBeCloseTo(88);
+  });
+
   it("connects a curved ring crossover to both curved tracks", () => {
     const line = getLines().find((candidate) => candidate.name === "M3")!;
     render(

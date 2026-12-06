@@ -113,3 +113,15 @@ test("rejects crossovers that are not an array", () => {
   (data as { crossovers: unknown }).crossovers = "A-B";
   assert.match(validateNetwork(data).join("\n"), /must be an array/);
 });
+
+test("rejects two crossovers on the same stretch, in either station order", () => {
+  const data = demo();
+  data.crossovers = [
+    { stationA: "A", stationB: "B", position: 0.2 },
+    { stationA: "B", stationB: "A", position: 0.6 },
+  ];
+  assert.match(
+    validateNetwork(data).join("\n"),
+    /crossovers\[1\] repeats a stretch/,
+  );
+});

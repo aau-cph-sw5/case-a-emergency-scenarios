@@ -10,6 +10,7 @@ import {
   scenarioLines,
 } from "../../../shared/scenario/map-lines";
 import type { Scenario } from "../../../shared/types/v1/scenario";
+import type { MapCrossover } from "../../../shared/MapRenderer";
 import {
   connectionKey,
   type MapNetwork,
@@ -152,12 +153,7 @@ export function legendEntriesFor(
 
 type MapTurnbacks = {
   extensions: { from: string; toward: string; color: string }[];
-  crossovers: {
-    stationA: string;
-    stationB: string;
-    color: string;
-    position?: number;
-  }[];
+  crossovers: MapCrossover[];
 };
 
 function addTurnback(

@@ -172,6 +172,44 @@ test("network seeding stores each crossover once, counted from the stored statio
     );
     assert.equal(crossover?.fromPosition, 0.3);
     assert.equal(crossover?.x, null);
+
+    // A new position moves the crossover and drops its old drawn place.
+    await client.query(
+      "INSERT INTO crossover_map_positions (crossover_id, x, y) VALUES ($1, 1, 2)",
+      [crossover?.id],
+    );
+    await seedNetwork(client, {
+      ...data,
+      crossovers: [
+        { stationA: "CROSS-TEST-B", stationB: "CROSS-TEST-A", position: 0.4 },
+      ],
+    });
+    const moved = await client.query(
+      `SELECT c.id, c.from_position::float AS "fromPosition",
+              c.to_position::float AS "toPosition", p.x
+       FROM crossovers c
+       JOIN track_segments f ON f.id = c.from_track_segment_id
+       LEFT JOIN crossover_map_positions p ON p.crossover_id = c.id
+       WHERE f.station_a_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%')`,
+    );
+    assert.deepEqual(moved.rows, [
+      { id: crossover?.id, fromPosition: 0.6, toPosition: 0.4, x: null },
+    ]);
+
+    // An earlier seed's row on the stretch, already at the new position, is folded in.
+    await client.query(
+      `INSERT INTO crossovers (from_track_segment_id, from_position, to_track_segment_id, to_position)
+       SELECT from_track_segment_id, 0.3, to_track_segment_id, 0.7 FROM crossovers WHERE id = $1`,
+      [crossover?.id],
+    );
+    await seedNetwork(client, data);
+    const folded = await client.query(
+      `SELECT c.id, c.from_position::float AS "fromPosition"
+       FROM crossovers c
+       JOIN track_segments f ON f.id = c.from_track_segment_id
+       WHERE f.station_a_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%')`,
+    );
+    assert.deepEqual(folded.rows, [{ id: crossover?.id, fromPosition: 0.3 }]);
   } finally {
     await client.query(
       "DELETE FROM crossovers WHERE from_track_segment_id IN (SELECT id FROM track_segments WHERE station_a_id IN (SELECT id FROM stations WHERE code LIKE 'CROSS-TEST-%'))",

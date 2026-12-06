@@ -27,11 +27,18 @@ type BlockedTrack = {
   stationB: string;
 };
 
+// Each track is two strips, inner and outer, at these distances from the centre line.
+const TRACK_INNER_OFFSET = 6;
+const TRACK_OUTER_OFFSET = 10;
+// Midway between a track's two strips, where a crossover meets the track.
+const TRACK_CENTRE_OFFSET = (TRACK_INNER_OFFSET + TRACK_OUTER_OFFSET) / 2;
+const CROSSOVER_STROKE_WIDTH = 3;
+
 export type MapCrossover = {
   stationA: string;
   stationB: string;
   color: string;
-
+  // Place along the stretch from stationA (0) to stationB (1), mid-stretch when absent.
   position?: number;
 };
 
@@ -464,8 +471,8 @@ function TrackSegment({
   const [hover, setHover] = useState(false);
   const w = hover ? 6 : 4;
   const strips: [number, string, number][] = [
-    [4, blocked ? theme.blockedTrack : colorA, w],
-    [8, blocked ? theme.blockedTrack : colorB, w],
+    [TRACK_INNER_OFFSET, blocked ? theme.blockedTrack : colorA, w],
+    [TRACK_OUTER_OFFSET, blocked ? theme.blockedTrack : colorB, w],
   ];
   const side = track === 1 ? -1 : 1;
   const press = () => console.log(`Track ${track}: ${stationA} → ${stationB}`);
@@ -875,7 +882,12 @@ export default function MapRender({
               testID={`turnback-${from}-${toward}`}
               accessibilityLabel={`Vending fra ${from} mod ${toward}`}
             >
-              {[-8, -4, 4, 8].map((offset) => {
+              {[
+                -TRACK_OUTER_OFFSET,
+                -TRACK_INNER_OFFSET,
+                TRACK_INNER_OFFSET,
+                TRACK_OUTER_OFFSET,
+              ].map((offset) => {
                 const curve = ringCurve(
                   from,
                   toward,
@@ -910,7 +922,7 @@ export default function MapRender({
                       .join(" ")}
                     fill="none"
                     stroke={
-                      Math.abs(offset) === 4
+                      Math.abs(offset) === TRACK_INNER_OFFSET
                         ? colors[0]
                         : (colors[1] ?? colors[0])
                     }
@@ -948,13 +960,37 @@ export default function MapRender({
             const centre = Math.min(Math.max(along, delta), 1 - delta);
             const first = centre - delta;
             const last = centre + delta;
-            const { ox, oy } = GetOffset(...a, ...b, 6);
+            const { ox, oy } = GetOffset(...a, ...b, TRACK_CENTRE_OFFSET);
             const negativeCurve =
-              ringCurve(stationA, stationB, -6, ringStations, position) ??
-              ringCurve(stationB, stationA, -6, ringStations, position);
+              ringCurve(
+                stationA,
+                stationB,
+                -TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              ) ??
+              ringCurve(
+                stationB,
+                stationA,
+                -TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              );
             const positiveCurve =
-              ringCurve(stationA, stationB, 6, ringStations, position) ??
-              ringCurve(stationB, stationA, 6, ringStations, position);
+              ringCurve(
+                stationA,
+                stationB,
+                TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              ) ??
+              ringCurve(
+                stationB,
+                stationA,
+                TRACK_CENTRE_OFFSET,
+                ringStations,
+                position,
+              );
             const point = (t: number, side: -1 | 1): [number, number] => {
               const curve = side === -1 ? negativeCurve : positiveCurve;
               return curve
@@ -977,7 +1013,7 @@ export default function MapRender({
                   x2={x2}
                   y2={y2}
                   stroke={color}
-                  strokeWidth={3}
+                  strokeWidth={CROSSOVER_STROKE_WIDTH}
                 />
                 <Line
                   x1={x3}
@@ -985,7 +1021,7 @@ export default function MapRender({
                   x2={x4}
                   y2={y4}
                   stroke={color}
-                  strokeWidth={3}
+                  strokeWidth={CROSSOVER_STROKE_WIDTH}
                 />
               </G>
             );
