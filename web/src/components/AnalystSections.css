@@ -54,3 +54,16 @@ so that they match the other web-pages. */
   line-height: 1.25;
   letter-spacing: 0.3px;
 }
+
+.analyst-panel .analyst-export {
+  margin-left: auto;
+  padding: 4px 12px;
+  background: var(--operator-white);
+  color: var(--operator-ink);
+  border: 1px solid var(--operator-ink);
+  border-radius: var(--operator-radius-control);
+  font-weight: bold;
+}
+.analyst-panel .analyst-export:hover {
+  filter: brightness(0.9);
+}

@@ -160,6 +160,60 @@ function formatDateOnly(iso: string) {
   });
 }
 
+function csvExportField(value: string | null) {
+  return `"${(value ?? "").replace(/"/g, '""')}"`;
+}
+
+function copenhagenTime(iso: string | null) {
+  if (iso === null) {
+    return "";
+  }
+  return new Date(iso).toLocaleString("sv-SE", {
+    timeZone: "Europe/Copenhagen",
+  });
+}
+
+function singleLine(text: string | null) {
+  if (text === null) {
+    return null;
+  }
+  return text.replace(/\s*\n\s*/g, " ").trim();
+}
+
+function quoteString(text: string | null) {
+  if (text === null) {
+    return null;
+  }
+  return `"${text}"`;
+}
+
+function downloadCsvExport(events: IncidentEvents, fileName: string) {
+  const rows = [
+    [
+      "Servertid (KBH tid)",
+      "Klienttid (KBH tid)",
+      "Aktør",
+      "Begivenhed",
+      "Station",
+      "Besked",
+    ],
+    ...events.map((event) => [
+      copenhagenTime(event.serverTime),
+      copenhagenTime(event.clientTime),
+      eventActor(event),
+      eventLabel(event),
+      eventStation(event),
+      quoteString(singleLine(messageText(event))),
+    ]),
+  ];
+  const csv = rows.map((row) => row.map(csvExportField).join(";")).join("\n");
+  const link = document.createElement("a");
+  link.href =
+    "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + csv);
+  link.download = fileName;
+  link.click();
+}
+
 // This function creates a single event for the timeline.
 function GraphicStyleEvent({
   event,
@@ -346,6 +400,20 @@ export function IncidentTimeline({ token }: { token: string }) {
                     : "Stadig aktiv"}
                 </Text>
               </View>
+            )}
+            {selected && events && (
+              <button
+                type="button"
+                className="analyst-export"
+                onClick={() =>
+                  downloadCsvExport(
+                    events,
+                    `tidslinje-${selected.scenarioId}-${selected.activationId}.csv`,
+                  )
+                }
+              >
+                Eksporter som CSV
+              </button>
             )}
           </View>
           {events && events.length > 0 && (
