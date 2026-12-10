@@ -94,6 +94,19 @@ async function showIncident() {
   await act(async () => button("DEMO-001").click());
 }
 
+async function exportCsv() {
+  const click = jest
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  await act(async () => button("Eksporter som CSV").click());
+  const link = click.mock.contexts[0] as HTMLAnchorElement;
+  click.mockRestore();
+  return {
+    name: link.download,
+    text: decodeURIComponent(link.href.split(",")[1]),
+  };
+}
+
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   fetchMock.mockReset();
@@ -161,6 +174,71 @@ describe("incident timeline", () => {
     expect(details.textContent).not.toContain("Husk veste");
     await act(async () => button("Fælles meddelelse sendt").click());
     expect(details.textContent).toContain("Husk veste");
+  });
+
+  it("exports the same events, in the same order, as the timeline", async () => {
+    events = fourEvents;
+    await showIncident();
+    expect(container.textContent).toMatch(
+      /Scenarie aktiveret.*Ankommet.*Fælles meddelelse sendt.*Scenarie afsluttet/,
+    );
+    const file = await exportCsv();
+    expect(file.name).toBe("tidslinje-DEMO-001-1.csv");
+    expect(file.text.split("\n")).toHaveLength(5);
+    expect(file.text).toMatch(
+      /Scenarie aktiveret.*\n.*Ankommet.*\n.*Fælles meddelelse sendt.*\n.*Scenarie afsluttet/,
+    );
+  });
+
+  it("exports every time in Copenhagen time, with its clock in the column name", async () => {
+    events = [
+      {
+        ...event(
+          1,
+          "POSITION_REPORTED",
+          "STEWARD",
+          { stationId: "Station A", event: "ARRIVED", taskDone: false },
+          "2026-11-01T10:10:00Z",
+        ),
+        clientTime: "2026-11-01T11:09:30+01:00",
+      },
+    ];
+    await showIncident();
+    const rows = (await exportCsv()).text.split("\n");
+    expect(rows[0]).toContain('"Servertid (KBH tid)";"Klienttid (KBH tid)"');
+    expect(rows[1]).toContain('"2026-11-01 11:10:00";"2026-11-01 11:09:30"');
+  });
+
+  it("exports a message with quotes and a formula as plain text", async () => {
+    events = [
+      event(
+        1,
+        "ANNOUNCEMENT_SENT",
+        "OPERATOR",
+        { text: '=Husk "veste"; nu' },
+        "2026-11-01T10:00:00Z",
+      ),
+    ];
+    await showIncident();
+    const rows = (await exportCsv()).text.split("\n");
+    expect(rows[1]).toContain('"""=Husk ""veste""; nu"""');
+  });
+
+  // To keep the exported cells uniform, messages containing \n do not create newlines.
+  it("exports do not split a row when a message contains a line break", async () => {
+    events = [
+      event(
+        1,
+        "ANNOUNCEMENT_SENT",
+        "OPERATOR",
+        { text: "Det er modtaget!\n" },
+        "2026-11-01T10:00:00Z",
+      ),
+    ];
+    await showIncident();
+    const rows = (await exportCsv()).text.split("\n");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toContain('"""Det er modtaget!"""');
   });
 
   it("shows an incident without events as empty, not as an error", async () => {
