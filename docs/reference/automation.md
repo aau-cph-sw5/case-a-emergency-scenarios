@@ -28,7 +28,7 @@ clear, independent status.
 ### Test database
 
 The Integration tests job starts a throwaway PostgreSQL 16 container, applies
-every migration in `src/db/migrations/` with Flyway, and sets
+every migration in `src/api/db/migrations/` with Flyway, and sets
 `TEST_DATABASE_URL` for the tests. The database holds only what the migrations and tests create,
 exists only while the job runs, and never touches the staging or production
 databases, so its users and passwords (`metro`/`metro` and `metro_app`/`metro_app`)
@@ -109,10 +109,10 @@ On pull requests and merge queues, the combined coverage of changed application
 files must be at least 80%. It uses full files, including unchanged lines. Each
 file gets an informational ✅ or ❌; only the combined percentage is enforced
 per group. Overall application line coverage must also reach 80%. Generated shared types,
-declarations, startup entry points (`mobile/index.ts` and `web/src/main.tsx`),
+declarations, startup entry points (`src/mobile/index.ts` and `src/web/main.tsx`),
 scripts, configuration, assets and database migrations are excluded.
 
-Backend branch coverage is checked separately using the c8 results for `src/`;
+Backend branch coverage is checked separately using the c8 results for `src/api/`;
 the weighted total must reach 75% on pull requests and merge queues.
 
 The report appears in the workflow summary and in a pull request comment updated
@@ -125,8 +125,10 @@ these files match. SonarQube can apply its own quality-gate rules.
 Require the GitHub Actions `Sonar quality gate` check in the branch ruleset;
 it enforces the quality gate on pull requests and passes for merge queues.
 
-`npm run test:coverage` produces a local c8 HTML report, but does not combine
-Jest's coverage into the CI report.
+`npm run test:coverage` produces a local c8 report at `build/coverage/index.html`.
+CI combines Node and Jest results in `build/coverage/` using the tools in
+[`scripts/coverage/`](../../scripts/coverage/). The separate test summaries
+go in `build/test-results/`.
 
 SonarQube's GitHub integration publishes issue annotations when the project is
 bound to the repository and issue annotations are enabled in its settings.

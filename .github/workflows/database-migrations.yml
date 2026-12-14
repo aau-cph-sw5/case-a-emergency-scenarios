@@ -42,7 +42,7 @@ jobs:
             --env FLYWAY_URL \
             --env FLYWAY_USER \
             --env FLYWAY_PASSWORD \
-            --volume "$GITHUB_WORKSPACE/src/db/migrations:/flyway/sql:ro" \
+            --volume "$GITHUB_WORKSPACE/src/api/db/migrations:/flyway/sql:ro" \
             flyway/flyway:13.9.0 \
             -locations=filesystem:/flyway/sql \
             -defaultSchema=public \

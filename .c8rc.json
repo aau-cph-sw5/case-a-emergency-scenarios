@@ -1,18 +1,15 @@
 {
   "all": true,
-  "include": [
-    "src/**/*.ts",
-    "shared/**/*.{ts,tsx}",
-    "web/src/**/*.{ts,tsx}",
-    "mobile/src/**/*.{ts,tsx}",
-    "mobile/App.tsx"
-  ],
+  "include": ["src/api/**/*.ts", "src/{shared,web,mobile}/**/*.{ts,tsx}"],
   "reporter": ["text", "html", "json", "json-summary", "lcovonly"],
-  "report-dir": "coverage",
+  "report-dir": "build/coverage",
   "exclude": [
-    "shared/types/**",
+    "src/shared/types/**",
     "**/*.d.ts",
-    "web/src/main.tsx",
-    "mobile/index.ts"
+    "src/web/main.tsx",
+    "src/mobile/index.ts",
+    "src/mobile/app.config.ts",
+    "src/web/vite.config.ts",
+    "src/mobile/{android,ios}/**"
   ]
 }

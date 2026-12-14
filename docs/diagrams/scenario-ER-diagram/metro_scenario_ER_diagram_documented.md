@@ -2,7 +2,7 @@
 
 This document contains the Mermaid ER diagram for the scenario data model.
 
-The domain concepts themselves are documented in the [Scenario Entity Model](/docs/diagrams/scenario-state-diagram/metro_scenario_entity_model_documented.md).
+The domain concepts themselves are documented in the [Scenario Entity Model](../../reference/domain-model.md).
 
 This document only describes what is added by the relational representation: **primary keys, foreign keys, uniqueness constraints, and how the relationships are implemented in the database**.
 

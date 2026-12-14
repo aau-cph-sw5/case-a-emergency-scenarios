@@ -1,11 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
 import postgres from "postgres";
-import { seedScenarios, type Scenario } from "../../scripts/seed-scenarios.js";
-import type { SeededTestUser } from "../../scripts/seed-test-users.js";
-import type { LineGroup } from "../../shared/auth/line-groups.js";
-import { getDatabase, type Db } from "../../src/db/client.js";
-import type { NewIncidentEvent } from "../../src/services/incident-log-service.js";
+import {
+  seedScenarios,
+  type Scenario,
+} from "../../scripts/seeding/seed-scenarios.js";
+import type { SeededTestUser } from "../../scripts/seeding/seed-test-users.js";
+import type { LineGroup } from "../../src/shared/auth/line-groups.js";
+import { getDatabase, type Db } from "../../src/api/db/client.js";
+import type { NewIncidentEvent } from "../../src/api/services/incident-log-service.js";
 
 class Rollback extends Error {}
 

@@ -14,8 +14,8 @@ When this ADR was proposed, `tests.yml` ran unit and integration tests but did
 not measure what they executed. A green check means nothing failed, not that the code is tested.
 
 The repository has three parts that need different test runners: the backend
-in `src/` runs on Node, the web app in `web/` on React and Vite, and the mobile
-app in `mobile/` on Expo and React Native.
+in `src/api/` runs on Node, the web app in `src/web/` on React and Vite, and the
+mobile app in `src/mobile/` on Expo and React Native.
 
 The previous policy measured backend coverage against an overall minimum and a
 maximum drop. It did not measure shared, web, or mobile application coverage.
@@ -29,10 +29,10 @@ On pull requests, files that differ between the tested merge and the PR head
 are omitted from SonarQube's input so their line numbers cannot be misapplied.
 
 On pull requests and merge queues, combined line coverage across added or
-modified backend `src/**/*.ts`, `shared/**/*.{ts,tsx}`, `web/src/**/*.{ts,tsx}`,
-`mobile/src/**/*.{ts,tsx}` and `mobile/App.tsx` files must reach **80%**.
-Generated `shared/types/`, declaration files, and the startup entry points
-`mobile/index.ts` and `web/src/main.tsx` are excluded. For
+modified application files in `src/api/`, `src/shared/`, `src/web/` and
+`src/mobile/` must reach **80%**. Generated `src/shared/types/`, declaration
+files, and the startup entry points `src/mobile/index.ts` and
+`src/web/main.tsx` are excluded. For
 frontend files, Jest defines executable lines and Node test hits on those same
 lines are combined with Jest hits. Each line is counted once, even when both
 runners cover it. Backend lines use c8's coverage map.

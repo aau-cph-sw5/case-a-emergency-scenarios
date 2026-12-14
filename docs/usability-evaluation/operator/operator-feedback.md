@@ -152,7 +152,7 @@ He already has geographical information on other screens.
 The proposed layout retains access to the map and adds a shared
 broadcast field.
 
-![Proposed active-scenario dashboard](operators%20feedback%20til%20dashboard%20layout%20under%20aktivt%20scenarie.png)
+![Proposed active-scenario dashboard](active-scenario-dashboard.png)
 
 Related: OP-01–OP-10, OP-18, OP-19, OP-29; I-10–I-12.
 
@@ -166,7 +166,7 @@ the staffing overview.
 The assignment, notification and reservation changes require
 further refinement (I-13).
 
-![Proposed steward redirection](operators%20ide%20til%20en%20omdirigerings%20feature.gif)
+![Proposed steward redirection](steward-redirection.gif)
 
 Both images are design proposals, not validated implementations.
 Confirm that the displayed data is approved for repository use.

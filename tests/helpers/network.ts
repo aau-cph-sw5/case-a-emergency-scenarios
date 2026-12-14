@@ -1,4 +1,4 @@
-import type { Network } from "../../shared/types/v1/network";
+import type { Network } from "../../src/shared/types/v1/network";
 
 export const network: Network = {
   stations: [

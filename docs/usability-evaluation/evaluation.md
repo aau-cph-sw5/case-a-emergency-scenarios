@@ -164,7 +164,7 @@ In particular, we identified the importance of:
 
 Following the usability test and integration discussions, we selected a number of improvements to register in the backlog.
 
-These changes are documented in [sprint-follow-up.md](sprint-follow-up.md), and the corresponding GitHub issues are linked in [findings.md](findings.md).
+These changes are documented in [sprint follow-up](usability-follow-up.md), and the corresponding GitHub issues are linked in [findings.md](findings.md).
 
 The remaining suggestions have been grouped into larger candidate PBIs in [suggested-pbis.md](suggested-pbis.md), including the feedback behind them and the questions that need further clarification with Metro.
 
@@ -178,4 +178,4 @@ The test supports the general direction of our proposed solution. The participan
 
 The most important refinements concern accurate staffing, relevant information, persistent communication and minimal interaction for the stewards. The operator's needs should inform what information is necessary, but we need to balance this with the work required to provide it.
 
-See [findings](findings.md) for the full set of changes, [stakeholder analysis](stakeholder-analysis.md) for how we balance conflicting needs, and [sprint follow-up](sprint-follow-up.md) for the smaller set we are currently considering. The quantitative acceptance criterion remains unresolved unless the Product Owner approves a change.
+See [findings](findings.md) for the full set of changes, [stakeholder analysis](stakeholder-analysis.md) for how we balance conflicting needs, and [sprint follow-up](usability-follow-up.md) for the smaller set we are currently considering. The quantitative acceptance criterion remains unresolved unless the Product Owner approves a change.

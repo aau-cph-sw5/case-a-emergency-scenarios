@@ -13,21 +13,21 @@ the commands in [COMMANDS.md](COMMANDS.md). Don't copy them here.
 - Don't read `.env`. It holds secrets such as the JWT secret and the
   database credentials. Use `.env.example` to see which variables exist.
 - Don't put anything from Metro Service in `fixtures/`. Fixtures are invented.
-- Don't hand-edit `shared/types/v1/`. It is generated.
+- Don't hand-edit `src/shared/types/v1/`. It is generated.
 
 ## Code rules
 
 1. **File types.** React UI is written as `.tsx` components. Code without UI
-   (the API in `src/`, `shared/` helpers, scripts) is `.ts`. Don't add new `.js` files.
+   (the API in `src/api/`, `src/shared/` helpers, scripts) is `.ts`. Don't add new `.js` files.
 2. **Theming.** Colours, spacing and type that are used more than once go in
-   [shared/Theme.tsx](shared/Theme.tsx). No hex values outside its `palette`.
+   [src/shared/Theme.tsx](src/shared/Theme.tsx). No hex values outside its `palette`.
    What the colours mean: [designGuidelines.md](docs/instructions/designGuidelines.md).
 3. **Shared types.** A type that crosses the API is defined as a JSON schema in
    `contracts/v1/*.schema.json`. Run `npm run generate:types` to get the
-   TypeScript type in `shared/types/v1/`, and import it from there. A type used
+   TypeScript type in `src/shared/types/v1/`, and import it from there. A type used
    only inside one app stays in that app.
 4. **Backend layers.** Routes → controllers → services → repositories, as described
-   in [src/BACKEND-README.md](src/BACKEND-README.md). SQL only lives in repositories,
+   in [src/api/BACKEND-README.md](src/api/BACKEND-README.md). SQL only lives in repositories,
    services own transactions, and routes are protected with `requireRole`.
 5. **Migrations.** Versions use three digits (`V020__…`). Never edit a migration
    that has already been applied; add a new one.

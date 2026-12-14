@@ -38,7 +38,7 @@ component needs no token or socket, and its tests provide data through
 Every component inside the provider renders again when any field changes. Each
 `activations-changed` reloads every active activation in full. A scenario
 definition is kept for the whole login, so a definition changed on the server
-shows only after a new login. New data needs a change in `web/src/data/`, which
+shows only after a new login. New data needs a change in `src/web/data/`, which
 every sub-issue depends on.
 
 Reversing the decision means passing the token to every component again.

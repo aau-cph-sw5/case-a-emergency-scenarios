@@ -110,8 +110,8 @@ npm run build
 npm start
 ```
 
-`npm run build` creates both the compiled API in `dist/` and the browser-based
-web client build in `web/dist/`. `npm start` serves the web client, API, and
+`npm run build` creates both the compiled API in `build/api/` and the browser-based
+web client build in `build/web/`. `npm start` serves the web client, API, and
 Socket.IO from the same port. Run `npm run mobile` in another terminal to start
 the separate native Expo mobile app.
 
@@ -175,7 +175,7 @@ npm run db:down
 Delete the local database, including all its data, and rebuild it from the
 migrations and seed data. The configured network is seeded before scenarios;
 without `NETWORK_SEED_FILE`, both automatic seeds are skipped. See the [seed
-loader guide](scripts/README.md). It asks for confirmation first; add `-- --yes`
+loader guide](scripts/seeding/README.md). It asks for confirmation first; add `-- --yes`
 to skip the question, for example in a script:
 
 ```bash

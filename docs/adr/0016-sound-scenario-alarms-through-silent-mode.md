@@ -31,7 +31,7 @@ audio usage `ALARM`, its own sound and its own vibration pattern, and deletes
 `scenarios`. The server picks the channel from whether the scenario started or
 ended. Station chat keeps the default sound.
 
-**Sounds.** The files live in `mobile/assets/sounds/`. Their names use
+**Sounds.** The files live in `src/mobile/assets/sounds/`. Their names use
 underscores, because Android accepts only lowercase letters, digits and
 underscores in a notification sound's name.
 
