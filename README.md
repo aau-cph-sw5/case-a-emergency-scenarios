@@ -50,7 +50,7 @@ starts the local PostgreSQL database and applies the migrations. When
 `NETWORK_SEED_FILE` is configured in `.env`, it loads the network first and
 then loads scenarios if `SEED_SCENARIOS_DIR` is also configured. Without the
 network file, automatic network and scenario seeding is skipped; see [the seed
-loader guide](scripts/README.md). It is safe to re-run, for example after
+loader guide](scripts/seeding/README.md). It is safe to re-run, for example after
 pulling new migrations. `npm run db:reset` deletes the local database and
 rebuilds it using the same seed order.
 
@@ -60,8 +60,8 @@ Socket.IO server run at `http://localhost:3000`. Use
 separate native Expo mobile app in a second terminal with `npm run mobile`.
 `npm run stub` continues to run the fixture-backed mock API on port 4010.
 
-`npm run build` compiles the API to `dist/` and builds the browser app to
-`web/dist/`. `npm start` runs the compiled server, which serves the API,
+`npm run build` compiles the API to `build/api/` and builds the browser app to
+`build/web/`. `npm start` runs the compiled server, which serves the API,
 Socket.IO, and browser app from one port.
 
 ## Hosted staging and production
@@ -100,23 +100,57 @@ commit `.env`.
 ## Local database
 
 The project has a local PostgreSQL database and Flyway Open Source migrations
-for development. See [the local database guide](src/db/README.md).
+for development. See [the local database guide](src/api/db/README.md).
 
-## Layout
+## Where to find the code
 
-```
-contracts/      published interfaces other teams build against, versioned
-fixtures/       synthetic test data. Never anything Metro supplied.
-src/            production Node.js API (application, routes, database access)
-  db/           database client, Flyway configuration, and migrations
-web/            Vite/React browser-based web client
-mobile/         Expo/React Native native mobile app (installable as an Android APK)
-shared/         socket event types and cross-platform connection state
-stub-server/    fixture-backed mock API for contract and frontend development
-tests/          automated unit and integration tests
-docs/           instructions, reference, architecture decisions, records and templates
-.github/        the pull request template and the automated checks
-```
+The application lives in [src/](src/). Start with the feature, then choose
+the part of the system that owns the change.
+
+| Feature | Both clients | Control room | Steward app |
+| --- | --- | --- | --- |
+| Map | [Renderer and geometry](src/shared/map/) | [Viewer and route editor](src/web/map/) | [Overlay, zoom and legend](src/mobile/map/) |
+| Network | [Connections and turnbacks](src/shared/network/) | [Network loader](src/web/data/useNetwork.ts) | [Loader and cache](src/mobile/network/) |
+| Scenarios | [Staffing and station state](src/shared/scenario/) | [Selection and activation](src/web/scenarios/), [builder](src/web/scenario-builder/) | [Overview](src/mobile/steward/), [offline copy](src/mobile/offline/) |
+| Staffing | [Staffing rules](src/shared/scenario/staffing.ts) | [Station coverage](src/web/station-coverage/) | [Position reports](src/mobile/positions/) |
+| Chat | [Message validation](src/shared/chat/) | [Operator panel](src/web/chat/) | [Conversations and queue](src/mobile/chat/) |
+| Login | [Screen and session rules](src/shared/auth/) | [Browser storage](src/web/auth/) | [Device storage](src/mobile/auth/) |
+
+- [API](src/api/BACKEND-README.md) starts in [server.ts](src/api/server.ts).
+  Follow a request through routes, controllers, services and repositories.
+  Database configuration and migrations live in [db/](src/api/db/).
+- [Web](src/web/App.tsx) starts the operator, analyst and administration views.
+  [Mobile](src/mobile/App.tsx) starts the Expo app. Keep feature-specific UI,
+  hooks, styles and requests in the same folder. Use each client's `ui/` for
+  controls used across features.
+- [Shared](src/shared/) holds code used by multiple applications, including
+  the API. Keep application imports out of shared modules. Use
+  [Theme.tsx](src/shared/Theme.tsx) for design tokens.
+- [Contracts](contracts/v1/) define the API. Generate [types](src/shared/types/v1/)
+  with `npm run generate:types`. [Fixtures](fixtures/) contain invented data for
+  tests and the [stub server](stub-server/).
+- [Tests](tests/) are grouped by runner and feature. For example, map logic
+  lives in [unit/map/](tests/unit/map/) and rendering tests live in
+  [jest/map/](tests/jest/map/). Preserve the `.web.test.tsx` or `.web.test.ts`
+  suffix for the web Jest preset.
+- [Scripts](scripts/README.md), [Docker](docker/) and [GitHub workflows](.github/workflows/)
+  support development and deployment. See [docs/](docs/) for guides and decisions.
+
+### Local folders
+
+Git ignores the folders below. They appear as you work on the project.
+
+| Folder | Purpose |
+| --- | --- |
+| `build/api/`, `build/shared/` | Compiled server and the shared modules it imports |
+| `build/web/` | Browser app served by the compiled server |
+| `build/coverage/`, `build/test-results/` | Coverage reports and CI test summaries |
+| `node_modules/` | Installed npm dependencies |
+| `.idea/`, `.vscode/` | Editor settings |
+| `.memdb/`, `src/mobile/.expo/` | Local code index and Expo state |
+
+After deleting `build/`, run `npm run build` before `npm start`. Run
+`npm run test:coverage` to recreate the local coverage report.
 
 ## Branches
 

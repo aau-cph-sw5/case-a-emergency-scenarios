@@ -3,8 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { ERROR_CODES, errorBody } from "../shared/error-codes.ts";
-import { isRoleAllowedForClient } from "../shared/auth/client-access.ts";
+import { ERROR_CODES, errorBody } from "../src/shared/error-codes.ts";
+import { isRoleAllowedForClient } from "../src/shared/auth/client-access.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const accountsPath = path.join(__dirname, "../fixtures/v1/test-accounts.json");

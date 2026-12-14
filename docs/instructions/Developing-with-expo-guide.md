@@ -1,7 +1,7 @@
 # Developing the mobile frontend with expo and android studio
 
-The mobile app in `mobile/` is a native Expo (React Native) app, separate from
-the browser-based web client in `web/`. It can be packaged as an installable
+The mobile app in `src/mobile/` is a native Expo (React Native) app, separate from
+the browser-based web client in `src/web/`. It can be packaged as an installable
 Android APK; during development, you can run it in two ways:
 
 1. **On your own phone with Expo Go**, by scanning a QR code. This does
@@ -63,7 +63,7 @@ reconnecting if the session could not be verified while offline.
    ```
 
 4. Scan the QR code shown in the terminal.
-5. The app opens. Saving a file in `mobile/` updates the phone straight away.
+5. The app opens. Saving a file in `src/mobile/` updates the phone straight away.
 
 Your phone and your PC must be on the **same network**.
 
@@ -124,7 +124,7 @@ Your phone and your PC must be on the **same network**.
 3. Press **`a`** in the Expo terminal. The first time, Expo installs Expo Go on
    the emulator, then opens the app.
 
-Saving a file in `mobile/` updates the emulator straight away.
+Saving a file in `src/mobile/` updates the emulator straight away.
 
 
 
@@ -169,7 +169,7 @@ The build needs about 10–15 GB of free disk space.
 2. In a second terminal, build and install the app:
 
    ```bash
-   cd mobile
+   cd src/mobile
    API_URL=http://10.0.2.2:3000 npx expo run:android
    ```
 10.0.2.2` is how the emulator reaches your computer. On a real phone, use
@@ -177,12 +177,9 @@ The build needs about 10–15 GB of free disk space.
    The first build takes several minutes. After that, code changes reload
    without a rebuild.
 
-3. The build rewrites the `android` and `ios` scripts in `mobile/package.json`.
-   Undo that before you commit:
-
-   ```bash
-   git checkout mobile/package.json
-   ```
+3. The build rewrites the `android` and `ios` scripts in `src/mobile/package.json`.
+   Review the changes with `git diff -- package.json` from `src/mobile/` and undo
+   only those generated edits.
 
 ### 4. Log in and test
 

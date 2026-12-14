@@ -211,7 +211,7 @@ Metro stakeholder presentation for Case A.
 ---
 ## Scenario
 
-Scenarios are version controlled with [ScenarioVersion](##ScenarioVersion)
+Scenarios are version controlled with [ScenarioVersion](#scenarioversion).
 
 | Attribute | Meaning | Traceability |
 |---|---|---|

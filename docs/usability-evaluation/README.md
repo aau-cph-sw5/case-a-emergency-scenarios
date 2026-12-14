@@ -27,7 +27,7 @@ The participants were Metro Service employees. The test took place on 25 Novembe
 | [Operator feedback](operator/operator-feedback.md) | Feedback and requests concerning the operator application, including design proposals. |
 | [Stakeholder analysis](stakeholder-analysis.md) | How we understand and balance the needs of the different users. |
 | [Findings](findings.md) | Defects, usability problems, improvement suggestions and links to registered issues. |
-| [Sprint follow-up](sprint-follow-up.md) | Changes selected following the usability evaluation and integration discussions. |
+| [Sprint follow-up](usability-follow-up.md) | Changes selected following the usability evaluation and integration discussions. |
 | [Suggested PBIs](suggested-pbis.md) | Larger suggestions for future development, including draft user stories, acceptance criteria and questions for Metro. |
 
 ## Follow-up from the usability test
@@ -36,7 +36,7 @@ Following the test, we discussed the feedback within the usability team and duri
 
 We selected a number of improvements to register in the backlog. These include operator announcements, scenario alarms, confirmation sounds, staffing restrictions, train counts per DID, station chat ordering and showing station tasks before arrival.
 
-The selected changes and corresponding GitHub issues are documented in [sprint-follow-up.md](sprint-follow-up.md).
+The selected changes and corresponding GitHub issues are documented in [sprint follow-up](usability-follow-up.md).
 
 The remaining suggestions are documented in [suggested-pbis.md](suggested-pbis.md) for future development and handover. They are not commitments for the current sprint.
 

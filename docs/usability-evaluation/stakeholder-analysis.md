@@ -85,7 +85,7 @@ The complete change register remains in the linked feedback and findings documen
 - **Arrival information versus extra reporting:** S2 described reporting train boarding by radio. The team suggested automatic train identification and ETA as a future idea, but it would require reliable data and agreement about employee tracking. Do not introduce frequent manual updates without establishing the need.
 - **Alerts versus attention:** S3 wants recurring arrival reminders and a loud start alarm. The team also wants an end alarm. These may reduce missed information but should not create unnecessary interruptions.
 
-See [sprint follow-up](sprint-follow-up.md) for the team's current shortlist. It does not settle these wider trade-offs.
+See [sprint follow-up](usability-follow-up.md) for the team's current shortlist. It does not settle these wider trade-offs.
 
 ## Task reporting: operational visibility versus interaction cost
 
@@ -146,7 +146,7 @@ Other requests, particularly detailed individual task reporting, require further
 
 We have therefore retained these as suggestions for future development rather than treating them as established requirements.
 
-See [sprint-follow-up.md](sprint-follow-up.md) for the registered issues and [suggested-pbis.md](suggested-pbis.md) for the remaining proposals.
+See [sprint follow-up](usability-follow-up.md) for the registered issues and [suggested-pbis.md](suggested-pbis.md) for the remaining proposals.
 
 ## Conclusion
 

@@ -1,14 +1,14 @@
 frontend:
   - changed-files:
       - any-glob-to-any-file:
-          - "web/**"
-          - "mobile/**"
-          - "shared/**"
+          - "src/web/**"
+          - "src/mobile/**"
+          - "src/shared/**"
 
 backend:
   - changed-files:
       - any-glob-to-any-file:
-          - "src/**"
+          - "src/api/**"
           - "stub-server/**"
           - "contracts/**"
           - "fixtures/**"
@@ -17,7 +17,7 @@ backend:
 database:
   - changed-files:
       - any-glob-to-any-file:
-          - "src/db/**"
+          - "src/api/db/**"
           - "**/*.sql"
           - "compose.yaml"
 

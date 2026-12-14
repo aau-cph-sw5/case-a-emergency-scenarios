@@ -2,12 +2,12 @@ import { screen, within } from "@testing-library/react-native";
 import Svg, { Circle } from "react-native-svg";
 import activeState from "../../fixtures/v1/scenario-state.json";
 import scenario from "../../fixtures/v1/scenarios/DEMO-001.json";
-import { buildMapNetwork } from "../../shared/network/network";
-import { buildSnapshot } from "../../shared/offline/scenario-snapshot";
-import { palette } from "../../shared/Theme";
-import type { Network } from "../../shared/types/v1/network";
-import type { Scenario } from "../../shared/types/v1/scenario";
-import type { ScenarioState } from "../../shared/types/v1/scenario-state";
+import { buildMapNetwork } from "../../src/shared/network/network";
+import { buildSnapshot } from "../../src/mobile/offline/scenario-snapshot";
+import { palette } from "../../src/shared/Theme";
+import type { Network } from "../../src/shared/types/v1/network";
+import type { Scenario } from "../../src/shared/types/v1/scenario";
+import type { ScenarioState } from "../../src/shared/types/v1/scenario-state";
 
 // Four-line test network with distinct M1/M2 and M3/M4 branches and Metro
 // brand colours so line-group scoping and per-track closures are observable.

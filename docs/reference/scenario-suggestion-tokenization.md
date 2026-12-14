@@ -7,7 +7,7 @@ The same tokenizer is used for the description and for each scenario's text,
 so both sides are split the same way (MET-A-019, #354).
 
 The code is `createDanishTokenize` in
-`src/services/scenario-suggestion/danish-tokenize.ts`.
+`src/api/services/scenario-suggestion/danish-tokenize.ts`.
 
 ## Using it
 

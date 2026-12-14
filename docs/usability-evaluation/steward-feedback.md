@@ -258,7 +258,7 @@ Related feedback: SW-08, SW-33–38 and SW-49.
 
 ### Follow-up
 
-The suggestions selected for further work are documented in [sprint-follow-up.md](sprint-follow-up.md).
+The suggestions selected for further work are documented in [sprint follow-up](usability-follow-up.md).
 
 The larger remaining ideas have been grouped into candidate PBIs in [suggested-pbis.md](suggested-pbis.md).
 

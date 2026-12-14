@@ -23,10 +23,9 @@ pnpm-debug.log*
 # Expo (generated when Expo runs)
 .expo/
 
-# Coverage/build output if added later
-coverage/
+# Generated output
+/coverage/
 dist/
 build/
-
 
 docs/scenario-state/SeedDataScenario_*.json

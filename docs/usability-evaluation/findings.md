@@ -10,7 +10,7 @@ Participant requests and their sources are documented in [steward feedback](stew
 
 Observations from the individual tasks are documented in [raw observations](raw-observations.md).
 
-The changes selected for further work are documented in [sprint follow-up](sprint-follow-up.md). Larger suggestions that we do not expect to address this semester are collected in [suggested PBIs](suggested-pbis.md).
+The changes selected for further work are documented in [sprint follow-up](usability-follow-up.md). Larger suggestions that we do not expect to address this semester are collected in [suggested PBIs](suggested-pbis.md).
 
 The severity assessments below are provisional. We distinguish between functional defects, usability problems, reported concerns and suggestions for new functionality.
 
@@ -157,7 +157,7 @@ They should not automatically become sprint scope.
 
 After reviewing the usability feedback, we selected a number of improvements to register in the backlog.
 
-The issues are listed in [sprint-follow-up.md](sprint-follow-up.md), together with an explanation of why the changes were selected.
+The issues are listed in [sprint follow-up](usability-follow-up.md), together with an explanation of why the changes were selected.
 
 The remaining feedback has been grouped into larger candidate PBIs in [suggested-pbis.md](suggested-pbis.md) for future development and handover.
 

@@ -3,9 +3,9 @@ import { createServer, type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Server } from "socket.io";
 import { io as connect, type Socket } from "socket.io-client";
-import { app } from "../../src/app.js";
-import { attachSocketHandlers } from "../../src/realtime/socket-server.js";
-import type { SnapshotStorage } from "../../shared/offline/scenario-snapshot.js";
+import { app } from "../../src/api/app.js";
+import { attachSocketHandlers } from "../../src/api/realtime/socket-server.js";
+import type { SnapshotStorage } from "../../src/mobile/offline/scenario-snapshot.js";
 
 export type TestServerHandle = {
   baseUrl: string;

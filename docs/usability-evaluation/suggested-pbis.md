@@ -28,7 +28,7 @@ The following issues address parts of the usability feedback and should be taken
 | [#509](https://github.com/aau-cph-sw5/case-a-emergency-scenarios/issues/509) | Sort the operator's station chats, with staffed stations first. |
 | [#510](https://github.com/aau-cph-sw5/case-a-emergency-scenarios/issues/510) | Show existing station tasks while the steward is en route. |
 
-The reasoning behind the selected changes is described in [sprint-follow-up.md](sprint-follow-up.md).
+The reasoning behind the selected changes is described in [sprint follow-up](usability-follow-up.md).
 
 The registered issues should be checked for their current implementation status before starting the suggested PBIs below.
 

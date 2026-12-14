@@ -1,6 +1,6 @@
 # Scenario suggestion: confidence threshold
 
-What `src/services/scenario-suggestion/confidence.ts` does with the ranking
+What `src/api/services/scenario-suggestion/confidence.ts` does with the ranking
 from [scenario-suggestion.md](scenario-suggestion.md) (#355) before it reaches
 the operator (MET-A-019, #356). Why:
 [ADR 0014](../adr/0014-confidence-threshold-for-scenario-suggestions.md).
@@ -48,7 +48,7 @@ if it has none. The 0.15 is provisional until the evaluation (#421)
 measures it on real descriptions. It was chosen on an invented catalogue of one
 scenario per M1/M2 segment and track (42 scenarios), with
 `BM25Ranker(createDanishTokenize(stations))` and `includeUnknownTerms: true`.
-`tests/unit/confidence-calibration.test.mjs` repeats these decisions:
+`tests/unit/suggestions/confidence-calibration.test.mjs` repeats these decisions:
 
 | Description | Top score | Tied at top | With 0.15 |
 |---|---|---|---|
