@@ -5,11 +5,11 @@ the browser-based web client in `src/web/`. It can be packaged as an installable
 Android APK; during development, you can run it in two ways:
 
 1. **On your own phone with Expo Go**, by scanning a QR code. This does
-   **not** work on the university Wi-Fi.
+   **not** work on the university Wi-Fi. Instead share phone internet to the pc if testing while on the university.
 2. **On a virtual phone in Android Studio.** This works on any network,
    including the university Wi-Fi.
 
-Both need the server running.
+Both need the server running. `npm run dev:web`
 
 ## Connecting the mobile app to a hosted environment
 

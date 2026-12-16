@@ -34,35 +34,111 @@ This case now carries the semester's machine-intelligence work: `MET-A-019`, sce
 
 ## Getting it running
 
-> Replace this section in sprint 1. A new developer must be able to clone this repository
-> and get the system running by following this README alone. Test that by handing it to
-> somebody on another team and watching where they get stuck.
+Follow these steps in order on a new computer. Run every command from the
+repository root.
 
-Requires Node.js 20.19 or later and a running Docker Desktop.
+### 1. Install the tools
+
+- [Git](https://git-scm.com/downloads)
+- [Node.js](https://nodejs.org/) 20.19 or later. Check with `node --version`.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/). It runs the
+  local PostgreSQL database, so you don't install PostgreSQL yourself.
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/aau-cph-sw5/case-a-emergency-scenarios.git
+cd case-a-emergency-scenarios
+git switch dev
+```
+
+### 3. Run the setup
+
+Start Docker Desktop, wait until it is running, then run:
 
 ```bash
 npm run setup
+```
+
+This installs the dependencies, creates `.env` with a local JWT secret, starts
+the database, applies the migrations and creates the test users. It ends with
+`Setup complete`. A warning that the network and scenario seeds were skipped is
+expected the first time: the next step loads the data.
+
+### 4. Load scenarios
+
+Choose one:
+
+- **Demo data.** Loads three invented scenarios and needs no extra files. It
+  does not include the network or map positions.
+
+  ```bash
+  npm run seed:demo
+  ```
+
+- **Metro data.** Loads the network and the real scenarios. The files are
+  confidential and must stay outside the repository. Follow
+  [the seed loader guide](scripts/seeding/README.md) to download them and set
+  `NETWORK_SEED_FILE` and `SEED_SCENARIOS_DIR` in `.env`, then run
+  `npm run setup` again.
+
+### 5. Start the API and the web client
+
+```bash
 npm run dev:web
 ```
 
-`npm run setup` installs dependencies, creates `.env` and a local JWT secret,
-starts the local PostgreSQL database and applies the migrations. When
-`NETWORK_SEED_FILE` is configured in `.env`, it loads the network first and
-then loads scenarios if `SEED_SCENARIOS_DIR` is also configured. Without the
-network file, automatic network and scenario seeding is skipped; see [the seed
-loader guide](scripts/seeding/README.md). It is safe to re-run, for example after
-pulling new migrations. `npm run db:reset` deletes the local database and
-rebuilds it using the same seed order.
+Open `http://localhost:5173` and log in with one of the operator accounts. The
+setup created them; the usernames and passwords are in
+[COMMANDS.md](COMMANDS.md#seed-users).
 
-The browser-based web client opens at `http://localhost:5173`; the API and
-Socket.IO server run at `http://localhost:3000`. Use
-`http://localhost:3000/healthcheck` to confirm the API is running. Start the
-separate native Expo mobile app in a second terminal with `npm run mobile`.
-`npm run stub` continues to run the fixture-backed mock API on port 4010.
+The API and Socket.IO server run at `http://localhost:3000`. If the web client
+can't connect, check that `http://localhost:3000/healthcheck` responds.
 
-`npm run build` compiles the API to `build/api/` and builds the browser app to
-`build/web/`. `npm start` runs the compiled server, which serves the API,
-Socket.IO, and browser app from one port.
+### 6. Start the mobile app (optional)
+
+Keep step 5 running and start Expo in a second terminal:
+
+```bash
+npm run mobile
+```
+
+Install **Expo Go** on your phone and scan the QR code in the terminal. The phone
+and the computer must be on the same network. This does not work on the
+university Wi-Fi, so share your phone's internet with the computer there. Log in
+with one of the steward accounts in [COMMANDS.md](COMMANDS.md#seed-users).
+
+To use a virtual phone in Android Studio instead, follow
+[the Expo guide](docs/instructions/Developing-with-expo-guide.md).
+
+### Day to day
+
+| When | Run |
+| --- | --- |
+| You start working | Start Docker Desktop, then `npm run db:up` and `npm run dev:web` |
+| You have pulled changes | `npm run setup`. It is safe to re-run and skips finished work |
+| You want an empty database | `npm run db:reset`. It deletes all local data and rebuilds the database. Run `npm run seed:demo` again if you use the demo data |
+| You want to check your code | `npm run check` and `npm test` |
+
+### More commands and guides
+
+| Guide | What it covers |
+| --- | --- |
+| [COMMANDS.md](COMMANDS.md) | All commands, the test users, the stub API and the production build |
+| [Database guide](src/api/db/README.md) | Migrations and resetting the local database |
+| [Seed loader guide](scripts/seeding/README.md) | Loading the network and the scenarios |
+| [Expo guide](docs/instructions/Developing-with-expo-guide.md) | The mobile app on a phone or an emulator, and push notifications |
+| [Integration tests](tests/integration/README.md) | How the tests use their own database |
+
+### If something fails
+
+| Problem | What to do |
+| --- | --- |
+| `Docker is installed but not running` | Start Docker Desktop, wait until it is ready and run `npm run setup` again |
+| `The database did not start` | Port 5432 may be in use. Set `POSTGRES_PORT` in `.env` to a free port, use the same port in `DATABASE_URL` and run `npm run setup` again |
+| `password authentication failed for user "metro_app"` | Your database is older than that role. Run `npm run db:reset`, which deletes all local data |
+| The scenario list is empty | Load scenarios, as in step 4 |
+| Seeding fails | See [the seed loader guide](scripts/seeding/README.md#if-it-fails) |
 
 ## Hosted staging and production
 
