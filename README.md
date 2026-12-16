@@ -32,7 +32,7 @@ This case now carries the semester's machine-intelligence work: `MET-A-019`, sce
 
 **2 items are blocked** on an answer from Metro Service, down from five before Metro's August answers. They are not dead: read them, and bring the question to the next sprint review. Filter the issues by `status:blocked` to see them, and by `needs:metro` for everything that still carries a question for Metro.
 
-## Getting it running
+## Getting it running locally
 
 Follow these steps in order on a new computer. Run every command from the
 repository root.
@@ -67,20 +67,15 @@ expected the first time: the next step loads the data.
 
 ### 4. Load scenarios
 
-Choose one:
-
-- **Demo data.** Loads three invented scenarios and needs no extra files. It
-  does not include the network or map positions.
-
-  ```bash
-  npm run seed:demo
-  ```
-
 - **Metro data.** Loads the network and the real scenarios. The files are
-  confidential and must stay outside the repository. Follow
-  [the seed loader guide](scripts/seeding/README.md) to download them and set
-  `NETWORK_SEED_FILE` and `SEED_SCENARIOS_DIR` in `.env`, then run
-  `npm run setup` again.
+  confidential and must stay outside the repository. Ask your semester coordinator for the confidential files then point the `NETWORK_SEED_FILE` and `SEED_SCENARIOS_DIR` in `.env`, to the folder path you placed them in. Afterwards run:
+
+```bash
+`npm run seed scenario`
+`npm run seed:network`
+```
+  Look for help in
+  [the seed loader guide](scripts/seeding/README.md) if something is failing.
 
 ### 5. Start the API and the web client
 
@@ -95,7 +90,7 @@ setup created them; the usernames and passwords are in
 The API and Socket.IO server run at `http://localhost:3000`. If the web client
 can't connect, check that `http://localhost:3000/healthcheck` responds.
 
-### 6. Start the mobile app (optional)
+### 6. Start the mobile app
 
 Keep step 5 running and start Expo in a second terminal:
 
@@ -115,9 +110,8 @@ To use a virtual phone in Android Studio instead, follow
 
 | When | Run |
 | --- | --- |
-| You start working | Start Docker Desktop, then `npm run db:up` and `npm run dev:web` |
-| You have pulled changes | `npm run setup`. It is safe to re-run and skips finished work |
-| You want an empty database | `npm run db:reset`. It deletes all local data and rebuilds the database. Run `npm run seed:demo` again if you use the demo data |
+| You start working | Start Docker Desktop, then `npm run db:up`,  `npm run dev:web` and `npm run mobile` in a second terminal, then go to http://localhost:5173 and scan the QR code in the second terminal on your phone or open the phone simulation in android studio|
+| You want to reset the database | `npm run db:reset`. It deletes all local data and rebuilds the database|
 | You want to check your code | `npm run check` and `npm test` |
 
 ### More commands and guides
@@ -129,16 +123,6 @@ To use a virtual phone in Android Studio instead, follow
 | [Seed loader guide](scripts/seeding/README.md) | Loading the network and the scenarios |
 | [Expo guide](docs/instructions/Developing-with-expo-guide.md) | The mobile app on a phone or an emulator, and push notifications |
 | [Integration tests](tests/integration/README.md) | How the tests use their own database |
-
-### If something fails
-
-| Problem | What to do |
-| --- | --- |
-| `Docker is installed but not running` | Start Docker Desktop, wait until it is ready and run `npm run setup` again |
-| `The database did not start` | Port 5432 may be in use. Set `POSTGRES_PORT` in `.env` to a free port, use the same port in `DATABASE_URL` and run `npm run setup` again |
-| `password authentication failed for user "metro_app"` | Your database is older than that role. Run `npm run db:reset`, which deletes all local data |
-| The scenario list is empty | Load scenarios, as in step 4 |
-| Seeding fails | See [the seed loader guide](scripts/seeding/README.md#if-it-fails) |
 
 ## Hosted staging and production
 
@@ -172,11 +156,6 @@ API_URL=https://case-a-emergency-scenarios-staging.onrender.com
 
 Use the production service URL when making a production mobile build. Do not
 commit `.env`.
-
-## Local database
-
-The project has a local PostgreSQL database and Flyway Open Source migrations
-for development. See [the local database guide](src/api/db/README.md).
 
 ## Where to find the code
 
@@ -276,32 +255,8 @@ All pull requests must use the repository's PR template and complete the followi
 The automated description checker verifies that the required sections are completed, that Context contains an issue reference or `NO-PBI`, and that at least one change type is selected.
 
 ## AI assistants
-
-> Record here which assistants this team used and for what, per [the semester policy](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/11-ai-use.md). Two lines is enough.
+Claude Code and Codex were used as development aids to help us familiarise ourselves with unfamiliar parts of the codebase, draft code for features, troubleshoot, write tests and support our own review of code and documentation.
 
 ## Licence
 
 MIT, per Section 7 of the AAU and Metro Service collaboration framework.
-
-### Authentication
-
-```bash
-npm run setup # creates .env and a local JWT_SECRET when needed
-npm run seed:users
-npm run dev
-```
-
-```text
-POST /api/v1/auth/login
-body: username, password, client → token, role, lineGroup, expiresAt
-
-GET  /api/v1/me  (Authorization: Bearer <token>)
-
-POST /api/v1/auth/logout  (Authorization: Bearer <token>)
-```
-
-`client` is `mobile` for the steward app or `web` for the operator dashboard and the analyst dashboard.
-The server checks that the account's database role is allowed for that client
-before creating a session. The client value does not prove which device made the
-request; protected actions still check the account's role. Test accounts are created by `npm run seed:users`; see
-[COMMANDS.md](COMMANDS.md#seed-users) for the usernames and passwords.
