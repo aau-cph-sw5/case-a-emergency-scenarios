@@ -3,7 +3,7 @@
 What `src/api/services/scenario-suggestion/confidence.ts` does with the ranking
 from [scenario-suggestion.md](scenario-suggestion.md) (#355) before it reaches
 the operator (MET-A-019, #356). Why:
-[ADR 0014](../adr/0014-confidence-threshold-for-scenario-suggestions.md).
+[ADR 0027](../adr/0027-confidence-threshold-for-scenario-suggestions.md).
 
 ## What it returns
 
