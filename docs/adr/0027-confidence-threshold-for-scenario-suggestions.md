@@ -1,7 +1,8 @@
-# ADR 0014. Use the BM25 Score as Confidence and Suggest Above 0.15
+# ADR 0027. Use the BM25 Score as Confidence and Suggest Above 0.15
 
 **Status.** Proposed
 **Date.** 2026-11-18
+**Revised.** 2026-12-16: renumbered from 0014, which ADR 0014 (steward notifications through FCM) also uses. Pull request #430 merged that ADR into `dev` after this one, but most references to ADR 0014 in the code are to it.
 **Deciders.** Oskar Mortensen, Group 9
 **Related backlog items.** MET-A-019 (#19, #354, #355, #356, #421)
 

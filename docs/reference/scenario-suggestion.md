@@ -284,7 +284,7 @@ What it shows:
   for "Spor 2 er lukket". Higher, it starts to give the full list for right
   descriptions. 0.25 gives the full list for one more vague description, but
   loses a right suggestion. These are the descriptions 0.15 was chosen on, so
-  this confirms it on this set only (ADR 0014).
+  this confirms it on this set only (ADR 0027).
 - **Neither tells the kind of incident apart.** Both suggest a track scenario
   for "Elevatoren på Nørreport er i stykker", and both miss lowercase codes.
   BM25 also suggests one of 21 tied scenarios for "Spor 1".
