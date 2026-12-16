@@ -32,37 +32,97 @@ This case now carries the semester's machine-intelligence work: `MET-A-019`, sce
 
 **2 items are blocked** on an answer from Metro Service, down from five before Metro's August answers. They are not dead: read them, and bring the question to the next sprint review. Filter the issues by `status:blocked` to see them, and by `needs:metro` for everything that still carries a question for Metro.
 
-## Getting it running
+## Getting it running locally
 
-> Replace this section in sprint 1. A new developer must be able to clone this repository
-> and get the system running by following this README alone. Test that by handing it to
-> somebody on another team and watching where they get stuck.
+Follow these steps in order on a new computer. Run every command from the
+repository root.
 
-Requires Node.js 20.19 or later and a running Docker Desktop.
+### 1. Install the tools
+
+- [Git](https://git-scm.com/downloads)
+- [Node.js](https://nodejs.org/) 20.19 or later. Check with `node --version`.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/). It runs the
+  local PostgreSQL database, so you don't install PostgreSQL yourself.
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/aau-cph-sw5/case-a-emergency-scenarios.git
+cd case-a-emergency-scenarios
+git switch dev
+```
+
+### 3. Run the setup
+
+Start Docker Desktop, wait until it is running, then run:
 
 ```bash
 npm run setup
+```
+
+This installs the dependencies, creates `.env` with a local JWT secret, starts
+the database, applies the migrations and creates the test users. It ends with
+`Setup complete`. A warning that the network and scenario seeds were skipped is
+expected the first time: the next step loads the data.
+
+### 4. Load scenarios
+
+- **Metro data.** Loads the network and the real scenarios. The files are
+  confidential and must stay outside the repository. Ask your semester coordinator for the confidential files then point the `NETWORK_SEED_FILE` and `SEED_SCENARIOS_DIR` in `.env`, to the folder path you placed them in. Afterwards run:
+
+```bash
+`npm run seed scenario`
+`npm run seed:network`
+```
+  Look for help in
+  [the seed loader guide](scripts/seeding/README.md) if something is failing.
+
+### 5. Start the API and the web client
+
+```bash
 npm run dev:web
 ```
 
-`npm run setup` installs dependencies, creates `.env` and a local JWT secret,
-starts the local PostgreSQL database and applies the migrations. When
-`NETWORK_SEED_FILE` is configured in `.env`, it loads the network first and
-then loads scenarios if `SEED_SCENARIOS_DIR` is also configured. Without the
-network file, automatic network and scenario seeding is skipped; see [the seed
-loader guide](scripts/seeding/README.md). It is safe to re-run, for example after
-pulling new migrations. `npm run db:reset` deletes the local database and
-rebuilds it using the same seed order.
+Open `http://localhost:5173` and log in with one of the operator accounts. The
+setup created them; the usernames and passwords are in
+[COMMANDS.md](COMMANDS.md#seed-users).
 
-The browser-based web client opens at `http://localhost:5173`; the API and
-Socket.IO server run at `http://localhost:3000`. Use
-`http://localhost:3000/healthcheck` to confirm the API is running. Start the
-separate native Expo mobile app in a second terminal with `npm run mobile`.
-`npm run stub` continues to run the fixture-backed mock API on port 4010.
+The API and Socket.IO server run at `http://localhost:3000`. If the web client
+can't connect, check that `http://localhost:3000/healthcheck` responds.
 
-`npm run build` compiles the API to `build/api/` and builds the browser app to
-`build/web/`. `npm start` runs the compiled server, which serves the API,
-Socket.IO, and browser app from one port.
+### 6. Start the mobile app
+
+Keep step 5 running and start Expo in a second terminal:
+
+```bash
+npm run mobile
+```
+
+Install **Expo Go** on your phone and scan the QR code in the terminal. The phone
+and the computer must be on the same network. This does not work on the
+university Wi-Fi, so share your phone's internet with the computer there. Log in
+with one of the steward accounts in [COMMANDS.md](COMMANDS.md#seed-users).
+
+To use a virtual phone in Android Studio instead, follow
+[the Expo guide](docs/instructions/Developing-with-expo-guide.md).
+
+### Day to day
+
+| When | Run |
+| --- | --- |
+| You start working | Start Docker Desktop, then `npm run db:up`,  `npm run dev:web` and `npm run mobile` in a second terminal, then go to http://localhost:5173 and scan the QR code in the second terminal on your phone or open the phone simulation in android studio|
+| You want to reset the database | `npm run db:reset`. It deletes all local data and rebuilds the database|
+| You want to check your code | `npm run check` and `npm test` |
+
+### More commands and guides
+
+| Guide | What it covers |
+| --- | --- |
+| [COMMANDS.md](COMMANDS.md) | All commands, the test users, the stub API and the production build |
+| [Database guide](src/api/db/README.md) | Migrations and resetting the local database |
+| [Seed loader guide](scripts/seeding/README.md) | Loading the network and the scenarios |
+| [Expo guide](docs/instructions/Developing-with-expo-guide.md) | The mobile app on a phone or an emulator, and push notifications |
+| [Integration tests](tests/integration/README.md) | How the tests use their own database |
 
 ## Hosted staging and production
 
@@ -96,11 +156,6 @@ API_URL=https://case-a-emergency-scenarios-staging.onrender.com
 
 Use the production service URL when making a production mobile build. Do not
 commit `.env`.
-
-## Local database
-
-The project has a local PostgreSQL database and Flyway Open Source migrations
-for development. See [the local database guide](src/api/db/README.md).
 
 ## Where to find the code
 
@@ -200,32 +255,8 @@ All pull requests must use the repository's PR template and complete the followi
 The automated description checker verifies that the required sections are completed, that Context contains an issue reference or `NO-PBI`, and that at least one change type is selected.
 
 ## AI assistants
-
-> Record here which assistants this team used and for what, per [the semester policy](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/11-ai-use.md). Two lines is enough.
+Claude Code and Codex were used as development aids to help us familiarise ourselves with unfamiliar parts of the codebase, draft code for features, troubleshoot, write tests and support our own review of code and documentation.
 
 ## Licence
 
 MIT, per Section 7 of the AAU and Metro Service collaboration framework.
-
-### Authentication
-
-```bash
-npm run setup # creates .env and a local JWT_SECRET when needed
-npm run seed:users
-npm run dev
-```
-
-```text
-POST /api/v1/auth/login
-body: username, password, client → token, role, lineGroup, expiresAt
-
-GET  /api/v1/me  (Authorization: Bearer <token>)
-
-POST /api/v1/auth/logout  (Authorization: Bearer <token>)
-```
-
-`client` is `mobile` for the steward app or `web` for the operator dashboard and the analyst dashboard.
-The server checks that the account's database role is allowed for that client
-before creating a session. The client value does not prove which device made the
-request; protected actions still check the account's role. Test accounts are created by `npm run seed:users`; see
-[COMMANDS.md](COMMANDS.md#seed-users) for the usernames and passwords.
