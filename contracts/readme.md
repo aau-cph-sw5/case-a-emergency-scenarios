@@ -16,13 +16,22 @@ branches unless one of them is the default branch.
 ### Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
-### Start the MET-A-003 scenario-state stub:
+Use `npm ci` to install the exact dependency versions recorded in
+`package-lock.json`.
+
+### Start the fixture-backed stub API:
 
 ```bash
 npm run stub
+```
+
+The stub also has an OpenAPI mock:
+
+```bash
+npm run stub:prism
 ```
 
 ### The stub runs at:
@@ -35,9 +44,29 @@ http://localhost:4010
 npm run validate
 ```
 
-Checks every fixture in `fixtures/v1` against its schema in `contracts/v1` and exits with an error if one does not match.
+Checks the fixture set defined in `scripts/contracts/validate-fixtures.js`
+against its schemas in `contracts/v1` and exits with an error if one does not
+match.
 
 The stub also validates while running: a GET whose fixture does not match its schema returns 500 with the errors, and a POST with an invalid body returns 400.
+
+### Generate TypeScript types:
+
+```bash
+npm run generate:types
+```
+
+This generates one module for each JSON schema under
+`src/shared/types/v1/`. A shared API type must be changed in
+`contracts/v1/*.schema.json` and generated instead of hand-edited.
+
+### Change a contract:
+
+1. Edit the relevant JSON schema or `contracts/v1/openapi.yaml`.
+2. Update `info.version` in `openapi.yaml`.
+3. Add the matching change notes to `contracts/CHANGELOG.md`.
+4. Run `npm run generate:types`.
+5. Run `npm run validate`.
 
 ### Endpoints:
 

@@ -1,9 +1,10 @@
 # Local database migrations
 
 This folder contains versioned Flyway migrations for the application's
-transactional PostgreSQL database. It contains only schema definitions and
-synthetic/local development configuration; never commit Metro material or
-production credentials here.
+transactional PostgreSQL database. Migrations may change the schema and, where
+required for an upgrade, existing data. Keep synthetic/local development
+configuration separate; never commit Metro material or production credentials
+here.
 
 ## First run
 
@@ -36,11 +37,9 @@ Run `npm run db:validate` before committing a new migration. Stop the local
 database with `npm run db:down`; its Docker volume is retained, so your local
 schema history remains intact.
 
-If your local database already contains scenarios when applying the line-group
-migration, reset it with `npm run db:reset` and reseed it. V016 also requires a
-fresh or cleared database: it does not migrate existing operating plans or
-patterns. The reset deletes local database data. A reset is also needed if you
-applied an earlier version of a migration that has since changed.
+If you applied an earlier version of a migration that has since changed, reset
+the local database with `npm run db:reset` and reseed it. Never edit an applied
+migration; add a corrective migration instead.
 
 ## Commands
 
@@ -110,7 +109,7 @@ takes effect on a fresh volume, so run `npm run db:reset` after changing it.
 Create an immutable, versioned file in `src/api/db/migrations`:
 
 ```text
-V002__add_scenario_status.sql
+V033__add_scenario_status.sql
 ```
 
 Use one new migration for every schema change. Never edit or rename a

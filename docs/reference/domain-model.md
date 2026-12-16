@@ -21,6 +21,7 @@ class MetroNetwork:::entity {
  
 class MetroLine:::entity {
   name : String
+  lineGroup : LineGroup
 }
  
 class LineStop:::entity {
@@ -28,11 +29,12 @@ class LineStop:::entity {
 }
  
 class Station:::entity {
+  code : String
   name : String
 }
  
 class TrackSegment:::entity {
-  trackLabel : String
+  trackNumber : Int
 }
  
  
@@ -43,6 +45,7 @@ class TrackSegment:::entity {
 class Scenario:::entity {
   scenarioId : String
   name : String
+  lineGroup : LineGroup
 }
  
 class ScenarioVersion:::entity {
@@ -57,10 +60,12 @@ class OperatingPlan:::entity {
 class OperatingPattern:::entity {
   operationType : OperationType
   routeCode : String
-  track : String
+  trackNumber : Int
   maximumTrains : Int
+  headwaySeconds : Int
   did : String
   description : String
+  color : String
 }
  
 class OperationType:::enum {
@@ -77,6 +82,7 @@ class StationDeployment:::entity {
   status : DeploymentStatus
   reportedAt : DateTime
   arrivedAt : DateTime
+  staff : String
 }
  
 class StaffingWindow:::entity {
@@ -107,11 +113,13 @@ class PassengerInfoChannel:::enum {
 %% ============================================
  
 class ScenarioActivation:::entity {
-  activationId : String
+  activationId : Int
   startedAt : DateTime
   endedAt : DateTime
   status : ActivationStatus
   actor : String
+  sequence : Int
+  lineGroup : LineGroup
 }
  
 class ActivationStatus:::enum {
@@ -119,14 +127,22 @@ class ActivationStatus:::enum {
   CLOSED
 }
  
-class StaffMember:::entity {
-  name : String
-}
- 
 class DeploymentStatus:::enum {
   UNMANNED
   PENDING
   MANNED
+  TASK_DONE
+  CHECKED_OUT
+}
+
+class LineGroup:::enum {
+  M1_M2
+  M3_M4
+}
+
+class Crossover:::entity {
+  fromPosition : Decimal
+  toPosition : Decimal
 }
  
  
@@ -144,7 +160,6 @@ ScenarioActivation "0..*" --> "1" Scenario : uses
 Scenario "1" *-- "1..*" ScenarioVersion : versions
 Scenario "1" --> "0..1" ScenarioVersion : currentVersion
 ScenarioActivation "1" *-- "0..*" StationDeployment : deployments
-StationDeployment "0..*" --> "1" StaffMember : staff
 StationDeployment "0..*" --> "1" StationRequirement : fulfills
 
 %% ============================================
@@ -163,7 +178,9 @@ OperatingPlan "1" *-- "1..*" OperatingPattern : patterns
 MetroNetwork "1" *-- "1..*" MetroLine : contains
 MetroLine "1" *-- "2..*" LineStop : stops
 MetroLine "1..*" -- "1..*" TrackSegment : uses
-Scenario "1" -- "1..*" TrackSegment : covers
+Scenario "1" -- "0..*" TrackSegment : covers
+Scenario "1" -- "0..*" Crossover : covers
+Crossover "0..*" --> "2" TrackSegment : connects
 OperatingPattern "1" --> "1..*" LineStop : route
 LineStop "0..*" --> "1" Station : station
 TrackSegment "0..*" --> "2" Station : endpoints
@@ -205,18 +222,28 @@ Metro stakeholder presentation for Case A.
 |---|---|---|
 | `MetroNetwork` | The whole metro system; top-level container for all lines and scenarios. | FBS 1 VAN-FB-CCR (M1/M2), ATD - Alternativ TogDrift M3-M4 v2.1 (M3/M4) |
 | `MetroLine` | A single metro line (e.g. M1, M3) made up of an ordered list of stops. | FBS 1 VAN-FB-CCR (M1/M2), ATD - Alternativ TogDrift M3-M4 v2.1 (M3/M4) |
-| `Station` | A physical station, which can be shared by several lines. | FBS 1 VAN-FB-CCR-STW (M1/M2), ATD - Alternativ TogDrift M3-M4 v2.1 (M3/M4) |
+| `Station` | A physical station, identified by a short code and a display name. Stations can be shared by several lines. | FBS 1 VAN-FB-CCR-STW (M1/M2), ATD - Alternativ TogDrift M3-M4 v2.1 (M3/M4) |
 | `LineStop` | A station's position (`sequence`) on a specific line. | FBS 1 VAN-FB-CCR-STW (M1/M2), ATD - Alternativ TogDrift M3-M4 v2.1 (M3/M4) |
+
+Each scenario and activation belongs to exactly one `LineGroup`: `M1_M2` or
+`M3_M4`. The implementation keeps users, scenarios and activations separate by
+line group, and reports and scenario-state updates are not shared across
+line groups.
 
 ---
 ## Scenario
 
 Scenarios are version controlled with [ScenarioVersion](#scenarioversion).
+The [accepted versioning ADR](../adr/0020-version-scenarios-and-pin-activations.md)
+defines the implemented behavior: a scenario can have multiple versions, each
+activation captures the version it started with, and administrators can select
+a previous version as current.
 
 | Attribute | Meaning | Traceability |
 |---|---|---|
-| `ScenarioId : String` | Unique identifier for this particular Scenario. | Model decision. |
-| `Name : String` | Display name for the the scenario. | Model decision. |
+| `scenarioId : String` | Unique identifier for this particular Scenario. | Model decision. |
+| `name : String` | Display name for the scenario. | Model decision. |
+| `lineGroup : LineGroup` | The line group the scenario belongs to. | ADR 0019: separate data and access by line group. |
 
 The reason we separated the identifier and name is to avoid using the display name as the stable identifier for a scenario. 
 The ScenarioId remains unchanged even if the scenario is renamed, allowing references to the scenario to remain stable across versions.
@@ -246,17 +273,24 @@ The backlog states that activation writes an event to the incident log carrying 
 
 | Attribute | Meaning | Traceability |
 |---|---|---|
-| `activationId : String` | Unique identifier for this particular activation. | Model decision. |
+| `activationId : Int` | Positive database-generated identifier for this particular activation. | Implemented in the activation table and scenario-state contract. |
 | `startedAt : DateTime` | Timestamp for when the scenario was activated. | Supported by MET-A-007 activation-event timestamp. |
-| `endedAt : DateTime` | Timestamp for when the activation was closed. | Assumption / requires confirmation from a close/deactivation requirement. |
-| `status : ActivationStatus` | Whether the activation is currently active or closed. | Model decision based on lifecycle requirements. |
-| `actor : String` | Work ID of the operator who activated the scenario. | MET-A-007 states the actor is written to the incident log. |
+| `endedAt : DateTime` | Timestamp for when the activation was closed. | Implemented stand-down lifecycle. |
+| `status : ActivationStatus` | Whether the activation is currently active or closed. | Implemented activation lifecycle. |
+| `actor : String` | Username of the operator who activated the scenario. | MET-A-007 states the actor is written to the incident log. |
+| `sequence : Int` | Incident-log sequence associated with activation. | Implemented by the incident-event model. |
+| `lineGroup : LineGroup` | The line group in which the activation was started. | ADR 0019: separate data and access by line group. |
+
+The live scenario state also contains a `staffing` list that gives the effective
+required staffing per station for this activation. It starts from the summed
+`minimumStaffing` values in the scenario version and can be changed by an
+operator during the activation.
 
 ### Identifier note
 
 `scenarioId` should remain an attribute of `Scenario`, not the identifier of `ScenarioActivation`.
 
-An activation needs its own identifier because the same scenario may be activated multiple times.
+An activation needs its own integer identifier because the same scenario may be activated multiple times.
 
 For example:
 
@@ -265,10 +299,12 @@ Scenario:
 scenarioId = "VAN-FB"
 
 ScenarioActivation:
-activationId = "VAN-FB-2026-09-22-001"
+activationId = 42
 ```
 
-The exact format is an implementation decision. It could instead be a UUID or database-generated ID. The important part is that the `ScenarioActivation -> Scenario` relationship tells us which scenario was activated.
+The database-generated integer is the implementation format. The
+`ScenarioActivation -> Scenario` relationship also identifies which scenario
+was activated.
 
 ---
 
@@ -324,11 +360,10 @@ Represents a specific version/revision of an emergency scenario definition.
 
 ### Source status
 
-**Assumption based on the Metro stakeholder presentation.**
-
-The stakeholder discussion indicated problems when steward-facing material does not align with newly changed emergency plans, and also discussed being able to return to previous versions.
-
-This needs confirmation with the stakeholder before it is treated as a confirmed domain requirement.
+The versioning and pinning behavior is confirmed in
+[ADR 0020](../adr/0020-version-scenarios-and-pin-activations.md).
+It is implemented by `scenario_versions`, a `current_version_id` on
+`scenarios`, and `scenario_version_id` on activations.
 
 ### Attributes
 
@@ -383,9 +418,10 @@ Represents the live staffing state of one station during one specific `ScenarioA
  
 Shows station manning visually, including stations that are unmanned, pending, or manned.
 
-**M3/M4 — Assumption based on M1/M2 - Case A PowerPoint, slides 5–7**
+**M3/M4 — Assumption based on M1/M2 — Case A PowerPoint, slides 5–7**
 
-Since M1/M2 have to show live StationDeployment we assume M3/M4 have the same requirement.
+Live station deployment is confirmed for M1/M2. The same requirement for M3/M4
+is still to be confirmed with the stakeholder.
 
 
  
@@ -393,15 +429,15 @@ Since M1/M2 have to show live StationDeployment we assume M3/M4 have the same re
  
 | Attribute | Meaning | Traceability |
 |---|---|---|
-| `status : DeploymentStatus` | Current station staffing state. | Based on the live manning state shown in Case A. |
-| `reportedAt : DateTime` | Time at which a steward reports/checks in for the deployment. | Assumption from the proposed digital workflow. |
-| `arrivedAt : DateTime` | Time at which a steward arrives and the station becomes manned. | Assumption from the proposed digital workflow. |
+| `status : DeploymentStatus` | Current station staffing state. | Based on the implemented steward flow and live manning state. |
+| `reportedAt : DateTime` | Time at which a steward reports/checks in for the deployment. | Recorded from accepted position reports. |
+| `arrivedAt : DateTime` | Time at which a steward arrives and the station becomes manned. | Recorded from accepted position reports. |
+| `staff : String` | User ID of the steward associated with the deployment, or null. | Implemented from accepted position reports. |
  
 ### Relationships
  
 ```text
 StationDeployment --> StationRequirement : fulfills
-StationDeployment --> StaffMember : staff
 ```
  
 `fulfills` links each live deployment record back to the predefined requirement it is satisfying, so `minimumStaffing`, `StaffingWindow`, and `Action` data can still be looked up from a deployment without duplicating them per activation.
@@ -413,9 +449,17 @@ StationDeployment --> StaffMember : staff
 UNMANNED
 PENDING
 MANNED
+TASK_DONE
+CHECKED_OUT
 ```
 
-These values represent the live staffing state shown in the proposed workflow.
+These values represent the implemented steward flow in
+[ADR 0015](../adr/0015-steward-flow-as-position-report-events.md):
+
+- `PENDING` means the steward is on the way.
+- `MANNED` means the steward has arrived.
+- `TASK_DONE` means the steward has completed the station task.
+- `CHECKED_OUT` means the steward has left the station.
 
 ---
 
@@ -437,7 +481,8 @@ Fre:     7-9 og 13-19
 ```
 **M3/M4 — Assumption based on M1/M2 — FBS 1 VAN-FB-CCR-STW**
 
-Since M1/M2 have a Staffingwindow we assume M3/M4 have the same requirement
+Staffing windows are confirmed for M1/M2. Whether M3/M4 uses the same
+requirement is still to be confirmed with the stakeholder.
 
 ### Attributes
 
@@ -451,27 +496,12 @@ A station can have multiple `StaffingWindow` entries because a single day patter
 
 ---
 
-## StaffMember
+## Staff identity
 
-### Purpose
-
-Identifies the steward currently assigned to a station.
-
-### Source status
-
-M1/M2 and M3/M4 - **Assumption based on the Metro stakeholder presentation.**
-
-The stakeholder briefly mentioned that it would be useful to know which steward is manning a station so that the person can be contacted.
-
-This should be confirmed with the stakeholder.
-
-### Attributes
-
-| Attribute | Meaning |
-|---|---|
-| `name : String` | Name of the steward. |
-
-A future version may require a work ID or another contact identifier instead of, or in addition to, the name.
+The current model does not require a separate `StaffMember` entity. The live
+deployment stores the steward's numeric user ID directly as `staff`, represented
+as text in the API contract. Additional user details are available through the
+user API.
 
 ---
 
@@ -541,10 +571,12 @@ For example, one pattern may describe a pendulum operation between two points wh
 |---|---|---|
 | `operationType : OperationType` | Type of service, e.g. pendulum. | Pendulum operation is explicitly present in the VAN-FB material (M1/M2) and the ATD - Alternativ TogDrift M3-M4 v2.1 PowerPoint (M3/M4). |
 | `routeCode : String` | Route/section, e.g. `VAN-FB` (M1/M2) or `STK-OSO` (M3/M4). | Derived from the operating-plan material. |
-| `track : String` | Track used by the operating pattern. | Present in the operational material. |
+| `trackNumber : Int` | Physical track used by the operating pattern: `1`, `2`, or `12` for a roundtrip using both tracks. | Present in the operational and network material. |
 | `maximumTrains : Int` | Maximum number of trains for the pattern. | Present in the operational material; exact interpretation should be confirmed where the source gives a range. |
+| `headwaySeconds : Int` | Seconds between trains. | Present in M1/M2 operating plans; absent from M3/M4 and editor-created patterns in the current contract. |
 | `did : String` | Destination ID used for the train operation. | Present in the CCR operating material (M1/M2) and the ATD - Alternativ TogDrift M3-M4 v2.1 PowerPoint (M3/M4). |
 | `description : String` | Additional explanation of the operating pattern. | Model field; optional unless required by the source. |
+| `color : String` | Hex color used to display the pattern on maps. | Added for the digital operating-plan editor and visualization. |
 
 ### OperationType
 
@@ -555,7 +587,8 @@ ROUNDTRIP
 
 `PENDULUM` is supported by the VAN-FB fallback material (M1/M2) and the ATD - Alternativ TogDrift M3-M4 v2.1 PowerPoint/fallback material (M3/M4).
 
-`ROUNDTRIP` should remain marked for confirmation unless a specific M1/M2 or M3/M4 source explicitly uses that term.
+`ROUNDTRIP` is implemented as an operation type and means a pattern that uses
+both tracks (track number `12` in the current contract).
 
 ---
 
@@ -579,7 +612,9 @@ A scenario can cover one or more track segments.
 
 | Attribute | Meaning |
 |---|---|
-| `trackLabel : String` | Identifier/label for the physical track. |
+| `trackNumber : Int` | Track number: `1` or `2`. |
+| `stationA : Station` | First endpoint station. |
+| `stationB : Station` | Second endpoint station. |
 
 The two stations at either end of the track are represented through a single relationship with multiplicity 2:
 
@@ -587,16 +622,29 @@ The two stations at either end of the track are represented through a single rel
 TrackSegment "0..*" --> "2" Station : endpoints
 ```
 
+## Crossover
+
+### Purpose
+
+Represents a connection between two track segments, used in the metro network
+where a train can move between tracks.
+
+The system also stores scenario coverage for crossovers:
+
+```text
+Scenario "1" -- "0..*" Crossover : covers
+Crossover "0..*" --> "2" TrackSegment : connects
+```
+
 ---
 
 # Open questions for stakeholder
 
-1. **ScenarioVersion:** Whether scenario versioning and rollback is a required system feature, and what exactly constitutes a new `ScenarioVersion`.
-2. **ScenarioActivation:** Whether there is a requirement for closing/deactivating a scenario, which would make `endedAt` and the `CLOSED` status necessary.
-3. **StationDeployment (M3/M4):** Whether M3/M4 has the same need as M1/M2 to show live station manning (unmanned, pending, manned).
-4. **StationDeployment:** Whether `reportedAt` (steward reports/checks in) and `arrivedAt` (steward arrives, station becomes manned) are the right points in time to record in the digital workflow.
-5. **StaffingWindow (M3/M4):** Whether M3/M4 stations also have staffing windows where they only need to be manned in certain periods, as in M1/M2.
-6. **StaffMember:** Whether it is required to see which steward is manning a station, and whether stewards should be identified by name, work ID or another contact identifier.
-7. **Action (M3/M4):** Is there more material with steward instructions/tasks for M3/M4 than what is in the ATD PowerPoint?
-8. **OperatingPattern:** How `maximumTrains` should be interpreted where the source gives a range for the number of trains.
-9. **OperationType:** Whether `ROUNDTRIP` is a term Metro actually uses in M1/M2 or M3/M4, or whether it should be removed or renamed.
+1. **StationDeployment (M3/M4):** Confirm whether M3/M4 uses the complete
+   steward flow with `PENDING`, `MANNED`, `TASK_DONE`, and `CHECKED_OUT`.
+2. **StaffingWindow (M3/M4):** Confirm whether M3/M4 stations also have
+   staffing windows where they only need to be manned in certain periods.
+3. **Action (M3/M4):** Confirm whether source material beyond the ATD
+   PowerPoint contains steward instructions/tasks for M3/M4.
+4. **OperatingPattern:** Confirm how `maximumTrains` should be interpreted
+   where the source gives a range for the number of trains.
