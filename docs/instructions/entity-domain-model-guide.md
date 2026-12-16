@@ -240,7 +240,7 @@ Dependencies should be uncommon in the conceptual entity model.
 
 Do not use this notation for project scheduling dependencies.
 
-Cross-group project dependencies belong in the Integration Blooming Diagram.
+Cross-group project dependencies belong in the [Integration Evolving Model](integration-evolving-guide.md).
 
 ## Focused views
 

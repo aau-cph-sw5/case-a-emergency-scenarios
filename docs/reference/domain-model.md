@@ -6,12 +6,11 @@ This document contains the conceptual Mermaid Entity and Domain Model for Case A
 
 This model describes the domain concepts across the permanent metro network, versioned scenario definitions, user accounts and sessions, live scenario activations, derived steward deployments, station chat, operator announcements, and audit logs.
 
-It does not model controllers, middleware, HTTP endpoints, Socket.IO rooms, UI components, or SQL implementation details such as surrogate integer IDs and foreign key indexes. The relational database schema lives in [docs/diagrams/scenario-ER-diagram/metro_scenario_ER_diagram_documented.md](../diagrams/scenario-ER-diagram/metro_scenario_ER_diagram_documented.md).
+It does not model controllers, middleware, HTTP endpoints, Socket.IO rooms, UI components, or SQL implementation details such as surrogate integer IDs and foreign key indexes. The relational database schema lives in [docs/reference/database-er-model.md](database-er-model.md).
 
 ## Entity model
 
 ```mermaid
-%%{init: {"nodeSpacing": 70, "rankSpacing": 80, "flowchart": {"curve": "linear", "nodeSpacing": 70, "rankSpacing": 80}}}%%
 classDiagram
 direction TB
 
@@ -264,8 +263,8 @@ class AdminAction:::enum {
 %% PERMANENT NETWORK RELATIONSHIPS
 %% ============================================
 
-Station "1" *-- "0..1" MapPosition : schematicPosition
-Crossover "1" *-- "0..1" MapPosition : schematicPosition
+Station "0..1" *-- "0..1" MapPosition : schematicPosition
+Crossover "0..1" *-- "0..1" MapPosition : schematicPosition
 TrackSegment "0..*" --> "2" Station : endpoints
 Crossover "0..*" --> "2" TrackSegment : connectsTracks
 
@@ -278,10 +277,10 @@ Scenario "1" --> "0..1" ScenarioVersion : currentVersion
 Scenario "0..*" -- "0..*" TrackSegment : coversSegment
 Scenario "0..*" -- "0..*" Crossover : coversCrossover
 
-ScenarioVersion "1" *-- "0..*" OperatingPattern : patterns
-ScenarioVersion "1" *-- "1..*" StationRequirement : stationRequirements
+ScenarioVersion "0..1" *-- "0..*" OperatingPattern : patterns
+ScenarioVersion "1" *-- "0..*" StationRequirement : stationRequirements
 ScenarioVersion "1" *-- "0..*" PassengerInformation : passengerInformation
-OperatingPattern "1" *-- "1..*" LineStop : route
+OperatingPattern "1" *-- "2..*" LineStop : route
 LineStop "0..*" --> "1" Station : station
 StationRequirement "0..*" --> "1" Station : station
 StationRequirement "1" *-- "0..*" StaffingWindow : activeDuring
@@ -296,9 +295,10 @@ IncidentActivation "0..*" --> "1" User : activatedBy
 IncidentActivation "0..*" --> "1" Scenario : activates
 IncidentActivation "0..*" --> "1" ScenarioVersion : pinnedVersion
 IncidentActivation "1" *-- "0..*" PositionReport : positionReports
+PositionReport "0..*" --> "1" User : reportedBy
 IncidentActivation "1" *-- "0..*" StationMessage : stationChat
 IncidentActivation "1" *-- "0..*" StationDeployment : derivedDeployments
-StationDeployment "0..*" --> "1" StationRequirement : fulfills
+StationDeployment "0..*" --> "1" Station : fulfills
 IncidentEvent "0..*" --> "0..1" IncidentActivation : logsFor
 Announcement "0..*" --> "1" User : sentBy
 AdministrationLog "0..*" --> "1" User : performedBy
@@ -325,7 +325,7 @@ classDef enum fill:#E8E8E8,stroke:#777777,color:#333333
 | Entity | Meaning | Source and modelling notes |
 | --- | --- | --- |
 | `Station` | A physical metro station identified by a unique code such as `VAN` and a required display name. | Shared across all scenarios, normal lines, track segments, and station requirements. |
-| `MapPosition` | Schematic `x` and `y` coordinates used to render stations and crossovers on the shared metro map. | Schematic coordinates rather than geographic latitude and longitude, added in `V019`. |
+| `MapPosition` | Schematic `x` and `y` coordinates used to render stations and crossovers on the shared metro map. | Schematic coordinates rather than geographic latitude and longitude, added in `V019`. Each `MapPosition` belongs to either one `Station` or one `Crossover`, never both. |
 | `TrackSegment` | One physical rail stretch on track 1 or 2 between two distinct neighbouring stations. | Closing track 1 on a segment leaves track 2 available for pendulum or shuttle patterns. |
 | `Crossover` | A physical switch connecting two track segments on different track numbers at fractional positions from `0` to `1`. | Added with ADR 0012 and migration `V017` so scenarios can model unavailable switches as well as segments. |
 
@@ -337,7 +337,7 @@ classDef enum fill:#E8E8E8,stroke:#777777,color:#333333
 
 ### OperatingPattern and LineStop
 
-There is no separate `OperatingPlan` entity in the implemented model. Migration `V016` attached `OperatingPattern` directly to `ScenarioVersion`, and migration `V018` extended `OperatingPattern` to also represent normal service on `M1`, `M2`, `M3`, or `M4` through `normalLine`. Each pattern belongs either to a `ScenarioVersion` or to a `NormalLine`, never both, per ADR 0012.
+The implemented model has no separate `OperatingPlan` entity. Migration `V016` attached `OperatingPattern` directly to `ScenarioVersion`, and migration `V018` extended `OperatingPattern` to represent normal service on `M1`, `M2`, `M3`, or `M4` through `normalLine`. Each pattern belongs either to a `ScenarioVersion` or to a `NormalLine`, never both, per ADR 0012.
 
 | Attribute | Meaning | Traceability |
 | --- | --- | --- |
@@ -362,17 +362,17 @@ There is no separate `OperatingPlan` entity in the implemented model. Migration 
 
 ### User and AuthSession
 
-`User` models an authenticated account with `username`, `role` of `STEWARD`, `OPERATOR`, `ADMIN`, or `ANALYST`, `lineGroup` of `M1_M2` or `M3_M4`, `isDisabled`, and optional soft-delete `deletedAt`. Access to scenarios, activations, announcements, and chat is isolated by `lineGroup` per ADR 0019.
+`User` models an authenticated account with `username`, `role` of `STEWARD`, `OPERATOR`, `ADMIN`, or `ANALYST`, `lineGroup` of `M1_M2` or `M3_M4`, `isDisabled`, and optional soft-delete `deletedAt`. The API isolates access to scenarios, activations, announcements, and chat by `lineGroup` per ADR 0019.
 
 `AuthSession` models a revocable 30-day JWT session identified by `jti` per ADR 0009. Each `User` has at most one active session. Signing in again replaces the previous session and clears its `pushToken`. When a mobile build registers with Firebase Cloud Messaging per ADR 0014, `pushToken` lives on `AuthSession`.
 
 ### IncidentActivation, PositionReport, and StationDeployment
 
-`IncidentActivation` models one live or closed execution of a pinned `ScenarioVersion`. It records `activatedAt`, optional `deactivatedAt`, derived `status` of `ACTIVE` or `CLOSED`, `lineGroup`, and `activatedBy`. At most one activation can be `ACTIVE` per `LineGroup` at a time.
+`IncidentActivation` models one live or closed execution of a pinned `ScenarioVersion`. It includes `activationId` because the shared API contracts expose it as the public activation identifier. It also records `activatedAt`, optional `deactivatedAt`, derived `status` of `ACTIVE` or `CLOSED`, `lineGroup`, and `activatedBy`. At most one activation can be `ACTIVE` per `LineGroup` at a time.
 
-`PositionReport` models an immutable steward status event of `EN_ROUTE`, `ARRIVED`, `CANCELLED`, or `CHECKED_OUT`, plus `taskDone`, sent with a `clientReportId` UUID for idempotent offline replay per ADR 0013 and ADR 0015. Stewards are identified by account ID without GPS tracking per ADR 0025.
+`PositionReport` models an immutable steward status event of `EN_ROUTE`, `ARRIVED`, `CANCELLED`, or `CHECKED_OUT`, plus `taskDone`, sent with a `clientReportId` UUID for idempotent offline replay per ADR 0013 and ADR 0015. `reportedBy` links the report to the acting `User`, stored in PostgreSQL in the soft text column `staff` without GPS tracking per ADR 0025.
 
-`StationDeployment` is a **derived** runtime concept rather than a database table. The server computes the current staffing slots of `UNMANNED`, `PENDING`, `MANNED`, `TASK_DONE`, or `CHECKED_OUT` by replaying ordered `PositionReport` entries for an `IncidentActivation` against the pinned version's `StationRequirement` counts and any live `STAFFING_CHANGED` overrides stored in `IncidentEvent`.
+`StationDeployment` is a **derived** runtime concept rather than a database table. The server seeds one `UNMANNED` slot per `StationRequirement` row, replays ordered `PositionReport` entries onto those slots, and pushes extra slots when needed. Each deployment's `fulfills` field identifies the target `Station` code rather than a specific requirement row. The server computes live station capacity in `staffing.required` from summed `StationRequirement.minimumStaffing` values and any later `STAFFING_CHANGED` overrides in `IncidentEvent`.
 
 ### StationMessage and Announcement
 
@@ -381,8 +381,22 @@ There is no separate `OperatingPlan` entity in the implemented model. Migration 
 
 ### IncidentEvent and AdministrationLog
 
-- `IncidentEvent` is the append-only operational audit log covering `SCENARIO_ACTIVATED`, `SCENARIO_STOOD_DOWN`, `POSITION_REPORTED`, `STAFFING_CHANGED`, station message events, and related state changes. The backend writes each event inside the same transaction as the state change per ADR 0022. Each row records a monotonic `sequence`, `actorType` of `USER` or `SYSTEM`, subject, `payload`, `serverTime`, and optional `clientTime`.
+- `IncidentEvent` is the append-only operational audit log covering `SCENARIO_ACTIVATED`, `SCENARIO_STOOD_DOWN`, `POSITION_REPORTED`, `STAFFING_CHANGED`, `STATION_MESSAGE_WRITTEN`, and `ANNOUNCEMENT_SENT`. The backend writes each event inside the same transaction as the state change per ADR 0022. Each row records a monotonic `sequence`, `actorType` of `USER` or `SYSTEM`, subject, `payload`, `serverTime`, and optional `clientTime`.
 - `AdministrationLog` is the append-only administrative audit log recording account and scenario management `AdminAction` entries, the acting admin through `performedBy`, `targetId`, and `occurredAt`.
+
+### Traceability overview
+
+| Concept | M1 and M2 source | M3 and M4 source | Status |
+|---|---|---|---|
+| `Station`, `TrackSegment` | FBS 1 VAN-FB-CCR, Case A PowerPoint | ATD M3-M4 v2.1 | Source-supported |
+| `Crossover`, `MapPosition` | Network geometry and ADR 0012 | Network geometry and ADR 0012 | Model decision |
+| `Scenario`, `ScenarioVersion` | FBS 1 VAN-FB-CCR, ADR 0020 | ATD M3-M4 v2.1, ADR 0020 | Source-supported and model decision |
+| `OperatingPattern`, `LineStop` | FBS 1 VAN-FB-CCR, includes `headwaySeconds` | ATD M3-M4 v2.1, `headwaySeconds` optional | Source-supported, line difference preserved |
+| `StationRequirement`, `Action` | FBS 1 VAN-FB-CCR-STW | ATD M3-M4 v2.1 | Source-supported |
+| `StaffingWindow` | FBS 1 VAN-FB-CCR-STW | Not present in current ATD slides | M1/M2 source-supported, M3/M4 needs confirmation |
+| `PassengerInformation` | FBS 1 VAN-FB-CCR | Not present in current ATD slides | M1/M2 source-supported, M3/M4 optional |
+| `IncidentActivation`, `PositionReport`, `StationDeployment` | Case A PowerPoint, ADR 0013, ADR 0015 | Shared live model, ADR 0019 | Source-supported and model decision |
+| `User`, `AuthSession`, `StationMessage`, `Announcement`, `IncidentEvent`, `AdministrationLog` | Backlog `MET-A-023` to `MET-A-032`, ADRs | Backlog `MET-A-023` to `MET-A-032`, ADRs | System requirement |
 
 ## Open questions
 

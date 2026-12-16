@@ -1,8 +1,8 @@
 # Database ER model
 
-This document contains the Mermaid Crow's Foot entity-relationship diagram for the full Case A PostgreSQL schema across Flyway migrations `V001` through `V032` in [src/api/db/migrations/](../../../src/api/db/migrations/).
+This document contains the Mermaid Crow's Foot entity-relationship diagram for the full Case A PostgreSQL schema across Flyway migrations `V001` through `V032` in [src/api/db/migrations/](../../src/api/db/migrations/).
 
-The conceptual domain model lives in [docs/reference/domain-model.md](../../reference/domain-model.md). This document covers what the relational representation adds: primary keys, foreign keys, uniqueness constraints, check constraints, triggers, and runtime role boundaries for `metro_app`.
+The conceptual domain model lives in [docs/reference/domain-model.md](domain-model.md). This document covers what the relational representation adds: primary keys, foreign keys, uniqueness constraints, check constraints, triggers, and runtime role boundaries for `metro_app`.
 
 Two terms recur below. A **track** is one of the two parallel rails of a line, numbered 1 or 2. A **track segment** is the physical stretch of one track between two neighbouring stations.
 
@@ -143,7 +143,7 @@ erDiagram
         int id PK
         text username UK "unique on lower(username)"
         text password_hash
-        text role "STEWARD, OPERATOR, ADMIN, or ANALYST"
+        text role "app-validated, no CHECK"
         text line_group "M1_M2 or M3_M4"
         timestamptz created_at
         timestamptz deleted_at "nullable soft delete"
@@ -246,7 +246,7 @@ erDiagram
     scenario_versions |o--o{ operating_patterns : "scenario patterns"
     operating_patterns ||--|{ line_stops : "route stops"
     stations ||--o{ line_stops : "stopped at"
-    scenario_versions ||--|{ station_requirements : "requires"
+    scenario_versions ||--o{ station_requirements : "requires"
     stations ||--o{ station_requirements : "required at"
     station_requirements ||--o{ staffing_windows : "active during"
     station_requirements ||--o{ actions : "actions"
@@ -274,7 +274,7 @@ The ER model adds database identifiers and references that do not appear in the 
 - `FK` marks a foreign key connecting rows between tables.
 - `UK` marks a unique constraint or unique index.
 
-`scenarios.scenario_id` is a text primary key so scenario references survive display-name edits. `position_reports` and `incident_events` use generated UUID primary keys, while `incident_events.sequence` supplies a monotonically increasing identity order. `station_map_positions`, `crossover_map_positions`, and `auth_sessions` reuse their parent foreign key as the primary key to enforce a one-to-one limit. The remaining tables use generated integer `id` primary keys.
+`scenarios.scenario_id` is a text primary key so scenario references survive display-name edits. `position_reports` and `incident_events` use generated UUID primary keys, while `incident_events.sequence` supplies a monotonically increasing identity order. `station_map_positions`, `crossover_map_positions`, and `auth_sessions` reuse their parent foreign key as the primary key to enforce a one-to-one limit. `scenario_covers` has no primary key since `V017` dropped `scenario_covers_pkey`; two partial unique indexes enforce uniqueness instead. The remaining tables use generated integer `id` primary keys.
 
 ### Versioning and soft deletion
 
@@ -326,7 +326,7 @@ Stations, track segments, crossovers, and schematic coordinates describe the per
 
 - `stations.code` is unique and `stations.name` is required since `V002`.
 - `track_segments` enforces `CHECK (station_a_id <> station_b_id)` and a unique index on `(track_number, LEAST(station_a_id, station_b_id), GREATEST(station_a_id, station_b_id))` so reversing endpoints cannot create a duplicate segment.
-- `crossovers` enforces `from_track_segment_id <> to_track_segment_id`, positions in `[0, 1]`, and a unique index across undirected endpoint pairs. Two triggers in `V017`, `crossovers_validate_tracks` and `track_segments_validate_crossovers`, reject crossovers connecting two segments with the same track number and prevent segment edits that would invalidate an existing crossover.
+- `crossovers` enforces `from_track_segment_id <> to_track_segment_id`, positions in `[0, 1]`, and a unique index `crossovers_connection_unique` across undirected endpoint pairs together with their normalized positions, which allows multiple crossovers at distinct positions between the same two segments. Two triggers in `V017`, `crossovers_validate_tracks` and `track_segments_validate_crossovers`, reject crossovers connecting two segments with the same track number and prevent segment edits that would invalidate an existing crossover.
 - `scenario_covers` belongs to `scenarios`, not to a version. A check constraint `scenario_covers_one_element_check` enforces that each row references either `track_segment_id` or `crossover_id`, never both and never neither, backed by separate partial unique indexes.
 
 ### Operating patterns and normal service
@@ -350,14 +350,14 @@ Migration `V018` added `operating_patterns.normal_line` for permanent normal ser
 
 ### Users, sessions, and push tokens
 
-`users` enforces case-insensitive username uniqueness through a unique index on `lower(username)` and restricts `line_group` to `M1_M2` or `M3_M4`.
+`users` enforces case-insensitive username uniqueness through a unique index on `lower(username)` and restricts `line_group` to `M1_M2` or `M3_M4`. `users.role` has no database `CHECK` constraint; the application validates it against `ROLES` in [src/shared/auth/roles.ts](../../src/shared/auth/roles.ts).
 
 `auth_sessions` uses `user_id` as its primary key so each account has at most one active session. Logging in again replaces the row and its `jti`. `push_token` in `V026` stores the steward device's Firebase Cloud Messaging token on the active session so logout or re-login stops pushes to the previous phone.
 
 ### Live activations, position reports, and messaging
 
 - `incident_activations` enforces at most one open scenario per line group via the partial unique index `one_active_incident_per_group` on `(line_group) WHERE deactivated_at IS NULL`. Composite foreign keys guarantee that the pinned version belongs to the scenario and that the scenario belongs to the activation's line group.
-- `position_reports` stores immutable steward status events with `event` in `EN_ROUTE`, `ARRIVED`, `CANCELLED`, or `CHECKED_OUT` and boolean `task_done`. `client_report_id` and `client_request_hash` in `V013` must either both be null or both be set, supporting idempotent replay of queued offline reports. Current station deployments are derived by replaying `position_reports` rather than stored in a separate table.
+- `position_reports` stores immutable steward status events with `event` in `EN_ROUTE`, `ARRIVED`, `CANCELLED`, or `CHECKED_OUT` and boolean `task_done`. Both `client_report_id` and `client_request_hash` in `V013` must either be null or set, so the server replays queued offline reports idempotently. The API derives current station deployments by replaying `position_reports` instead of storing them in a separate table.
 - `station_messages` in `V020` stores anonymous station chat tied to an activation, with `sender` limited to `STATION` or `CONTROL_ROOM` and `client_message_id` unique for offline FIFO retries.
 - `announcements` in `V030` stores one-way operator broadcasts per `line_group` with `sender_id` referencing `users` and `client_message_id` unique. Announcements are independent of `incident_activations` so history remains visible outside an active scenario.
 
@@ -365,8 +365,8 @@ Migration `V018` added `operating_patterns.normal_line` for permanent normal ser
 
 The runtime application connects as the restricted PostgreSQL role `metro_app` introduced in `V008`, whereas Flyway migrations and seed scripts connect as the owner role `metro`.
 
-- `incident_events` is protected by both `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers in `V007` that raise SQLSTATE `23001`, and by revoked write privileges for `metro_app`. Live staffing overrides are stored as `STAFFING_CHANGED` events here so each override and its audit record commit as one write.
+- Triggers in `V007` reject `UPDATE`, `DELETE`, and `TRUNCATE` on `incident_events` with SQLSTATE `23001`, and `V008` revokes those write privileges from `metro_app`. Live staffing overrides write `STAFFING_CHANGED` events here so each override and its audit record commit together.
 - `administration_logs` in `V031` and `V032` records account and scenario administration actions, namely `ACCOUNT_CREATED`, `ACCOUNT_UPDATED`, `ACCOUNT_DELETED`, `SCENARIO_CREATED`, `SCENARIO_UPDATED`, `SCENARIO_DELETED`, and `SCENARIO_RESTORED`, with `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `metro_app`.
 - `station_messages` and `announcements` revoke `UPDATE`, `DELETE`, and `TRUNCATE` from `metro_app`.
 - `incident_activations` revokes `DELETE` and `TRUNCATE` from `metro_app`.
-- `stations` and `track_segments` grant only `SELECT` to `metro_app`. `scenarios` grants `SELECT`, `INSERT`, and column-level `UPDATE` on `current_version_id`, `deleted_at`, and `name`. The full privilege matrix is enforced by [tests/integration/auth/app-role-privileges.test.ts](../../../tests/integration/auth/app-role-privileges.test.ts).
+- `stations` and `track_segments` grant only `SELECT` to `metro_app`. `scenarios` grants `SELECT`, `INSERT`, and column-level `UPDATE` on `current_version_id`, `deleted_at`, and `name`. [tests/integration/auth/app-role-privileges.test.ts](../../tests/integration/auth/app-role-privileges.test.ts) tests the full privilege matrix.
