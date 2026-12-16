@@ -4,7 +4,9 @@ _Nød-scenarier_ · 5th Semester, BSc Software Engineering, AAU Copenhagen · Au
 
 A shared situational-awareness tool that lets the control room select the active emergency or alternative-operation scenario and gives both the control room and the stewards a live graphical overview, replacing a document that is hard to navigate under pressure and reducing radio traffic.
 
-> **New here?** Read the [documentation hub](https://github.com/aau-cph-sw5/semester-docs) first,
+> **New here?**
+> If you are inheriting this project, start with the [handover note](HANDOVER.md) for an overview of the current state of the product, known limitations and recommended next steps. \\
+> Follow the setup instructions below to get the system running. Read the [documentation hub](https://github.com/aau-cph-sw5/semester-docs) first,
 > in particular [CONTRIBUTING](https://github.com/aau-cph-sw5/semester-docs/blob/main/CONTRIBUTING.md),
 > [onboarding](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/01-onboarding.md) and
 > [handling Metro material](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/10-data-handling.md).
