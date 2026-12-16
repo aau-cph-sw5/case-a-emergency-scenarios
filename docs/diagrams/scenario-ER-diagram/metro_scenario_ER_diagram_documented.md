@@ -1,101 +1,132 @@
-# Scenario ER Model
+# Database ER model
 
-This document contains the Mermaid ER diagram for the scenario data model.
+This document contains the Mermaid Crow's Foot entity-relationship diagram for the full Case A PostgreSQL schema across Flyway migrations `V001` through `V032` in [src/api/db/migrations/](../../../src/api/db/migrations/).
 
-The domain concepts themselves are documented in the [Scenario Entity Model](../../reference/domain-model.md).
+The conceptual domain model lives in [docs/reference/domain-model.md](../../reference/domain-model.md). This document covers what the relational representation adds: primary keys, foreign keys, uniqueness constraints, check constraints, triggers, and runtime role boundaries for `metro_app`.
 
-This document only describes what is added by the relational representation: **primary keys, foreign keys, uniqueness constraints, and how the relationships are implemented in the database**.
+Two terms recur below. A **track** is one of the two parallel rails of a line, numbered 1 or 2. A **track segment** is the physical stretch of one track between two neighbouring stations.
 
-Two words recur below. A **track** is one of the two parallel rails of a line, 1 or 2. A **track segment** is the stretch of one track between two neighbouring stations.
+## Scope
 
----
+This ER diagram models all 22 persisted PostgreSQL tables across three areas:
+
+- Permanent metro network and schematic map geometry: `stations`, `station_map_positions`, `track_segments`, `crossovers`, and `crossover_map_positions`.
+- Scenario reference data: `scenarios`, `scenario_versions`, `scenario_covers`, `operating_patterns`, `line_stops`, `station_requirements`, `staffing_windows`, `actions`, and `passenger_information`.
+- Users, sessions, live operations, messaging, and audit logs: `users`, `auth_sessions`, `incident_activations`, `position_reports`, `station_messages`, `announcements`, `incident_events`, and `administration_logs`.
+
+It does not model derived runtime views such as station deployments or active staffing overrides, which the API computes by replaying `position_reports` and `STAFFING_CHANGED` rows in `incident_events`. It does not include confidential Metro scenario content.
 
 ## ER diagram
 
 ```mermaid
 erDiagram
-    scenarios {
-        text scenario_id PK "stable id, survives renames"
-        text name
-        int current_version_id FK "version of this scenario"
-    }
-    scenario_versions {
-        int id PK
-        text scenario_id FK
-        text version "unique per scenario"
-        text revision
-        text operating_plan_name "optional API display name"
-    }
+    %% ============================================
+    %% PERMANENT METRO NETWORK AND GEOMETRY
+    %% ============================================
+
     stations {
         int id PK
-        text code UK "e.g. VAN"
-        text name
+        text code UK "unique station code, e.g. VAN"
+        text name "NOT NULL since V002"
     }
+
+    station_map_positions {
+        int station_id PK,FK
+        float x "schematic coordinate"
+        float y "schematic coordinate"
+    }
+
     track_segments {
         int id PK
         int track_number "1 or 2"
         int station_a_id FK
         int station_b_id FK
     }
+
     crossovers {
         int id PK
         int from_track_segment_id FK
-        decimal from_position
+        numeric from_position "0 to 1 along segment"
         int to_track_segment_id FK
-        decimal to_position
+        numeric to_position "0 to 1 along segment"
     }
+
+    crossover_map_positions {
+        int crossover_id PK,FK
+        float x "schematic coordinate"
+        float y "schematic coordinate"
+    }
+
+    %% ============================================
+    %% SCENARIO REFERENCE DATA
+    %% ============================================
+
+    scenarios {
+        text scenario_id PK "stable id, survives renames"
+        text name
+        text line_group "M1_M2 or M3_M4"
+        int current_version_id FK "composite FK with scenario_id"
+        timestamptz deleted_at "nullable soft delete"
+    }
+
+    scenario_versions {
+        int id PK
+        text scenario_id FK
+        text version "unique per scenario"
+        text revision
+        text operating_plan_name "nullable API display name"
+    }
+
     scenario_covers {
         text scenario_id FK
-        int track_segment_id FK "one of segment or crossover"
-        int crossover_id FK "one of segment or crossover"
+        int track_segment_id FK "XOR with crossover_id"
+        int crossover_id FK "XOR with track_segment_id"
     }
+
     operating_patterns {
         int id PK
-        int scenario_version_id FK "or normal_line"
-        text normal_line "or scenario_version_id"
+        int scenario_version_id FK "XOR with normal_line"
+        text normal_line "M1, M2, M3, or M4"
         text operation_type "PENDULUM or ROUNDTRIP"
         text route_code
-        int track_number "1, 2 or 12"
-        int maximum_trains
+        int track_number "1, 2, or 12"
+        int maximum_trains "non-negative"
         text did
-        text description
+        text description "nullable"
+        text color "six-digit hex color"
+        int headway_seconds "nullable, positive"
     }
-    station_map_positions {
-        int station_id PK, FK
-        float x
-        float y
-    }
-    crossover_map_positions {
-        int crossover_id PK, FK
-        float x
-        float y
-    }
+
     line_stops {
         int id PK
         int operating_pattern_id FK
         int station_id FK
-        int sequence "unique per pattern"
+        int sequence "positive, unique per pattern"
     }
+
     station_requirements {
         int id PK
         int scenario_version_id FK
         int station_id FK
         text placement "steward placement"
-        int minimum_staffing
+        int minimum_staffing "non-negative"
     }
+
     staffing_windows {
         int id PK
         int station_requirement_id FK
         text day_pattern
         time start_time
-        time end_time
+        time end_time "differs from start_time"
     }
+
     actions {
         int id PK
         int station_requirement_id FK
-        int sequence "unique per requirement"
+        int sequence "positive, unique per requirement"
         text instruction
     }
+
     passenger_information {
         int id PK
         int scenario_version_id FK
@@ -104,261 +135,238 @@ erDiagram
         text message
     }
 
-    scenarios ||--|{ scenario_versions : "versions (1 : 1..*)"
-    scenarios |o--o| scenario_versions : "current version (1 : 1)"
-    scenarios ||--o{ scenario_covers : "covers (1 : 0..*)"
+    %% ============================================
+    %% USERS, SESSIONS, LIVE OPERATIONS, AND AUDIT
+    %% ============================================
+
+    users {
+        int id PK
+        text username UK "unique on lower(username)"
+        text password_hash
+        text role "STEWARD, OPERATOR, ADMIN, or ANALYST"
+        text line_group "M1_M2 or M3_M4"
+        timestamptz created_at
+        timestamptz deleted_at "nullable soft delete"
+        boolean is_disabled "default false"
+    }
+
+    auth_sessions {
+        int user_id PK,FK "one active session per user"
+        uuid jti UK
+        timestamptz expires_at
+        timestamptz revoked_at "nullable"
+        timestamptz created_at
+        timestamptz last_seen_at "nullable"
+        text push_token "nullable FCM token"
+    }
+
+    incident_activations {
+        int id PK
+        int scenario_version_id FK "composite FK with scenario_id"
+        text scenario_id FK "composite FK with line_group"
+        text line_group "one active per line_group"
+        timestamptz activated_at
+        timestamptz deactivated_at "nullable, >= activated_at"
+        int activated_by FK
+    }
+
+    position_reports {
+        uuid id PK
+        int activation_id FK
+        text staff "user id as text"
+        text station "station code as text"
+        text event "EN_ROUTE, ARRIVED, CANCELLED, or CHECKED_OUT"
+        boolean task_done "default false"
+        uuid client_report_id UK "nullable, paired with hash"
+        text client_request_hash "nullable SHA-256 hash"
+        timestamptz reported_at
+        timestamptz received_at
+    }
+
+    station_messages {
+        int id PK
+        uuid client_message_id UK
+        int activation_id FK
+        text station
+        text sender "STATION or CONTROL_ROOM"
+        text text "1 to 1000 non-blank chars"
+        timestamptz written_at
+        timestamptz received_at
+    }
+
+    announcements {
+        int id PK
+        uuid client_message_id UK
+        text line_group "M1_M2 or M3_M4"
+        int sender_id FK
+        text text "1 to 1000 non-blank chars"
+        timestamptz written_at
+        timestamptz received_at
+    }
+
+    incident_events {
+        uuid id PK
+        bigint sequence UK "monotonic identity"
+        text type "uppercase event name"
+        int schema_version "positive"
+        text actor_type "USER or SYSTEM"
+        text actor_id
+        text actor_role "required iff actor_type is USER"
+        text subject_type
+        text subject_id
+        text activation_id "nullable soft text reference"
+        text line "nullable"
+        jsonb payload "JSON object"
+        timestamptz server_time
+        timestamptz client_time "nullable"
+    }
+
+    administration_logs {
+        int id PK
+        text action "account or scenario audit action"
+        int actor_user_id FK
+        timestamptz occurred_at
+        text target_id "non-empty target identifier"
+    }
+
+    %% Network relationships
+    stations ||--o| station_map_positions : "schematic position"
+    stations ||--o{ track_segments : "endpoint A"
+    stations ||--o{ track_segments : "endpoint B"
+    track_segments ||--o{ crossovers : "from segment"
+    track_segments ||--o{ crossovers : "to segment"
+    crossovers ||--o| crossover_map_positions : "schematic position"
+
+    %% Scenario relationships
+    scenarios ||--|{ scenario_versions : "versions"
+    scenarios |o--o| scenario_versions : "current version"
+    scenarios ||--o{ scenario_covers : "covers"
     track_segments |o--o{ scenario_covers : "covered segment"
     crossovers |o--o{ scenario_covers : "covered crossover"
-    track_segments ||--o{ crossovers : "from or to"
-    stations ||--o| station_map_positions : "schematic position"
-    crossovers ||--o| crossover_map_positions : "schematic position"
-    stations ||--o{ track_segments : "endpoint A (1 : 0..*)"
-    stations ||--o{ track_segments : "endpoint B (1 : 0..*)"
-    scenario_versions ||--o{ operating_patterns : "patterns (1 : 0..*)"
-    operating_patterns ||--|{ line_stops : "route (1 : 1..*)"
-    stations ||--o{ line_stops : "stopped at (1 : 0..*)"
-    scenario_versions ||--|{ station_requirements : "requires (1 : 1..*)"
-    stations ||--o{ station_requirements : "required at (1 : 0..*)"
-    station_requirements ||--o{ staffing_windows : "active during (1 : 0..*)"
-    station_requirements ||--o{ actions : "actions (1 : 0..*)"
-    scenario_versions ||--o{ passenger_information : "passenger info (1 : 0..*)"
+    scenario_versions |o--o{ operating_patterns : "scenario patterns"
+    operating_patterns ||--|{ line_stops : "route stops"
+    stations ||--o{ line_stops : "stopped at"
+    scenario_versions ||--|{ station_requirements : "requires"
+    stations ||--o{ station_requirements : "required at"
+    station_requirements ||--o{ staffing_windows : "active during"
+    station_requirements ||--o{ actions : "actions"
+    scenario_versions ||--o{ passenger_information : "passenger info"
+
+    %% Auth, live operations, messaging, and audit relationships
+    users ||--o| auth_sessions : "active session"
+    users ||--o{ incident_activations : "activated by"
+    users ||--o{ announcements : "sent by"
+    users ||--o{ administration_logs : "performed by"
+    scenarios ||--o{ incident_activations : "line-group scenario"
+    scenario_versions ||--o{ incident_activations : "pinned version"
+    incident_activations ||--o{ position_reports : "steward reports"
+    incident_activations ||--o{ station_messages : "station chat"
+    incident_activations |o..o{ incident_events : "soft text activation_id"
 ```
 
----
+## Relational additions
 
-# Relational additions
+### Keys
 
-## Keys
+The ER model adds database identifiers and references that do not appear in the conceptual entity model:
 
-The ER model adds database identifiers and references that are not needed in the conceptual entity model.
+- `PK` marks the primary key that uniquely identifies a row.
+- `FK` marks a foreign key connecting rows between tables.
+- `UK` marks a unique constraint or unique index.
 
-- `PK` marks the primary key used to uniquely identify a row.
-- `FK` marks a foreign key used to connect rows between tables.
-- `UK` marks a unique key used to enforce a one-to-one relationship or another uniqueness rule.
+`scenarios.scenario_id` is a text primary key so scenario references survive display-name edits. `position_reports` and `incident_events` use generated UUID primary keys, while `incident_events.sequence` supplies a monotonically increasing identity order. `station_map_positions`, `crossover_map_positions`, and `auth_sessions` reuse their parent foreign key as the primary key to enforce a one-to-one limit. The remaining tables use generated integer `id` primary keys.
 
-`scenarios.scenario_id` remains the primary key because it is intended to be the stable scenario identifier.
+### Versioning and soft deletion
 
-`scenarios` is a central table in this part of the model. Scenario-specific entities connect back to a scenario either **directly or indirectly** through the relationship chain; normal-service patterns are independent of scenarios. For example, `scenario_versions` references `scenarios` directly, while `operating_patterns`, `line_stops`, `actions`, and `staffing_windows` are connected through their parent entities. This makes the stable `scenario_id` important because it anchors the rest of the stored scenario definition.
+All scenario content belongs to a `scenario_versions` row rather than directly to `scenarios`. Operating patterns, station requirements, and passenger information reference the version directly, and line stops, staffing windows, and actions attach through their parent rows. When an admin edits a scenario, the application writes a new version and updates `scenarios.current_version_id`. Older versions remain immutable so historical activations keep pointing to the exact version that ran.
 
-The remaining tables use integer `id` primary keys.
-
----
-
-## Versioning
-
-All scenario **content** belongs to a `scenario_versions` row, not to the scenario itself. The operating plan, station requirements and passenger information reference the version directly, and everything below them (patterns, line stops, staffing windows, actions) reaches the version through its parent.
-
-When a scenario is revised, a new version is created with its own copy of the content. Older versions are never changed, so it is always possible to see exactly what a given version contained.
-
-`stations` and `track_segments` are the exceptions: they describe the permanent, physical network and are shared by all scenarios and versions. A version only records *which* stations it uses.
-
----
-
-## Relationships
-
-The relationships from the entity model are implemented through foreign keys.
-
-| Relationship | Database implementation |
-|---|---|
-| Scenario → ScenarioVersion | `scenario_versions.scenario_id` → `scenarios.scenario_id` |
-| Scenario → current ScenarioVersion | `scenarios.current_version_id` → `scenario_versions.id` |
-| Scenario → covered TrackSegment | `scenario_covers.scenario_id` → `scenarios.scenario_id` and `scenario_covers.track_segment_id` → `track_segments.id` |
-| Scenario → covered Crossover | `scenario_covers.crossover_id` → `crossovers.id` |
-| TrackSegment → Station (endpoints) | `track_segments.station_a_id` → `stations.id` and `track_segments.station_b_id` → `stations.id` |
-| ScenarioVersion → OperatingPattern | `operating_patterns.scenario_version_id` → `scenario_versions.id` |
-| OperatingPattern → LineStop | `line_stops.operating_pattern_id` → `operating_patterns.id` |
-| LineStop → Station | `line_stops.station_id` → `stations.id` |
-| ScenarioVersion → StationRequirement | `station_requirements.scenario_version_id` → `scenario_versions.id` |
-| StationRequirement → Station | `station_requirements.station_id` → `stations.id` |
-| StationRequirement → StaffingWindow | `staffing_windows.station_requirement_id` → `station_requirements.id` |
-| StationRequirement → Action | `actions.station_requirement_id` → `station_requirements.id` |
-| ScenarioVersion → PassengerInformation | `passenger_information.scenario_version_id` → `scenario_versions.id` |
-
-The foreign keys turn the conceptual associations from the entity model into enforceable database relationships.
-
-
----
-
-## Current version
-
-`scenarios.current_version_id` points to the version of the scenario that is currently active, matching `currentVersion` in the scenario contract.
-
-The reference is made together with `scenario_id`:
+A composite deferrable foreign key prevents a scenario from pointing to another scenario's version:
 
 ```sql
 FOREIGN KEY (scenario_id, current_version_id)
     REFERENCES scenario_versions (scenario_id, id)
+    DEFERRABLE INITIALLY DEFERRED
 ```
 
-This ensures that a scenario can only point to one of its **own** versions, never to a version of another scenario.
+`UNIQUE (scenario_id, version)` allows different scenarios to reuse version strings such as `1.0` while blocking duplicates within one scenario.
 
----
+Both `scenarios.deleted_at` in `V027` and `users.deleted_at` in `V025` implement soft deletion so historical `incident_activations`, `announcements`, and `administration_logs` retain valid foreign keys. `users.is_disabled` blocks login without hiding the account from the admin list.
 
-## Covers
+### Relationships
 
-`covers` in the scenario contract is a **list of track segments** that the scenario covers. In a relational database a column holds a single value, so a list cannot be stored as one field on `scenarios`. Instead each item in the list becomes its own row in a separate table. The database also supports crossover coverage: each `scenario_covers` row refers to exactly one track segment or crossover. The current scenario API exposes only track segments.
+| Relationship | Database implementation |
+| --- | --- |
+| Station to schematic position | `station_map_positions.station_id` to `stations.id` |
+| TrackSegment to Station endpoints | `track_segments.station_a_id` and `station_b_id` to `stations.id` |
+| Crossover to TrackSegment | `crossovers.from_track_segment_id` and `to_track_segment_id` to `track_segments.id` |
+| Crossover to schematic position | `crossover_map_positions.crossover_id` to `crossovers.id` |
+| Scenario to ScenarioVersion | `scenario_versions.scenario_id` to `scenarios.scenario_id` |
+| Scenario to current ScenarioVersion | Composite `(scenario_id, current_version_id)` to `scenario_versions (scenario_id, id)` |
+| Scenario to covered TrackSegment or Crossover | `scenario_covers.scenario_id` to `scenarios.scenario_id`, plus `track_segment_id` or `crossover_id` |
+| ScenarioVersion to OperatingPattern | `operating_patterns.scenario_version_id` to `scenario_versions.id` |
+| OperatingPattern to LineStop | `line_stops.operating_pattern_id` to `operating_patterns.id` |
+| LineStop to Station | `line_stops.station_id` to `stations.id` |
+| ScenarioVersion to StationRequirement | `station_requirements.scenario_version_id` to `scenario_versions.id` |
+| StationRequirement to Station | `station_requirements.station_id` to `stations.id` |
+| StationRequirement to StaffingWindow | `staffing_windows.station_requirement_id` to `station_requirements.id` |
+| StationRequirement to Action | `actions.station_requirement_id` to `station_requirements.id` |
+| ScenarioVersion to PassengerInformation | `passenger_information.scenario_version_id` to `scenario_versions.id` |
+| User to AuthSession | `auth_sessions.user_id` to `users.id` |
+| IncidentActivation to Scenario and ScenarioVersion | Composite `(scenario_id, line_group)` to `scenarios` and `(scenario_id, scenario_version_id)` to `scenario_versions` |
+| IncidentActivation to User | `incident_activations.activated_by` to `users.id` |
+| PositionReport to IncidentActivation | `position_reports.activation_id` to `incident_activations.id` |
+| StationMessage to IncidentActivation | `station_messages.activation_id` to `incident_activations.id` |
+| Announcement to User | `announcements.sender_id` to `users.id` |
+| AdministrationLog to User | `administration_logs.actor_user_id` to `users.id` |
+| IncidentEvent to IncidentActivation | Soft text reference `incident_events.activation_id` without a foreign key constraint |
 
-For example, a scenario covering three segments is stored as three rows:
+### Network, crossovers, and coverage rules
 
-| scenario_id | track_segment_id |
-|---|---|
-| VAN-FB | 1 (VAN–FLI, track 1) |
-| VAN-FB | 2 (FLI–LIT, track 1) |
-| VAN-FB | 3 (LIT–SOT, track 1) |
+Stations, track segments, crossovers, and schematic coordinates describe the permanent physical network shared across all scenarios.
 
-The track segments themselves are stored once in `track_segments`, which describes a stretch of physical track between two stations:
+- `stations.code` is unique and `stations.name` is required since `V002`.
+- `track_segments` enforces `CHECK (station_a_id <> station_b_id)` and a unique index on `(track_number, LEAST(station_a_id, station_b_id), GREATEST(station_a_id, station_b_id))` so reversing endpoints cannot create a duplicate segment.
+- `crossovers` enforces `from_track_segment_id <> to_track_segment_id`, positions in `[0, 1]`, and a unique index across undirected endpoint pairs. Two triggers in `V017`, `crossovers_validate_tracks` and `track_segments_validate_crossovers`, reject crossovers connecting two segments with the same track number and prevent segment edits that would invalidate an existing crossover.
+- `scenario_covers` belongs to `scenarios`, not to a version. A check constraint `scenario_covers_one_element_check` enforces that each row references either `track_segment_id` or `crossover_id`, never both and never neither, backed by separate partial unique indexes.
 
-```text
-track_number
-station_a_id FK
-station_b_id FK
-```
+### Operating patterns and normal service
 
-### Track segment rules
+Migration `V016` removed the separate `operating_plans` table. Operating patterns reference `scenario_versions` directly, and `scenario_versions.operating_plan_name` holds the optional API display name.
 
-A track segment is part of the permanent network, like a station, so it exists only once. The two endpoints must be different stations, and the same segment cannot be registered twice, regardless of which station is stored as A and which as B:
+Migration `V018` added `operating_patterns.normal_line` for permanent normal service on `M1`, `M2`, `M3`, or `M4`. The check constraint `operating_patterns_one_owner_check` requires each pattern to have either `scenario_version_id` or `normal_line`, never both.
 
-```sql
-CHECK (station_a_id <> station_b_id)
+- `operation_type` is `PENDULUM` or `ROUNDTRIP`.
+- `track_number` allows `1`, `2`, or `12` to represent both tracks.
+- `color` in `V022` requires a six-digit hex string matching `^#[0-9A-Fa-f]{6}$`.
+- `headway_seconds` in `V029` is optional and positive when present.
+- `line_stops` stores ordered stops with `UNIQUE (operating_pattern_id, sequence)` and `sequence > 0`.
 
-CREATE UNIQUE INDEX track_segments_unique
-    ON track_segments (track_number, LEAST(station_a_id, station_b_id), GREATEST(station_a_id, station_b_id));
-```
+### Station requirements, staffing windows, and actions
 
-`covers` belongs to the scenario itself, not to a version, so it is not versioned.
+`station_requirements` links one `scenario_versions` row to one `stations` row with `placement` and non-negative `minimum_staffing`.
 
----
+- `staffing_windows` stores `day_pattern`, `start_time`, and `end_time`. A check rejects equal times; an `end_time` earlier than `start_time` represents a window crossing midnight.
+- `actions` stores ordered steward instructions with `UNIQUE (station_requirement_id, sequence)` and `sequence > 0`.
 
-## Operating patterns and the API plan
+### Users, sessions, and push tokens
 
-Operating patterns reference their scenario version directly. The API groups them in an `operatingPlan` object, whose display name is stored in `scenario_versions.operating_plan_name`. There is no separate operating plan table.
+`users` enforces case-insensitive username uniqueness through a unique index on `lower(username)` and restricts `line_group` to `M1_M2` or `M3_M4`.
 
-An operating pattern is one way a set of trains runs within the plan. A pattern names the stretch it serves, as a route of stops in `line_stops`, the track it runs on, the number of trains at most, and its Destination ID (DID), the code the signalling uses for that run. It is one of two types:
+`auth_sessions` uses `user_id` as its primary key so each account has at most one active session. Logging in again replaces the row and its `jti`. `push_token` in `V026` stores the steward device's Firebase Cloud Messaging token on the active session so logout or re-login stops pushes to the previous phone.
 
-- **`PENDULUM`**: a train shuttles back and forth on one stretch.
-- **`ROUNDTRIP`**: a train runs out from its starting point and returns to it.
+### Live activations, position reports, and messaging
 
-A plan with two patterns, for example, runs a pendulum on track 2 between the stations a closed segment cuts off, and a roundtrip on the rest of the line.
+- `incident_activations` enforces at most one open scenario per line group via the partial unique index `one_active_incident_per_group` on `(line_group) WHERE deactivated_at IS NULL`. Composite foreign keys guarantee that the pinned version belongs to the scenario and that the scenario belongs to the activation's line group.
+- `position_reports` stores immutable steward status events with `event` in `EN_ROUTE`, `ARRIVED`, `CANCELLED`, or `CHECKED_OUT` and boolean `task_done`. `client_report_id` and `client_request_hash` in `V013` must either both be null or both be set, supporting idempotent replay of queued offline reports. Current station deployments are derived by replaying `position_reports` rather than stored in a separate table.
+- `station_messages` in `V020` stores anonymous station chat tied to an activation, with `sender` limited to `STATION` or `CONTROL_ROOM` and `client_message_id` unique for offline FIFO retries.
+- `announcements` in `V030` stores one-way operator broadcasts per `line_group` with `sender_id` referencing `users` and `client_message_id` unique. Announcements are independent of `incident_activations` so history remains visible outside an active scenario.
 
-Source: `operatingPlan` and `patterns` in `contracts/v1/scenario.schema.json`, and the type descriptions in `docs/scenario-state/seedDataScenario_1_documentation.md`. The meaning of DID is an assumption from the hub's naming of the Destination ID spreadsheets and needs confirming with the contract owner.
+### Append-only audit logs and `metro_app` role boundaries
 
----
+The runtime application connects as the restricted PostgreSQL role `metro_app` introduced in `V008`, whereas Flyway migrations and seed scripts connect as the owner role `metro`.
 
-## Track
-
-Track segments use 1 or 2. Patterns also allow 12 to represent both tracks.
-
-| Column | Table | Meaning | Source |
-|---|---|---|---|
-| `track_number` | `track_segments` | The track a segment of line lies on | `TrackSegment.trackNumber` in the contract, an integer |
-| `track_number` | `operating_patterns` | The track an operating pattern runs on | The pattern field `track` in the contract, the string `"1"` or `"2"` |
-
-A segment belongs to one track, so a scenario that closes track 1 on one segment leaves track 2 open there. A pattern runs on one track, so a pattern on track 2 can serve the stations that the closed segment on track 1 no longer reaches.
-
-The contract sends the pattern's track as a string, and the seed loader stores it as an integer. Both columns then share one name and one type, and a pattern's track compares directly with a segment's track without a cast. Decision taken in pull request 101; the contract itself is unchanged.
-
----
-
-## Ordered route stops
-
-`line_stops` represents a station's occurrence inside a specific operating pattern.
-
-It contains:
-
-```text
-operating_pattern_id FK
-station_id FK
-```
-
-This allows the same station to be reused across several operating patterns without duplicating the station itself.
-
-The `sequence` field defines the order of stops inside a pattern and is unique within that pattern:
-
-```sql
-UNIQUE (operating_pattern_id, sequence)
-```
-
----
-
-## Stations and station requirements
-
-`stations` and `station_requirements` are kept apart because they describe two different things:
-
-- A **station** is a permanent, physical place (e.g. `VAN`). It is the same no matter which scenario is active.
-- A **station requirement** is what one specific **scenario version** needs at that station: where stewards are placed, how many are needed, when (`staffing_windows`) and what they must do (`actions`).
-
-A staffing window has a `start_time` and an `end_time`. When `end_time` is before `start_time`, the window crosses midnight: 22:00 to 02:00 runs from ten in the evening to two in the morning. A `CHECK` rejects a window whose two times are equal.
-
-`station_requirements` therefore has two foreign keys, one to the version it belongs to and one to the station it applies to:
-
-```text
-station_requirements.scenario_version_id FK → scenario_versions.id
-station_requirements.station_id FK          → stations.id
-```
-
-### Cardinality (1 : 0..*)
-
-- Each station requirement applies to **exactly one** station.
-- A station can have **zero or more** requirements, because the same station can be required by several scenarios and by every version of each scenario. For example, `VAN` can have one requirement in VAN-FB version 1.0, another in VAN-FB version 1.1, and a third in a different scenario. A station that no scenario requires has none.
-
-
----
-
-## Steward placement and steward tasks
-
-Steward placement is stored as a column (`station_requirements.placement`), while steward tasks are stored in a separate table (`actions`).
-
----
-
-## Ordered actions
-
-Actions are connected to a station requirement through:
-
-```text
-actions.station_requirement_id FK
-```
-
-Their `sequence` value defines the order of instructions for that requirement:
-
-```sql
-UNIQUE (station_requirement_id, sequence)
-```
-
----
-
-## Scenario version uniqueness
-
-A version number only needs to be unique within its scenario:
-
-```sql
-UNIQUE (scenario_id, version)
-```
-
-This allows different scenarios to each have a `version 1`, while preventing duplicate version numbers for the same scenario.
-
----
-
-## Shared station references
-
-`stations` is referenced by:
-
-```text
-track_segments.station_a_id
-track_segments.station_b_id
-line_stops.station_id
-station_requirements.station_id
-```
-
-This keeps the physical station as one shared record while track information stays in `track_segments`, route-specific information stays in `line_stops`, and scenario-specific staffing information stays in `station_requirements`.
-
-Each station has a unique `code` (e.g. `VAN`), which is how the scenario contract refers to stations, so the same station cannot be registered twice. `name` holds the full station name (e.g. `Vanløse`) and is optional, since the contract does not provide it.
-
----
-
-# Current scope
-
-This ER diagram currently focuses on the persisted **scenario definition**.
-
-It does not yet include all concepts from the Scenario Entity Model, such as the live activation/deployment and staffmember part of the model. Those can be added later when the persistence requirements for that part of the system are defined.
-
-Station roles are not stored, as they are not part of the scenario-state-diagram or the scenario contract.
+- `incident_events` is protected by both `BEFORE UPDATE OR DELETE` and `BEFORE TRUNCATE` triggers in `V007` that raise SQLSTATE `23001`, and by revoked write privileges for `metro_app`. Live staffing overrides are stored as `STAFFING_CHANGED` events here so each override and its audit record commit as one write.
+- `administration_logs` in `V031` and `V032` records account and scenario administration actions, namely `ACCOUNT_CREATED`, `ACCOUNT_UPDATED`, `ACCOUNT_DELETED`, `SCENARIO_CREATED`, `SCENARIO_UPDATED`, `SCENARIO_DELETED`, and `SCENARIO_RESTORED`, with `UPDATE`, `DELETE`, and `TRUNCATE` revoked from `metro_app`.
+- `station_messages` and `announcements` revoke `UPDATE`, `DELETE`, and `TRUNCATE` from `metro_app`.
+- `incident_activations` revokes `DELETE` and `TRUNCATE` from `metro_app`.
+- `stations` and `track_segments` grant only `SELECT` to `metro_app`. `scenarios` grants `SELECT`, `INSERT`, and column-level `UPDATE` on `current_version_id`, `deleted_at`, and `name`. The full privilege matrix is enforced by [tests/integration/auth/app-role-privileges.test.ts](../../../tests/integration/auth/app-role-privileges.test.ts).
