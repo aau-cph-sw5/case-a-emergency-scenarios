@@ -40,7 +40,7 @@ Do it like this:
 
 ### Docs
 
-- Filenames: lower case and hyphens. `scenario-reference-data.md`, not `Diagram FINAL 3.drawio`.
+- Filenames: lower case and hyphens. `database-er-model.md`, not `Diagram FINAL 3.md`.
 - Open an issue before you fill in a sprint template.
 - Don't create a file from a template before you have something to write in it.
 - Don't create a directory for a single file.
@@ -52,9 +52,9 @@ Six folders under `docs/`, one row each. The folder says what kind of file it ho
 | Folder | What belongs here | What it holds today |
 |---|---|---|
 | [`docs/instructions/`](docs/instructions/) | What a programmer must do in a situation, such as creating an issue or drawing a diagram | How to create or move an issue: [`issue-workflow.md`](docs/instructions/issue-workflow.md). How to draw a diagram: [`diagrams.md`](docs/instructions/diagrams.md), [`entity-domain-model-guide.md`](docs/instructions/entity-domain-model-guide.md) and [`integration-evolving-guide.md`](docs/instructions/integration-evolving-guide.md) |
-| [`docs/reference/`](docs/reference/) | What the code or the configuration does: anything implemented that affects the program directly | The scenario data model: [`domain-model.md`](docs/reference/domain-model.md). The five workflows that run on a pull request: [`automation.md`](docs/reference/automation.md) |
-| [`docs/adr/`](docs/adr/) | Why we chose something. One architecture decision record (ADR) per decision | No decision yet |
-| [`docs/records/sprints/`](docs/records/sprints/) | What happened in a sprint | The planning, review, retrospective and integration documents of sprint 1 and sprint 2 |
+| [`docs/reference/`](docs/reference/) | What the code or the configuration does: anything implemented that affects the program directly | Models and diagrams: [`domain-model.md`](docs/reference/domain-model.md), [`database-er-model.md`](docs/reference/database-er-model.md), [`steward-deployment-state.md`](docs/reference/steward-deployment-state.md), [`scenario-activation-sequence.md`](docs/reference/scenario-activation-sequence.md), and [`auth-session-sequence.md`](docs/reference/auth-session-sequence.md). The five workflows that run on a pull request: [`automation.md`](docs/reference/automation.md) |
+| [`docs/adr/`](docs/adr/) | Why we chose something. One architecture decision record (ADR) per decision | Architecture decisions `0001` through `0026` |
+| [`docs/records/sprints/`](docs/records/sprints/) | What happened in a sprint | The planning, review, retrospective and integration documents of sprints 1 through 6 |
 | `docs/records/other/` | What happened outside a sprint | Nothing yet. The folder appears with its first file |
 | [`docs/templates/`](docs/templates/) | A blank form that you copy into `docs/records/` or `docs/adr/` | The sprint, meeting and decision templates |
 
