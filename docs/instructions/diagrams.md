@@ -13,6 +13,7 @@ Use the names already established in:
 - shared contracts in [contracts/v1/](../../contracts/v1/)
 - accepted ADRs in [docs/adr/](../adr/)
 - [the semester glossary](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/12-glossary.md)
+- [the Case A glossary](../reference/glossary.md)
 
 Do not use two different names for the same concept without explaining the difference.
 
