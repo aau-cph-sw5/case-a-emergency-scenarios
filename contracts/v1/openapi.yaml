@@ -2,7 +2,7 @@ openapi: 3.1.0
 
 info:
   title: Emergency Scenario State API
-  version: 9.7.0
+  version: 9.7.1
   description: >
     Shared scenario-state contract used by the control-room
     and steward clients.
@@ -756,6 +756,8 @@ paths:
                 error:
                   code: "E0005"
                   message: "status must be one of ACTIVE, CLOSED"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 
   /api/v1/scenarios/{scenarioId}/activate:
     post:
