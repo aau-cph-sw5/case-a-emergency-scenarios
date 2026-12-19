@@ -15,9 +15,17 @@ npm run setup
 This installs dependencies when `package-lock.json` has changed, creates
 `.env` from `.env.example` if it is missing, generates a local `JWT_SECRET`
 when it is blank, starts the local PostgreSQL container, applies the Flyway
-migrations, and seeds scenario data when the seed files are present in
-`docs/scenario-state/`. Docker Desktop must be running. Every step skips work
-that is already done, so re-run it after pulling.
+migrations, and seeds test users. To seed Metro scenario data,
+`NETWORK_SEED_FILE` and `SEED_SCENARIOS_DIR` must
+be inserted in `.env` with the path to the external seed data folder.
+Without both paths, setup does not insert Metro data; dummy data is not inserted
+automatically.
+Docker Desktop must be running because setup starts and migrates the local
+PostgreSQL container. Setup is safe to repeat: it keeps an existing `.env` and
+`JWT_SECRET`, installs dependencies only when needed, and applies only pending
+Flyway migrations. Re-run setup after pulling because new migrations or
+configuration may need to be applied. Database seeding is skipped when the
+required external seed paths are not configured or point to missing files.
 
 The individual steps are described below for when you need to run one on its
 own.
@@ -46,8 +54,9 @@ npm run check
 ```
 
 This runs ESLint, checks formatting with Prettier, and type-checks the
-TypeScript API. A summary at the end shows whether each check passed. The
-command fails if any check finds a problem.
+TypeScript project and workspaces, including the API, web, and mobile apps. A
+summary at the end shows whether each check passed. The command fails if any
+check finds a problem.
 
 GitHub Actions runs the same checks as independent jobs so pull requests show
 separate **ESLint**, **Prettier**, and **TypeScript** statuses.
@@ -115,6 +124,13 @@ web client build in `build/web/`. `npm start` serves the web client, API, and
 Socket.IO from the same port. Run `npm run mobile` in another terminal to start
 the separate native Expo mobile app.
 
+Build or preview only the browser app:
+
+```bash
+npm run web:build
+npm run web:preview
+```
+
 ## Hosted staging and production
 
 The project uses one Render Node service per environment. Each service serves
@@ -164,7 +180,11 @@ Apply, inspect, or validate Flyway migrations:
 npm run db:migrate
 npm run db:info
 npm run db:validate
+npm run db:check-versions
 ```
+
+`db:check-versions` verifies that migration filenames use sequential three-digit
+versions.
 
 Stop the local database container:
 
@@ -173,9 +193,10 @@ npm run db:down
 ```
 
 Delete the local database, including all its data, and rebuild it from the
-migrations and seed data. The configured network is seeded before scenarios;
-without `NETWORK_SEED_FILE`, both automatic seeds are skipped. See the [seed
-loader guide](scripts/seeding/README.md). It asks for confirmation first; add `-- --yes`
+migrations. It also seeds test users and, when the external paths are configured,
+loads the network before scenarios. Without `NETWORK_SEED_FILE`, both automatic
+reference-data seeds are skipped. See the [seed loader guide](scripts/seeding/README.md).
+It asks for confirmation first; add `-- --yes`
 to skip the question, for example in a script:
 
 ```bash
@@ -209,6 +230,25 @@ The admin is `admin` / `admin123` and signs in on the web dashboard.
 An operator only sees and changes their own line group's scenario, so use the
 M3/M4 operator for DEMO-002 and the M1/M2 operator for DEMO-001 and DEMO-003.
 Do not use these credentials outside local development.
+
+### Seed reference data
+
+Load the shared network and private Metro scenarios:
+
+```bash
+npm run seed:network
+npm run seed
+```
+
+Both external paths must be configured in `.env`. Load only the synthetic demo
+scenarios without the private seed data:
+
+```bash
+npm run seed:demo
+```
+
+See [the seed loader guide](scripts/seeding/README.md) for external paths and
+database safeguards.
 
 ## Hosted staging and production migrations
 
@@ -315,6 +355,12 @@ npm run test:jest
 npm run test:integration
 ```
 
+Run the test suite with coverage:
+
+```bash
+npm run test:coverage
+```
+
 Integration tests start, reset and migrate their own disposable `metro_test`
 database automatically. They migrate as the owner and connect as `metro_app`,
 like the hosted application. They do not write to the local development database.
@@ -325,13 +371,20 @@ separate **Unit tests** **Jest tests** and **Integration tests** checks, against
 database, and reports coverage in a separate **Backend coverage** check. See
 `docs/reference/automation.md`.
 
-## Generate:
+## Generate contract types
 
-Generates typescript types from the json schemas, in the `contracts/` folder, preferably use these
-so the contracts serves as a source of truth.
+Generate TypeScript types from the JSON schemas in `contracts/v1/`:
 
 ```bash
 npm run generate:types
+```
+
+The generated types are written under `src/shared/types/v1/`. A shared API type
+must be changed in a contract schema and then generated, not hand-edited.
+Validate the contracts and fixture data with:
+
+```bash
+npm run validate
 ```
 
 ## List available commands

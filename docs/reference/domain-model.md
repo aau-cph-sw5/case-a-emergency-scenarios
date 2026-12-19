@@ -162,6 +162,8 @@ class IncidentEvent:::entity {
   type : String
   schemaVersion : Int
   actorType : ActorType
+  actorId : String
+  actorRole : Role
   subjectType : String
   subjectId : String
   payload : Object
@@ -381,7 +383,7 @@ The implemented model has no separate `OperatingPlan` entity. Migration `V016` a
 
 ### IncidentEvent and AdministrationLog
 
-- `IncidentEvent` is the append-only operational audit log covering `SCENARIO_ACTIVATED`, `SCENARIO_STOOD_DOWN`, `POSITION_REPORTED`, `STAFFING_CHANGED`, `STATION_MESSAGE_WRITTEN`, and `ANNOUNCEMENT_SENT`. The backend writes each event inside the same transaction as the state change per ADR 0022. Each row records a monotonic `sequence`, `actorType` of `USER` or `SYSTEM`, subject, `payload`, `serverTime`, and optional `clientTime`.
+- `IncidentEvent` is the append-only operational audit log covering `SCENARIO_ACTIVATED`, `SCENARIO_STOOD_DOWN`, `POSITION_REPORTED`, `STAFFING_CHANGED`, `STATION_MESSAGE_WRITTEN`, and `ANNOUNCEMENT_SENT`. The backend writes each event inside the same transaction as the state change per ADR 0022. Each row records a monotonic `sequence`, `actorType` of `USER` or `SYSTEM`, `actorId`, optional `actorRole`, subject, `payload`, `serverTime`, and optional `clientTime`.
 - `AdministrationLog` is the append-only administrative audit log recording account and scenario management `AdminAction` entries, the acting admin through `performedBy`, `targetId`, and `occurredAt`.
 
 ### Traceability overview
