@@ -1,5 +1,11 @@
 # Scenario State Contract Changelog
 
+## 9.7.1 - 2026-12-17
+
+No change to the shape. `GET /api/v1/activations` now documents the 401 `E0001` it already answers without a valid token, like the other endpoints that need one.
+
+- `info.version` in `openapi.yaml` is now 9.7.1.
+
 ## 9.7.0 - 2026-12-06
 
 Additive. Added the ability to read events from an incident (MET-A-024, #364).
@@ -20,6 +26,7 @@ record administration log entries in the same transaction as the change.
 `info.version` in `openapi.yaml` is now 9.6.0.
 
 ## 9.5.0 - 2026-12-06
+
 Additive. `GET /api/v1/network` now returns `crossovers`.
 
 - `network.schema.json` has an optional `crossovers` array. Each crossover links a track 1 segment to a track 2 segment by id, with a position from 0 (station A) to 1 (station B) on each. `x` and `y` are null for now; the map places a crossover from its position along the track.
@@ -42,6 +49,8 @@ Additive. `GET /api/v1/admin/logs` accepts optional `action` and `date` filters
 for the administration activity log (#351). Dates follow the Europe/Copenhagen
 calendar. Filters apply before pagination.
 
+`info.version` in `openapi.yaml` is now 9.3.0.
+
 ## 9.2.0 - 2026-12-05
 
 Additive. Administrators can retrieve account and scenario audit entries with
@@ -50,6 +59,8 @@ changes to a scenario's selected version write an entry in the same transaction
 as the change. Each entry contains an action, actor, timestamp and target ID.
 The endpoint returns up to 100 entries per page and accepts `beforeId` to
 retrieve older entries.
+
+`info.version` in `openapi.yaml` is now 9.2.0.
 
 ## 9.1.0 - 2026-12-05
 
