@@ -4,33 +4,12 @@ _Nød-scenarier_ · 5th Semester, BSc Software Engineering, AAU Copenhagen · Au
 
 A shared situational-awareness tool that lets the control room select the active emergency or alternative-operation scenario and gives both the control room and the stewards a live graphical overview, replacing a document that is hard to navigate under pressure and reducing radio traffic.
 
-> **New here?** Read the [documentation hub](https://github.com/aau-cph-sw5/semester-docs) first,
+> **New here?**
+> If you are inheriting this project, start with the [handover note](HANDOVER.md) for an overview of the current state of the product, known limitations and recommended next steps. \\
+> Follow the setup instructions below to get the system running. Read the [documentation hub](https://github.com/aau-cph-sw5/semester-docs) first,
 > in particular [CONTRIBUTING](https://github.com/aau-cph-sw5/semester-docs/blob/main/CONTRIBUTING.md),
 > [onboarding](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/01-onboarding.md) and
 > [handling Metro material](https://github.com/aau-cph-sw5/semester-docs/blob/main/docs/10-data-handling.md).
-
-## The work
-
-28 backlog items across 10 epics, one GitHub issue each. [Board](https://github.com/orgs/aau-cph-sw5/projects) · [Full backlog](https://github.com/aau-cph-sw5/semester-docs/blob/main/backlog/case-a-emergency-scenarios.md)
-
-This case now carries the semester's machine-intelligence work: `MET-A-019`, scenario suggestion from a free-text incident description, and `MET-A-020`, its measured evaluation against expert-labelled examples, were raised to Must in August. Neither is in the starting set below, but the team that builds them should know from week one that they are coming in sprints 4 and 5.
-
-**Start with the minimum demonstrable product**, the 12 items proposed for sprints 1 to 3:
-
-- `MET-A-001` Derive the scenario domain model from the Metro alternative-operation presentations
-- `MET-A-002` Scenario reference data schema, persistence and seed loader
-- `MET-A-003` Scenario state contract published and versioned
-- `MET-A-004` Real-time propagation of scenario and position changes to connected clients
-- `MET-A-005` Active scenario and own assignment readable with no network
-- `MET-A-007` Operator selects and activates a scenario from the predefined list
-- `MET-A-008` Required staffing for the active scenario shown to the operator
-- `MET-A-010` Steward graphical scenario overview on the mobile client
-- `MET-A-011` Control-room live coverage overview with steward positions
-- `MET-A-013` Steward sets current location with a single action
-- `MET-A-023` Append-only incident event log with actor and timestamp
-- `MET-A-025` Authentication and role-based interface routing
-
-**2 items are blocked** on an answer from Metro Service, down from five before Metro's August answers. They are not dead: read them, and bring the question to the next sprint review. Filter the issues by `status:blocked` to see them, and by `needs:metro` for everything that still carries a question for Metro.
 
 ## Getting it running locally
 
@@ -260,3 +239,26 @@ Claude Code and Codex were used as development aids to help us familiarise ourse
 ## Licence
 
 MIT, per Section 7 of the AAU and Metro Service collaboration framework.
+
+## The work cohort 2026
+
+28 backlog items across 10 epics, one GitHub issue each. [Board](https://github.com/orgs/aau-cph-sw5/projects) · [Full backlog](https://github.com/aau-cph-sw5/semester-docs/blob/main/backlog/case-a-emergency-scenarios.md)
+
+This case now carries the semester's machine-intelligence work: `MET-A-019`, scenario suggestion from a free-text incident description, and `MET-A-020`, its measured evaluation against expert-labelled examples, were raised to Must in August. Neither is in the starting set below, but the team that builds them should know from week one that they are coming in sprints 4 and 5.
+
+**Start with the minimum demonstrable product**, the 12 items proposed for sprints 1 to 3:
+
+- `MET-A-001` Derive the scenario domain model from the Metro alternative-operation presentations
+- `MET-A-002` Scenario reference data schema, persistence and seed loader
+- `MET-A-003` Scenario state contract published and versioned
+- `MET-A-004` Real-time propagation of scenario and position changes to connected clients
+- `MET-A-005` Active scenario and own assignment readable with no network
+- `MET-A-007` Operator selects and activates a scenario from the predefined list
+- `MET-A-008` Required staffing for the active scenario shown to the operator
+- `MET-A-010` Steward graphical scenario overview on the mobile client
+- `MET-A-011` Control-room live coverage overview with steward positions
+- `MET-A-013` Steward sets current location with a single action
+- `MET-A-023` Append-only incident event log with actor and timestamp
+- `MET-A-025` Authentication and role-based interface routing
+
+**2 items are blocked** on an answer from Metro Service, down from five before Metro's August answers. They are not dead: read them, and bring the question to the next sprint review. Filter the issues by `status:blocked` to see them, and by `needs:metro` for everything that still carries a question for Metro.
