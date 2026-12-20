@@ -1,5 +1,5 @@
 import { REQUEST_TIMEOUT_MS } from "../../shared/http";
-import { ApiError } from "./get-json";
+import { ApiError, getJson } from "./get-json";
 import type { Scenario } from "../../shared/types/v1/scenario";
 import type { ScenarioList } from "../../shared/types/v1/scenario-list";
 
@@ -8,7 +8,9 @@ export type ScenarioSummary = Pick<
   ScenarioList[number],
   "scenarioId" | "name"
 > &
-  Partial<Pick<ScenarioList[number], "covers">>;
+  Partial<
+    Pick<ScenarioList[number], "covers" | "lineGroup" | "currentVersion">
+  >;
 
 function isScenarioList(data: unknown): data is ScenarioSummary[] {
   return (
@@ -26,9 +28,25 @@ export async function fetchScenarios(
   signal: AbortSignal,
   fetchImpl: typeof fetch = fetch,
 ): Promise<ScenarioSummary[]> {
+  return fetchScenarioList("/api/v1/scenarios", token, signal, fetchImpl);
+}
+
+export async function fetchDeletedScenarios(
+  token: string,
+  signal: AbortSignal,
+): Promise<ScenarioSummary[]> {
+  return fetchScenarioList("/api/v1/deleted-scenarios", token, signal, fetch);
+}
+
+async function fetchScenarioList(
+  path: string,
+  token: string,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch,
+): Promise<ScenarioSummary[]> {
   let response: Response;
   try {
-    response = await fetchImpl("/api/v1/scenarios", {
+    response = await fetchImpl(path, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.any([
         signal,
@@ -46,7 +64,7 @@ export async function fetchScenarios(
   }
   if (!response.ok) {
     throw new ApiError(
-      `GET /api/v1/scenarios failed with ${response.status}`,
+      `GET ${path} failed with ${response.status}`,
       response.status,
     );
   }
@@ -65,6 +83,18 @@ function isScenario(data: unknown): data is Scenario {
     typeof scenario.name === "string" &&
     typeof scenario.currentVersion === "string" &&
     Array.isArray(scenario.versions)
+  );
+}
+
+export function fetchScenarioVersion(
+  token: string,
+  scenarioId: string,
+  versionId: number,
+): Promise<Scenario> {
+  return getJson(
+    `/api/v1/scenarios/${encodeURIComponent(scenarioId)}/versions/${versionId}`,
+    token,
+    isScenario,
   );
 }
 

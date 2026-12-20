@@ -21,7 +21,7 @@ export function ScenarioList({
   token: string;
   selectedId: string | null;
   onSelect: (scenarioId: string | null) => void;
-  onActivated: (scenarioId: string) => void;
+  onActivated: (scenarioId: string, name: string) => void;
   previewReady?: boolean;
   summary?: ReactNode;
 }) {
@@ -43,7 +43,7 @@ export function ScenarioList({
     onActivated: (scenarioId) => {
       switcher.reset();
       onSelect(scenarioId);
-      onActivated(scenarioId);
+      onActivated(scenarioId, names.get(scenarioId) ?? scenarioId);
     },
     // The map returns to the default map that it shows at the start.
     onStoodDown: () => onSelect(null),

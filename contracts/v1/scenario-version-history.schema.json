@@ -1,0 +1,16 @@
+{
+  "$id": "scenario-version-history.schema.json",
+  "title": "Scenario Version History",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "version", "revision", "isCurrent"],
+    "properties": {
+      "id": { "type": "integer", "minimum": 1 },
+      "version": { "type": "string" },
+      "revision": { "type": "string" },
+      "isCurrent": { "type": "boolean" }
+    }
+  }
+}

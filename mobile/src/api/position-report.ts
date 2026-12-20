@@ -22,7 +22,17 @@ const REPORT_ERRORS: Record<string, string> = {
   // reload or from another phone (#310). The app fetches the server's status.
   [ERROR_CODES.INVALID_STATUS_TRANSITION]:
     "Din status er ændret et andet sted. Vi henter din aktuelle status.",
+  // Other stewards filled the station first (#507). With the station's name
+  // where it is known: fullStationMessage.
+  [ERROR_CODES.STATION_FULLY_STAFFED]:
+    "Stationen har allerede nok stewards. Vælg en anden station.",
 };
+
+// The refusal of a station other stewards filled first (#507). Not
+// "dækket": covered means enough stewards have arrived (ADR 0015).
+export function fullStationMessage(station: string): string {
+  return `${station} har allerede nok stewards. Vælg en anden station.`;
+}
 
 // The text the steward reads for a refusal with the given error code.
 export function reportErrorMessage(code?: string): string {

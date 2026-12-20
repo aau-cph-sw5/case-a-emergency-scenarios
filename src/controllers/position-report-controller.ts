@@ -109,6 +109,14 @@ export async function postPositionReport(request: Request, response: Response) {
       `${report.taskDone === true ? "task done" : (report.event ?? "EN_ROUTE")} at ${station}, latest report at ${result.latestStation}`,
     );
   }
+  if (result.kind === "full") {
+    return refuse(
+      response,
+      409,
+      ERROR_CODES.STATION_FULLY_STAFFED,
+      `EN_ROUTE at ${station}, which already has the stewards it requires`,
+    );
+  }
   // A repeat changes nothing, so the operators are not told again.
   if (result.kind === "repeat") {
     return response.status(202).json({ accepted: true });
@@ -116,10 +124,6 @@ export async function postPositionReport(request: Request, response: Response) {
   const io = request.app.locals.io as Server | undefined;
   if (io) await syncStationRoom(io, userId, activation.lineGroup);
 
-  io?.to(roleRoom("OPERATOR", activation.lineGroup)).emit("position-report", {
-    ...report,
-    sentAt: now,
-  });
   // The deployments changed, so the control room of the same linegroup loads the activations again,
   // and the stewards' phones the active scenario, so their coverage and map
   io?.to(roleRoom("OPERATOR", activation.lineGroup)).emit(

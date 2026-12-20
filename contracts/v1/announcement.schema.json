@@ -1,0 +1,47 @@
+{
+  "$id": "announcement.schema.json",
+  "title": "Announcement",
+  "description": "One global chat announcement (MET-A-032): a one-way message from an operator to all stewards in the operator's line group. It belongs to the line group, not to an activation. No other fields are allowed.",
+  "type": "object",
+  "required": [
+    "id",
+    "clientMessageId",
+    "senderName",
+    "text",
+    "writtenAt",
+    "receivedAt"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Set by the server. A higher id was received later, and announcements are ordered by it."
+    },
+    "clientMessageId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The UUID the sending client generated, so it can recognise its own pending announcement."
+    },
+    "senderName": {
+      "type": "string",
+      "description": "The username of the operator account that sent it. Set by the server from the token."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "Free text. Plain text, never HTML or markup."
+    },
+    "writtenAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was written, from the sending device's clock. Shown to users, but never used for ordering."
+    },
+    "receivedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the server received it. Set by the server."
+    }
+  }
+}

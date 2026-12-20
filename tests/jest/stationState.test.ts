@@ -29,6 +29,7 @@ describe("getStationState", () => {
       statuses: ["UNMANNED", "UNMANNED"],
       current: 0,
       enRoute: 0,
+      extra: 0,
     });
   });
 
@@ -50,6 +51,8 @@ describe("getStationState", () => {
       statuses: ["PENDING", "MANNED", "UNMANNED"],
       current: 1,
       enRoute: 1,
+      // One required, one arrived and one on the way: one extra (#541).
+      extra: 1,
     });
   });
 });
@@ -134,13 +137,25 @@ describe("stationCoverage", () => {
     const deployments = [
       createDeployment("VAN", "MANNED"),
       createDeployment("FL", "MANNED"),
+    ];
+    expect(stationCoverage(requirements, { deployments })).toEqual({
+      VAN: "covered",
+      FL: "partial",
+      LIT: "gap",
+    });
+  });
+
+  it("lifts an empty station to partial when stewards are on the way", () => {
+    const deployments = [
+      createDeployment("VAN", "MANNED"),
+      createDeployment("FL", "MANNED"),
       createDeployment("FL", "PENDING"),
       createDeployment("LIT", "PENDING"),
     ];
     expect(stationCoverage(requirements, { deployments })).toEqual({
       VAN: "covered",
       FL: "partial",
-      LIT: "gap",
+      LIT: "partial",
     });
   });
 

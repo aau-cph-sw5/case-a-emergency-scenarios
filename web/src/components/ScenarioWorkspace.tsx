@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { LineGroupLabel } from "../../../shared/auth/line-groups";
 import { ScenarioList } from "../ScenarioList";
 import { useLiveData } from "../data/liveData";
 import { useScenario } from "../data/useScenario";
@@ -12,14 +13,16 @@ export function ScenarioWorkspace({
   selectedId,
   lineGroup,
   onSelect,
+  onActivated,
   statusBar,
   statusPopup,
   messagePanel,
 }: {
   token: string;
   selectedId: string | null;
-  lineGroup: "M1/M2" | "M3/M4";
+  lineGroup: LineGroupLabel;
   onSelect: (id: string | null) => void;
+  onActivated?: (scenarioId: string, name: string) => void;
   statusBar?: ReactNode;
   statusPopup?: ReactNode;
   messagePanel?: ReactNode;
@@ -43,7 +46,7 @@ export function ScenarioWorkspace({
             token={token}
             selectedId={selectedId}
             onSelect={onSelect}
-            onActivated={() => {}}
+            onActivated={onActivated ?? (() => {})}
             previewReady={scenario !== null}
             summary={statusBar}
           />
@@ -63,7 +66,7 @@ export function ScenarioWorkspace({
       }
       coverage={
         <>
-          {hasActiveScenario && <LiveCoverage />}
+          {hasActiveScenario && <LiveCoverage token={token} />}
           {(!hasActiveScenario || previewId !== null) && (
             <ScenarioPreview scenarioId={previewId} preview={preview} />
           )}

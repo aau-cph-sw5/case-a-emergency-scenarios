@@ -302,3 +302,26 @@ test("rejects a report for a superseded scenario without blocking the next", asy
   assert.deepEqual(result.superseded, [old]);
   assert.deepEqual(await queue.getPending("steward-1"), []);
 });
+
+test("rejects a report for a full station without blocking the next (#507)", async () => {
+  const queue = createPositionReportQueueStore(memoryStorage());
+  const full = aReport("report-full");
+  const next = { ...aReport("report-next"), station: "Station C" };
+
+  await queue.enqueue(full);
+  await queue.enqueue(next);
+
+  const delivery = createPositionReportDelivery(queue, async (token, item) =>
+    item.id === "report-full"
+      ? { status: "rejected", httpStatus: 409, code: "E1008" }
+      : { status: "accepted" },
+  );
+
+  const result = await delivery.flush("steward-1", "test-token");
+
+  assert.equal(result.rejected, 1);
+  assert.equal(result.acknowledged, 1);
+  assert.deepEqual(result.full, [full]);
+  assert.deepEqual(result.superseded, []);
+  assert.deepEqual(await queue.getPending("steward-1"), []);
+});

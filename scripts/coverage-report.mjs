@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { gitPath } from "./lib/run.mjs";
 
 function main() {
   const MINIMUM = 80;
@@ -124,7 +125,7 @@ function main() {
 
   const changed = base
     ? execFileSync(
-        "git",
+        gitPath(),
         [
           "diff",
           "--name-only",

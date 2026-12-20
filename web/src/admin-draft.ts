@@ -1,4 +1,8 @@
-type LineGroup = "M1/M2" | "M3/M4";
+import {
+  LINE_GROUP_LABELS,
+  type LineGroupLabel,
+} from "../../shared/auth/line-groups";
+
 type Route = {
   id: number;
   from: string;
@@ -10,6 +14,7 @@ type Route = {
   maximumTrains: number;
   stations: string[];
   stops?: string[];
+  displayIncomplete?: boolean;
 };
 type StationStaffing = {
   station: string;
@@ -21,11 +26,24 @@ type StationStaffing = {
     dayPattern: string;
     startTime: string;
     endTime: string;
+    originalDayPattern?: string;
   }[];
 };
 
 export type ScenarioDraft = {
-  lineGroup: LineGroup;
+  lineGroup: LineGroupLabel;
+  edit?: {
+    scenarioId: string;
+    expectedVersion: string;
+    sourceVersionId?: number;
+    sourceVersion?: string;
+    baseline?: string;
+    coveredSegments?: {
+      stationA: string;
+      stationB: string;
+      trackNumber: number;
+    }[];
+  };
   view: "editor" | "staffing";
   editingLine: boolean;
   editingRouteId?: number | null;
@@ -68,11 +86,33 @@ function draftKey(token: string): string | null {
 function validDraft(value: unknown): value is ScenarioDraft {
   if (!value || typeof value !== "object") return false;
   const draft = value as Record<string, unknown>;
+  const edit = draft.edit as ScenarioDraft["edit"];
   const routes = draft.routes;
   const staffing = draft.staffing;
   return (
-    (draft.lineGroup === "M1/M2" || draft.lineGroup === "M3/M4") &&
+    Object.values(LINE_GROUP_LABELS).includes(
+      draft.lineGroup as LineGroupLabel,
+    ) &&
     (draft.view === "editor" || draft.view === "staffing") &&
+    (edit === undefined ||
+      (typeof edit === "object" &&
+        edit !== null &&
+        typeof edit.scenarioId === "string" &&
+        typeof edit.expectedVersion === "string" &&
+        (edit.sourceVersionId === undefined ||
+          (Number.isSafeInteger(edit.sourceVersionId) &&
+            edit.sourceVersionId > 0)) &&
+        (edit.sourceVersion === undefined ||
+          typeof edit.sourceVersion === "string") &&
+        (edit.baseline === undefined || typeof edit.baseline === "string") &&
+        (edit.coveredSegments === undefined ||
+          (Array.isArray(edit.coveredSegments) &&
+            edit.coveredSegments.every(
+              (segment) =>
+                typeof segment.stationA === "string" &&
+                typeof segment.stationB === "string" &&
+                (segment.trackNumber === 1 || segment.trackNumber === 2),
+            ))))) &&
     typeof draft.editingLine === "boolean" &&
     (draft.editingRouteId === undefined ||
       draft.editingRouteId === null ||
@@ -113,6 +153,8 @@ function validDraft(value: unknown): value is ScenarioDraft {
         /^#[0-9A-Fa-f]{6}$/.test(route.color) &&
         Number.isSafeInteger(route.maximumTrains) &&
         route.maximumTrains >= 0 &&
+        (route.displayIncomplete === undefined ||
+          typeof route.displayIncomplete === "boolean") &&
         (route.stops === undefined ||
           (Array.isArray(route.stops) &&
             route.stops.every(
@@ -128,7 +170,7 @@ function validDraft(value: unknown): value is ScenarioDraft {
         typeof item.station === "string" &&
         typeof item.placement === "string" &&
         Number.isSafeInteger(item.minimumStaffing) &&
-        item.minimumStaffing >= 1 &&
+        item.minimumStaffing >= (draft.edit ? 0 : 1) &&
         (item.windows === undefined ||
           (Array.isArray(item.windows) &&
             item.windows.every(

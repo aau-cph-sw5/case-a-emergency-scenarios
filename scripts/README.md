@@ -152,7 +152,12 @@ arrays. Stations have `code`, `name`, `x`, and `y`; segments have `trackNumber`,
 `operationType`, `trackNumber`, `maximumTrains`, `did`, `color` (a six-digit
 hex color such as `#008D40`), and ordered `stops`.
 Supply the actual DID and maximum train count for each normal pattern.
-Crossovers are outside this loader's scope.
+The file may also contain a `crossovers` array. Each crossover has `stationA`,
+`stationB` and `position`: it links track 1 and track 2 on the stretch between
+the two stations, `position` from 0 (at `stationA`) to 1 (at `stationB`). Both
+tracks must exist as segments, and each stretch has at most one crossover.
+Reseeding with a new `position` moves the stored crossover on that stretch
+instead of adding a second one.
 
 The complete input is validated before writing. The database write is one
 transaction. Reseeding updates the supplied stations, positions and normal

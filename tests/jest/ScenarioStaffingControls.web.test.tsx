@@ -132,19 +132,21 @@ describe("staffing controls", () => {
         new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
       ),
     );
-    const menu = container.querySelector('[aria-label="Dag: vælg dag"]')!;
+    // A browser sends keys to the focused element, which is the selected day.
+    expect(document.activeElement?.textContent).toContain("Mandag");
     await act(async () =>
-      menu.dispatchEvent(
+      document.activeElement!.dispatchEvent(
         new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
       ),
     );
     expect(document.activeElement?.textContent).toContain("Tirsdag");
     await act(async () =>
-      menu.dispatchEvent(
+      document.activeElement!.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       ),
     );
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(trigger);
   });
   it("replaces and deletes digits while keeping the time separator", async () => {
     function Form() {

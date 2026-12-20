@@ -76,6 +76,11 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "headwaySeconds": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "description": "Seconds between trains. Metro's M1/M2 operating plans give it; M3/M4 patterns and scenarios made in the admin editor have none."
+                    },
                     "did": {
                       "type": "string"
                     },

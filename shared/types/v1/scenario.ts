@@ -27,6 +27,10 @@ export interface Scenario {
          */
         trackNumber: number;
         maximumTrains: number;
+        /**
+         * Seconds between trains. Metro's M1/M2 operating plans give it; M3/M4 patterns and scenarios made in the admin editor have none.
+         */
+        headwaySeconds?: number;
         did: string;
         description?: string;
         route: {

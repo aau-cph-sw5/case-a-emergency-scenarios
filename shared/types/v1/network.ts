@@ -31,5 +31,15 @@ export interface Network {
     color?: string;
     [k: string]: unknown;
   }[];
+  crossovers?: {
+    id: number;
+    fromSegmentId: number;
+    fromPosition: number;
+    toSegmentId: number;
+    toPosition: number;
+    x: number | null;
+    y: number | null;
+    [k: string]: unknown;
+  }[];
   [k: string]: unknown;
 }

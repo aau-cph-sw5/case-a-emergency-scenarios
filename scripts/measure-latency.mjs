@@ -1,4 +1,4 @@
-// Measures how fast activations reach stewards and position reports reach operators
+// Measures how fast activations reach stewards and the signal after a position report reaches operators
 // Run with default 25 clients: npm run measure
 // Run with n clients: npm run measure -- n
 
@@ -14,8 +14,6 @@ if (!Number.isInteger(CLIENTS) || CLIENTS < 1) {
     `The number of clients must be a whole number above 0, got "${process.argv[2]}"`,
   );
 }
-const SCENARIO = "DEMO-002";
-const STATION = "Station C";
 const TARGET_MS = 3000;
 const TIMEOUT_MS = 10_000;
 
@@ -41,6 +39,15 @@ function post(path, token, body = {}) {
     },
     body: JSON.stringify(body),
   });
+}
+
+// Sends an authenticated GET to the API and returns the JSON body.
+async function get(path, token) {
+  const response = await fetch(`${URL}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error(`GET ${path} failed: ${response.status}`);
+  return response.json();
 }
 
 // Opens one simulated client socket and resolves once it is connected.
@@ -97,15 +104,20 @@ function report(title, samples, how) {
 async function main() {
   // Wake staging before measuring since render sleeps when inactive
   await fetch(`${URL}/healthcheck`);
-  // One token per role, shared by all simulated clients of that role.
-  const operatorToken = await login("operator", "operator123", "web");
-  const stewardToken = await login("steward", "steward123", "mobile");
+  // One token per role, shared by all simulated clients of that role, in the line group of the scenario.
+  const operatorToken = await login("operator-m3m4", "operator123", "web");
+  const stewardToken = await login("steward-m3m4", "steward123", "mobile");
+  // The first scenario of the operator's line group, so it works with any seed data.
+  const [scenario] = await get("/api/v1/scenarios", operatorToken);
+  if (!scenario) throw new Error("The M3/M4 line group has no scenarios");
+  const SCENARIO = scenario.scenarioId;
 
   // Connect the simulated steward clients and one operator client.
   const stewards = await Promise.all(
     Array.from({ length: CLIENTS }, () => connect(stewardToken)),
   );
   const operator = await connect(operatorToken);
+  let activationId;
 
   try {
     // Activation to every connected steward
@@ -119,6 +131,13 @@ async function main() {
         (e) => e.scenario?.scenarioId === SCENARIO,
       ),
     );
+    // The activation also signals the operator, which must arrive before the report is timed.
+    const activated = Promise.all([
+      Promise.all(activations),
+      collect(operator, "activations-changed", 1, t0),
+    ]);
+    // Keeps a timeout from crashing the script when the activation below fails.
+    activated.catch(() => {});
     const response = await post(
       `/api/v1/scenarios/${SCENARIO}/activate`,
       operatorToken,
@@ -126,33 +145,49 @@ async function main() {
     if (response.status === 409) {
       throw new Error(`${SCENARIO} is already active`);
     }
-    const { activationId } = await response.json();
+    if (response.status !== 201) {
+      throw new Error(`Activating ${SCENARIO} failed: ${response.status}`);
+    }
+    ({ activationId } = await response.json());
+    const [stewardTimes] = await activated;
+    // A station the activation requires stewards at, so the report is accepted.
+    const { staffing = [] } = await get(
+      "/api/v1/scenario-state",
+      operatorToken,
+    );
+    const station = staffing.find((entry) => entry.required > 0)?.station;
+    if (!station) throw new Error(`${SCENARIO} requires no stewards anywhere`);
     report(
       "Activation → steward",
-      (await Promise.all(activations)).flat(),
+      stewardTimes.flat(),
       `1 activation × ${CLIENTS} clients`,
     );
 
-    // Position reports from stewards to operator (all stewards report at once)
+    // One position report, timed until the operator gets activations-changed
     t0 = performance.now();
-    const reports = collect(operator, "position-report", CLIENTS, t0);
-    const body = {
+    const signals = collect(operator, "activations-changed", 1, t0);
+    const reported = await post("/api/v1/position-reports", stewardToken, {
       activationId,
       staff: "",
-      station: STATION,
+      station,
       reportedAt: new Date().toISOString(),
-    };
-    await Promise.all(
-      stewards.map(() => post("/api/v1/position-reports", stewardToken, body)),
-    );
-    report(
-      "Position report → operator",
-      await reports,
-      `${CLIENTS} simultaneous reports`,
-    );
+    });
+    if (reported.status !== 202) {
+      throw new Error(
+        `The position report failed: ${reported.status} ${await reported.text()}`,
+      );
+    }
+    report("Position report → operator", await signals, "1 report");
 
     console.log(`\nURL ${URL}, run ${new Date().toISOString()}`);
   } finally {
+    // Stand the scenario down so the next run can activate it again
+    if (activationId !== undefined) {
+      await post(
+        `/api/v1/activations/${activationId}/stand-down`,
+        operatorToken,
+      );
+    }
     // Close every socket that was opened
     [...stewards, operator].forEach((socket) => socket.disconnect());
   }

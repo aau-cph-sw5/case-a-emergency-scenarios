@@ -2,13 +2,14 @@
 // Never attach line numbers from a different version of a file.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { gitPath } from "./lib/run.mjs";
 
 const report = "coverage/lcov.info";
 const tested = process.env.GITHUB_SHA;
 if (tested && existsSync(report)) {
   const different = new Set(
     execFileSync(
-      "git",
+      gitPath(),
       ["diff", "--name-only", "--no-renames", "-z", tested, "HEAD"],
       { encoding: "utf8" },
     )

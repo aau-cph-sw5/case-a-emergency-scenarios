@@ -29,6 +29,17 @@ export async function getNetwork(): Promise<Network> {
                    WHERE ls.operating_pattern_id = op.id
                  ), '[]'::json)) ORDER BY op.normal_line, op.id)
         FROM operating_patterns op WHERE op.normal_line IS NOT NULL
+      ), '[]'::json),
+
+      'crossovers', COALESCE((
+        SELECT json_agg(json_build_object('id', c.id,
+                'fromSegmentId', c.from_track_segment_id,
+                'fromPosition', c.from_position,
+                'toSegmentId', c.to_track_segment_id,
+                'toPosition', c.to_position,
+                'x', p.x, 'y', p.y) ORDER BY c.id)
+        FROM crossovers c
+        LEFT JOIN crossover_map_positions p ON p.crossover_id = c.id
       ), '[]'::json)
     ) AS network
   `;

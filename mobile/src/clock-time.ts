@@ -6,3 +6,9 @@ export function clockTime(iso: string): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
+export function dayAndClockTime(iso: string, now = new Date()): string {
+  const moment = new Date(iso);
+  const time = clockTime(iso);
+  if (time === "" || moment.toDateString() === now.toDateString()) return time;
+  return `${moment.getDate()}.${moment.getMonth() + 1}. ${time}`;
+}

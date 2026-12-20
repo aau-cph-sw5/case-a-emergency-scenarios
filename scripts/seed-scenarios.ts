@@ -42,6 +42,7 @@ interface Pattern {
   routeCode: string;
   trackNumber: number;
   maximumTrains: number;
+  headwaySeconds?: number;
   did: string;
   color: string;
   description?: string;
@@ -166,6 +167,22 @@ export function validate(
       if (pattern.maximumTrains < 0) {
         errors.push(
           `${where}.maximumTrains is ${pattern.maximumTrains}, but must be 0 or more.`,
+        );
+      }
+      // Metro's M1/M2 operating plans give a headway for every pattern, so a
+      // missing one is a mistake in the file; M3/M4 plans give none.
+      if (pattern.headwaySeconds === undefined) {
+        if (lineGroup === "M1_M2") {
+          errors.push(
+            `${where}.headwaySeconds is missing; every M1/M2 pattern needs one.`,
+          );
+        }
+      } else if (
+        !Number.isInteger(pattern.headwaySeconds) ||
+        pattern.headwaySeconds <= 0
+      ) {
+        errors.push(
+          `${where}.headwaySeconds is ${pattern.headwaySeconds}, but must be a whole number of seconds above 0.`,
         );
       }
       const sequences = pattern.route.map((stop) => stop.sequence);
@@ -467,7 +484,8 @@ async function loadScenario(
     for (const pattern of version.operatingPlan.patterns) {
       const patternResult = await client.query(
         `INSERT INTO operating_patterns (scenario_version_id, operation_type, route_code, track_number,
-                maximum_trains, did, description, color) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+                maximum_trains, did, description, color, headway_seconds)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         [
           versionId,
           pattern.operationType,
@@ -477,6 +495,7 @@ async function loadScenario(
           pattern.did,
           pattern.description ?? null,
           pattern.color,
+          pattern.headwaySeconds ?? null,
         ],
       );
       const patternId: number = patternResult.rows[0].id;

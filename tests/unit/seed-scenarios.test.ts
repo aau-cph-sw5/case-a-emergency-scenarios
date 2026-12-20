@@ -205,6 +205,40 @@ test("a negative maximumTrains is rejected", () => {
   assert.match(errors[0], /^test\.json: .*maximumTrains is -2/);
 });
 
+test("an M1/M2 pattern without headwaySeconds is rejected", () => {
+  const scenario = validScenario();
+  scenario.lineGroup = "M1_M2";
+  const errors = validateScenario(scenario);
+  assert.equal(errors.length, 1);
+  assert.match(errors[0], /^test\.json: .*headwaySeconds is missing/);
+
+  scenario.versions[0].operatingPlan.patterns[0].headwaySeconds = 880;
+  assert.deepEqual(validateScenario(scenario), []);
+});
+
+test("an M3/M4 pattern may have a headway but needs none", () => {
+  const scenario = validScenario();
+  assert.equal(scenario.lineGroup, "M3_M4");
+  assert.deepEqual(validateScenario(scenario), []);
+  scenario.versions[0].operatingPlan.patterns[0].headwaySeconds = 220;
+  assert.deepEqual(validateScenario(scenario), []);
+});
+
+test("a headway that is not a whole number of seconds above 0 is rejected", () => {
+  for (const headwaySeconds of [0, -5, 2.5]) {
+    const scenario = validScenario();
+    scenario.lineGroup = "M1_M2";
+    scenario.versions[0].operatingPlan.patterns[0].headwaySeconds =
+      headwaySeconds;
+    const errors = validateScenario(scenario);
+    assert.equal(errors.length, 1, String(headwaySeconds));
+    assert.match(
+      errors[0],
+      new RegExp(`headwaySeconds is ${headwaySeconds}, but must be`),
+    );
+  }
+});
+
 function checkFiles(files: { fileName: string; text: string }[]) {
   return checkScenarioFiles(files, allowedStations, shaftCodes);
 }

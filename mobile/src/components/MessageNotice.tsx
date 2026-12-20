@@ -21,33 +21,54 @@ import {
 //
 // Only while the app is open: alerts with the app in the background are
 // MET-A-018.
+//
+// A Global chat announcement uses the same note in Global chat's
+// blue, with its own heading, so it is not taken for the station's chat.
+// When both show at once, the Global chat note sits offset below the
+// station's, so neither covers the other.
 export function MessageNotice({
   text: body,
   onOpen,
   onDismiss,
+  kind = "station",
+  offset = 0,
+  onHeight,
 }: {
   text: string;
   onOpen: () => void;
   onDismiss: () => void;
+  kind?: "station" | "global";
+  offset?: number;
+  onHeight?: (height: number) => void;
 }) {
+  const global = kind === "global";
+  const spoken = global
+    ? `Ny meddelelse i global chat: ${body}`
+    : `Ny besked fra kontrolrummet: ${body}`;
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(
-      `Ny besked fra kontrolrummet: ${body}`,
-    );
+    AccessibilityInfo.announceForAccessibility(spoken);
     const timer = setTimeout(onDismiss, motion.messageNoticeMs);
     return () => clearTimeout(timer);
-  }, [body, onDismiss]);
+  }, [spoken, onDismiss]);
 
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
+    <View
+      style={[styles.wrap, { top: spacing.small + offset }]}
+      pointerEvents="box-none"
+      onLayout={(event) => onHeight?.(event.nativeEvent.layout.height)}
+    >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Ny besked fra kontrolrummet: ${body}. Åbn chatten`}
+        accessibilityLabel={`${spoken}. Åbn chatten`}
         onPress={onOpen}
-        style={styles.notice}
-        testID="message-notice"
+        style={[styles.notice, global && styles.globalNotice]}
+        testID={global ? "global-chat-notice" : "message-notice"}
       >
-        <Text style={styles.who}>NY BESKED FRA KONTROLRUM</Text>
+        <Text style={styles.who}>
+          {global
+            ? "GLOBAL CHAT · TIL ALLE STEWARDS"
+            : "NY BESKED FRA KONTROLRUM"}
+        </Text>
         <Text style={styles.body} numberOfLines={2}>
           {body}
         </Text>
@@ -61,7 +82,6 @@ const styles = StyleSheet.create({
   // of it is below the notch and the clock.
   wrap: {
     left: spacing.large,
-    top: spacing.small,
     position: "absolute",
     right: spacing.large,
   },
@@ -71,6 +91,9 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: spacing.large,
     paddingVertical: spacing.medium,
+  },
+  globalNotice: {
+    backgroundColor: steward.globalChat.accent,
   },
   who: {
     ...text.label,

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deploymentsFromReports } from "../../src/repositories/deployment-status.ts";
+import { hasFreePlace, placesHeld } from "../../shared/scenario/staffing.ts";
 
 const free = (station) => ({
   status: "UNMANNED",
@@ -144,4 +145,73 @@ test("a report for a station outside the activation is ignored", () => {
     deploymentsFromReports(required, [report("7", "Z", "EN_ROUTE", "t1")]),
     required,
   );
+});
+
+// Places held and free places (#507).
+const held = (reports, requiredStaffing = 1, station = "A") => {
+  const deployments = deploymentsFromReports(required, reports);
+  return {
+    held: placesHeld(deployments, station),
+    free: hasFreePlace(deployments, station, requiredStaffing),
+  };
+};
+
+test("a station nobody reported for has a free place", () => {
+  assert.deepEqual(held([]), { held: 0, free: true });
+});
+
+test("a steward on the way fills a station that requires one", () => {
+  assert.deepEqual(held([report("7", "A", "EN_ROUTE", "t1")]), {
+    held: 1,
+    free: false,
+  });
+});
+
+test("arrived and done stewards hold places below the requirement", () => {
+  const reports = [
+    report("7", "A", "EN_ROUTE", "t1"),
+    report("7", "A", "ARRIVED", "t2"),
+    report("8", "A", "EN_ROUTE", "t3"),
+    report("8", "A", "ARRIVED", "t4"),
+    report("8", "A", "TASK_DONE", "t5"),
+  ];
+  assert.deepEqual(held(reports, 3), { held: 2, free: true });
+});
+
+test("a cancelled steward frees the place", () => {
+  const reports = [
+    report("7", "A", "EN_ROUTE", "t1"),
+    report("7", "A", "CANCELLED", "t2"),
+  ];
+  assert.deepEqual(held(reports), { held: 0, free: true });
+});
+
+test("a checked-out steward keeps the staff but frees the place", () => {
+  const reports = [
+    report("7", "A", "EN_ROUTE", "t1"),
+    report("7", "A", "ARRIVED", "t2"),
+    report("7", "A", "CHECKED_OUT", "t3"),
+  ];
+  const deployments = deploymentsFromReports(required, reports);
+  assert.equal(at(deployments, "A")[0].staff, "7");
+  assert.deepEqual(held(reports), { held: 0, free: true });
+});
+
+test("stewards at another station do not hold places here", () => {
+  assert.deepEqual(held([report("7", "B", "EN_ROUTE", "t1")]), {
+    held: 0,
+    free: true,
+  });
+});
+
+test("a station that requires nobody has no free place", () => {
+  assert.deepEqual(held([], 0), { held: 0, free: false });
+});
+
+test("a station staffed above its requirement is full and keeps its stewards", () => {
+  const reports = [
+    report("7", "A", "EN_ROUTE", "t1"),
+    report("8", "A", "EN_ROUTE", "t2"),
+  ];
+  assert.deepEqual(held(reports, 1), { held: 2, free: false });
 });

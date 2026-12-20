@@ -17,7 +17,7 @@ export type UserFormValues = {
 };
 
 // The same rule as user-create.schema.json and user-update.schema.json.
-const MIN_PASSWORD_LENGTH = 12;
+const MIN_PASSWORD_LENGTH = 8;
 
 function invalidReason(values: UserFormValues, creating: boolean) {
   if (creating && values.username.trim() === "") {
@@ -134,12 +134,17 @@ export function UserForm({
           ))}
         </select>
       </label>
+      {isSelf && (
+        <p className="user-form-note">
+          Når du gemmer, bliver du logget ud og skal logge ind igen.
+        </p>
+      )}
       {shownError && <p role="alert">{shownError}</p>}
       <div className="user-form-actions">
-        <button type="submit" disabled={saving}>
+        <button className="admin-primary" type="submit" disabled={saving}>
           {editing ? "Gem ændringer" : "Opret bruger"}
         </button>
-        <button type="button" onClick={onCancel}>
+        <button className="admin-secondary" type="button" onClick={onCancel}>
           Annullér
         </button>
       </div>

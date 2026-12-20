@@ -1,0 +1,36 @@
+{
+  "$id": "administration-log-entry.schema.json",
+  "title": "AdministrationLogEntry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "action",
+    "actorUserId",
+    "actorUsername",
+    "occurredAt",
+    "targetId"
+  ],
+  "properties": {
+    "id": { "type": "integer", "minimum": 1 },
+    "action": {
+      "enum": [
+        "ACCOUNT_CREATED",
+        "ACCOUNT_UPDATED",
+        "ACCOUNT_DELETED",
+        "SCENARIO_CREATED",
+        "SCENARIO_UPDATED",
+        "SCENARIO_DELETED",
+        "SCENARIO_RESTORED"
+      ]
+    },
+    "actorUserId": { "type": "integer", "minimum": 1 },
+    "actorUsername": { "type": "string" },
+    "occurredAt": { "type": "string", "format": "date-time" },
+    "targetId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The user ID for an account action or the scenario ID for a scenario action."
+    }
+  }
+}

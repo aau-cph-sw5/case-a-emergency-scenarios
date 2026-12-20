@@ -59,13 +59,15 @@ describe("StatusBar", () => {
       />,
     );
 
-    screen.getByText("TEST-001 Test scenario");
-    screen.getByText("Aktiveret af operator-001 · Aktiv i 00:42:10");
-    screen.getByText("0 af 3"); // stations covered
-    screen.getByText("⚠ 3 mangler dækning");
-    screen.getByText("1 af 4"); // stewards arrived out of needed
-    screen.getByText("1 på vej");
-    screen.getByText(/^● Live · opdateret/);
+    expect(screen.getByText("TEST-001 Test scenario")).toBeTruthy();
+    expect(
+      screen.getByText("Aktiveret af operator-001 · Aktiv i 00:42:10"),
+    ).toBeTruthy();
+    expect(screen.getByText("0 af 3")).toBeTruthy(); // stations covered
+    expect(screen.getByText("⚠ 3 mangler dækning")).toBeTruthy();
+    expect(screen.getByText("1 af 4")).toBeTruthy(); // stewards arrived out of needed
+    expect(screen.getByText("1 på vej")).toBeTruthy();
+    expect(screen.getByText(/^● Live · opdateret/)).toBeTruthy();
   });
 
   it("says all covered when every position is manned", () => {
@@ -85,9 +87,9 @@ describe("StatusBar", () => {
       />,
     );
 
-    screen.getByText("3 af 3");
-    screen.getByText("✓ Alle dækket");
-    screen.getByText("4 af 4");
+    expect(screen.getByText("3 af 3")).toBeTruthy();
+    expect(screen.getByText("✓ Alle dækket")).toBeTruthy();
+    expect(screen.getByText("4 af 4")).toBeTruthy();
     expect(screen.queryByText(/mangler dækning/)).toBeNull();
   });
 
@@ -102,8 +104,8 @@ describe("StatusBar", () => {
       />,
     );
 
-    screen.getByText("Intet aktivt scenarie");
-    screen.getByText("● Live · opdateret --:--");
+    expect(screen.getByText("Intet aktivt scenarie")).toBeTruthy();
+    expect(screen.getByText("● Live · opdateret --:--")).toBeTruthy();
     expect(screen.queryByText(/Aktiv i/)).toBeNull();
   });
 
@@ -117,7 +119,7 @@ describe("StatusBar", () => {
       />,
     );
 
-    screen.getByText("Intet aktivt scenarie");
+    expect(screen.getByText("Intet aktivt scenarie")).toBeTruthy();
   });
 
   it("says when the socket is disconnected", () => {
@@ -130,9 +132,11 @@ describe("StatusBar", () => {
       />,
     );
 
-    screen.getByText(
-      "⚠ Forbindelsen er afbrudt · informationen kan være forældet",
-    );
+    expect(
+      screen.getByText(
+        "⚠ Forbindelsen er afbrudt · informationen kan være forældet",
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText(/Live/)).toBeNull();
   });
 
@@ -167,7 +171,7 @@ describe("StatusBar", () => {
 
     // The bar's "1 af 4" against the list header's "1/4 stewards". The
     // station rows also say "1 på vej", so that text is not unique here.
-    screen.getByText("1 af 4");
-    screen.getByText("1/4 stewards · 1 på vej");
+    expect(screen.getByText("1 af 4")).toBeTruthy();
+    expect(screen.getByText("1/4 stewards · 1 på vej")).toBeTruthy();
   });
 });

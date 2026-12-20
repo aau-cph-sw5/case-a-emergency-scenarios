@@ -1,80 +1,142 @@
-/* Admin styling. */
-.user-admin-dashboard {
-  --admin-red: #e6140f;
-  --admin-ink: #1e1e1e;
-  --admin-line: #d0d0d0;
-  box-sizing: border-box;
-  min-height: 100dvh;
-  padding: 24px;
-  background: #fff;
-  color: var(--admin-ink);
-  font:
-    14px Arial,
-    sans-serif;
+/* User management follows the operator dashboard styling.
+   Colours, typography and corners come from the shared theme. */
+
+.user-admin-dashboard .user-admin-card {
+  min-width: 0;
+  margin: 20px;
+  padding: 22px;
+  border: 1px solid var(--operator-ink);
+  border-radius: var(--operator-radius-card);
+  background: var(--operator-white);
 }
-.user-admin-dashboard .admin-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.admin-menu {
-  display: flex;
-  gap: 12px;
-  margin: 24px 0;
-}
-.admin-menu button {
-  border: 1px solid var(--admin-line);
-  border-left: 4px solid var(--admin-red);
-  padding: 16px 24px;
-  background: #fff;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
+
 .user-admin-dashboard .admin-back {
-  margin: 16px 0;
+  margin: 0 0 16px;
 }
-.user-form [role="alert"] {
-  margin: 0;
-  color: var(--admin-red);
+/* Headings */
+.user-admin h2 {
+  margin: 0 0 16px;
+  font-size: var(--operator-text-24);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.3px;
+}
+.user-admin h3 {
+  margin: 24px 0 12px;
+  font-size: var(--operator-text-18);
+  font-weight: 700;
+}
+/* User table */
+.user-admin {
+  min-width: 0;
+}
+
+.user-table-scroll {
+  overflow-x: auto;
 }
 .user-admin table {
+  width: 100%;
   border-collapse: collapse;
-  margin-bottom: 24px;
+  margin: 16px 0 8px;
+  border-top: 3px solid var(--operator-ink);
 }
 .user-admin th,
 .user-admin td {
-  border-bottom: 1px solid var(--admin-line);
-  padding: 8px 12px;
+  border-bottom: 1px solid var(--operator-ink);
+  padding: 14px 12px;
   text-align: left;
 }
+.user-admin th {
+  color: var(--operator-muted);
+  font-size: var(--operator-text-12);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+.user-admin td {
+  font-size: var(--operator-text-14);
+}
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Disabled accounts remain visible in the table. */
+.user-disabled td:not(:last-child) {
+  opacity: 0.5;
+}
+/* User creation and editing forms */
 .user-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-width: 320px;
+  gap: 16px;
+  max-width: 420px;
+  margin: 16px 0 24px;
 }
 .user-form label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 7px;
+  font-size: var(--operator-text-13);
   font-weight: 700;
 }
 .user-form input,
 .user-form select {
-  padding: 6px 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 12px 10px;
+  border: 1px solid var(--operator-muted);
+  border-radius: var(--operator-radius-control);
+  background: var(--operator-white);
+  color: var(--operator-ink);
   font: inherit;
+  font-size: var(--operator-text-14);
   font-weight: 400;
+}
+.user-form input::placeholder {
+  color: var(--operator-muted);
+  opacity: 1;
+}
+.user-form [role="alert"] {
+  margin: 0;
+  color: var(--operator-red-text);
+}
+.user-form-note {
+  margin: 0;
+  font-weight: 700;
 }
 .user-form-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+/* User management actions */
+
+.user-actions .user-delete {
+  color: var(--operator-red-text);
+}
+
+.user-actions .user-delete:not(:disabled):hover {
+  border-color: var(--operator-red-text);
+}
+/* Responsive layout */
+@media (max-width: 600px) {
+  .user-admin-dashboard .user-admin-card {
+    margin: 12px;
+    padding: 20px 16px;
+  }
+  .user-form {
+    max-width: 100%;
+  }
+  .user-admin table {
+    min-width: 600px;
+  }
+  .user-admin th,
+  .user-admin td {
+    padding: 12px 8px;
+  }
+}
+.user-admin-back::before {
+  content: "←" / "";
+  margin-right: 6px;
 }

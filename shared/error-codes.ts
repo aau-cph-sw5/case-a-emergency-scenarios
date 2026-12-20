@@ -32,6 +32,7 @@ export const ERROR_CODES = {
   LOCAL_COPY_TOO_STALE: "E1005",
   INVALID_STATUS_TRANSITION: "E1006", // The status change is not permitted from the steward's current status
   NOT_CHECKED_IN_AT_STATION: "E1007", // The steward is not checked in at the station
+  STATION_FULLY_STAFFED: "E1008", // The station already has the stewards it requires
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -51,6 +52,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   E1004: "The station is not part of the active scenario",
   E1006: "The status change is not permitted from the steward's current status",
   E1007: "The steward is not checked in at the station",
+  E1008: "The station already has the stewards it requires",
 };
 
 export function errorBody(

@@ -91,6 +91,16 @@ test("generates a JWT secret when .env has no value", () => {
   assert.match(env, /^JWT_SECRET=[A-Za-z0-9_-]{64}$/m);
 });
 
+test("does not take the next line as the value of an empty JWT_SECRET", () => {
+  const dir = project('{"v":1}');
+  writeFileSync(path.join(dir, ".env"), "JWT_SECRET=\nDATABASE_URL=example\n");
+
+  ensureJwtSecret(dir);
+
+  const env = readFileSync(path.join(dir, ".env"), "utf8");
+  assert.match(env, /^JWT_SECRET=[A-Za-z0-9_-]{64}\nDATABASE_URL=example\n$/);
+});
+
 test("does not replace an existing JWT secret", () => {
   const dir = project('{"v":1}');
   const envFile = path.join(dir, ".env");

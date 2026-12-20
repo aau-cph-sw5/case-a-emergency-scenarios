@@ -1,3 +1,4 @@
+import { isScenarioAvailable } from "../repositories/scenario-edit-repository.js";
 import { getDatabase, type Db } from "../db/client.js";
 import {
   closeActivation,
@@ -13,6 +14,7 @@ import { appendEvent, type NewIncidentEvent } from "./incident-log-service.js";
 
 type WriteEvent = typeof appendEvent;
 export type LoggedActivationResult =
+  | { kind: "not-found" }
   | { kind: "already-active" }
   | { kind: "ok"; activation: StoredActivation; sequence: number };
 export type StandDownResult =
@@ -64,6 +66,8 @@ export function activateAndLog(
 ): Promise<LoggedActivationResult> {
   return getDatabase().begin(async (tx) => {
     await lockActivationLifecycle(tx);
+    if (!(await isScenarioAvailable(tx, scenario.scenarioId)))
+      return { kind: "not-found" };
     if (await findActiveActivation(scenario.lineGroup, tx))
       return { kind: "already-active" };
     return insertAndLog(tx, user, scenario, writeEvent);
@@ -102,6 +106,8 @@ export function switchAndLog(
 ): Promise<SwitchResult> {
   return getDatabase().begin(async (tx) => {
     await lockActivationLifecycle(tx);
+    if (!(await isScenarioAvailable(tx, scenario.scenarioId)))
+      return { kind: "not-found" };
     // Only the active scenario in the same line group can be replaced.
     const active = await findActiveActivation(scenario.lineGroup, tx);
     if (active?.activationId !== replaces)

@@ -8,8 +8,9 @@ import { useActiveScenario } from "../../../shared/offline/use-active-scenario";
 import { useSocketState } from "../../../shared/socket/useSocketState";
 import { colors, palette, text } from "../../../shared/Theme";
 import { apiBaseUrl } from "../api-base-url";
-import { reportErrorMessage } from "../api/position-report";
+import { fullStationMessage, reportErrorMessage } from "../api/position-report";
 import { StewardStatusControl } from "../components/StewardStatusControl";
+import { playConfirmation } from "../feedback/confirmation-sound";
 import { animateNextLayout } from "../motion";
 import {
   stewardStatus,
@@ -29,16 +30,19 @@ import { useStationMessageRetry } from "../offline/useStationMessageRetry";
 import { reportRejection, waitingReport } from "../offline/waiting-report";
 import { socket } from "../socket";
 import { useAppActive } from "../useAppActive";
+import { GlobalChat } from "./GlobalChat";
 import { liveNotices, NoticeStack, stoodDownNotice } from "./Notice";
 import { OfflineBanner } from "./OfflineBanner";
 import { withOwnStatus } from "./own-assignment";
 import { RoleView } from "./RoleView";
 import { StationChat } from "./StationChat";
+import { StewardMapOverlay } from "./StewardMapOverlay";
+import { ScenarioMap, ScenarioOverview } from "./ScenarioOverview";
 import {
-  oneRowPerStation,
-  ScenarioMap,
-  ScenarioOverview,
-} from "./ScenarioOverview";
+  deriveStewardMapModel,
+  fullStations,
+  requiredRows,
+} from "./steward-map-data";
 import { useNetwork } from "../network/useNetwork";
 
 // Shown on the saved copy, where only going on the way can be reported.
@@ -64,6 +68,16 @@ export function supersededMessage(
   return reports.length === 1
     ? `Din position ved ${stations} blev afvist, fordi scenariet blev stoppet eller skiftet, efter du sendte den.`
     : `${reports.length} positioner (${stations}) blev afvist, fordi scenariet blev stoppet eller skiftet, efter du sendte dem.`;
+}
+
+// Tells the steward which queued reports were refused because other stewards
+// filled the station before they arrived (#507).
+export function fullMessage(reports: FlushResult["full"]): string | null {
+  if (reports.length === 0) return null;
+  const stations = reports.map((report) => report.station).join(", ");
+  return reports.length === 1
+    ? `Din position ved ${stations} blev afvist, fordi ${stations} allerede havde nok stewards. Vælg en anden station.`
+    : `${reports.length} positioner (${stations}) blev afvist, fordi stationerne allerede havde nok stewards. Vælg en anden station.`;
 }
 
 // online is false when the phone has no connection or the session could not
@@ -213,14 +227,16 @@ export function StewardView({
     try {
       const result = await positionReportDelivery.flush(owner, token);
       const refused =
-        result.rejected > result.superseded.length
+        result.rejected > result.superseded.length + result.full.length
           ? "Positionen blev ikke modtaget."
           : null;
       // A delivered or refused report changes the server's copy, so it is fetched again.
       if (result.acknowledged > 0 || result.rejected > 0) void refresh();
-      const lines = [supersededMessage(result.superseded), refused].filter(
-        (line) => line !== null,
-      );
+      const lines = [
+        supersededMessage(result.superseded),
+        fullMessage(result.full),
+        refused,
+      ].filter((line) => line !== null);
       return {
         message: lines.length > 0 ? lines.join("\n") : null,
         blocked: result.blockedBy !== undefined,
@@ -342,7 +358,10 @@ export function StewardView({
       setReportStatus(null);
       return {
         ok: false,
-        message: reportErrorMessage(rejection.code),
+        message:
+          rejection.code === ERROR_CODES.STATION_FULLY_STAFFED
+            ? fullStationMessage(station)
+            : reportErrorMessage(rejection.code),
         ...(rejection.code === undefined ? {} : { code: rejection.code }),
       };
     }
@@ -383,10 +402,20 @@ export function StewardView({
         setOwnStatus(result.own);
         setSelected(undefined);
         setPinned(change.type === "cancel" ? ownStation : undefined);
+        // Check-in and check-out go straight to the server and are never
+        // queued, so ok means the server accepted them (MET-A-033).
+        if (change.type === "arrive") playConfirmation("checkIn");
+        if (change.type === "checkOut") playConfirmation("checkOut");
       } else setStatusError(result.message);
       // The server or the app's own check refused the change, so the app's
       // status is out of date (#310): a new copy brings the server's.
-      if (!result.ok && result.code === ERROR_CODES.INVALID_STATUS_TRANSITION) {
+      // So does a station other stewards filled first (#507): the new copy
+      // greys it out in the list.
+      if (
+        !result.ok &&
+        (result.code === ERROR_CODES.INVALID_STATUS_TRANSITION ||
+          result.code === ERROR_CODES.STATION_FULLY_STAFFED)
+      ) {
         void refresh();
       }
     } finally {
@@ -407,12 +436,25 @@ export function StewardView({
   // cancel first (the cross in the status card), and after arriving they
   // check out first.
   // A chosen station that a new copy of the scenario no longer has is
-  // dropped, so the slide cannot assign a station that is not there.
+  // dropped, so the slide cannot assign a station that is not there. So is
+  // one that other stewards have filled meanwhile (#507).
+  // A chosen station that other stewards fill is let go of for good, not just
+  // hidden while it is full, so it does not come back chosen, with BEKRÆFT
+  // ready, when one of them cancels (#507).
+  if (
+    selected !== undefined &&
+    shown !== null &&
+    fullStations(shown).has(selected)
+  ) {
+    setSelected(undefined);
+  }
   const chosen =
     selected !== undefined &&
-    (shown?.scenario.versions[0]?.stationRequirements ?? []).some(
+    shown !== null &&
+    (shown.scenario.versions[0]?.stationRequirements ?? []).some(
       (row) => row.station === selected,
-    )
+    ) &&
+    !fullStations(shown).has(selected)
       ? selected
       : undefined;
   // Not tied to sending: while an assignment is sent the BEKRÆFT slide and
@@ -447,10 +489,11 @@ export function StewardView({
   const cardStation = ownStation ?? chosen;
   const cardRequirement =
     cardStation && shown
-      ? // All rows of the station together, as in the list (#376).
-        oneRowPerStation(
-          shown.scenario.versions[0]?.stationRequirements ?? [],
-        ).find((requirement) => requirement.station === cardStation)
+      ? // All rows of the station together, as in the list (#376), with
+        // what it requires now (#507).
+        requiredRows(shown).find(
+          (requirement) => requirement.station === cardStation,
+        )
       : undefined;
   const cardCoverage =
     cardStation && shown && cardRequirement
@@ -495,11 +538,37 @@ export function StewardView({
         ? chatClosedSwitched(shown.scenario.name)
         : CHAT_CLOSED_CHECKED_OUT;
   const refreshScenario = useCallback(() => void refresh(), [refresh]);
-  // While the chat is open it covers the view, which a screen reader skips.
+  const checkedOutStation =
+    own?.status === "CHECKED_OUT" ? own.station : undefined;
+  const mapModel =
+    shown !== null && network !== null
+      ? deriveStewardMapModel(
+          counted ?? shown,
+          network,
+          ownStation,
+          checkedOutStation,
+        )
+      : null;
+  // While the chat or full-line map overlay is open it covers the view,
+  // which a screen reader skips.
   const [chatOpen, setChatOpen] = useState(false);
+  const [globalChatOpen, setGlobalChatOpen] = useState(false);
+  const [stationNoticeHeight, setStationNoticeHeight] = useState(0);
+  const [mapOpen, setMapOpen] = useState(false);
+  if (mapOpen && mapModel === null) setMapOpen(false);
+  const closeMap = useCallback(() => setMapOpen(false), []);
+  const handleChatOpenChange = useCallback((open: boolean) => {
+    setChatOpen(open);
+    if (open) setMapOpen(false);
+  }, []);
+  const handleGlobalChatOpenChange = useCallback((open: boolean) => {
+    setGlobalChatOpen(open);
+    if (open) setMapOpen(false);
+  }, []);
+  const obscured = chatOpen || globalChatOpen || mapOpen;
 
   return (
-    <RoleView title="Steward" onLogout={onLogout} obscured={chatOpen}>
+    <RoleView title="Steward" onLogout={onLogout} obscured={obscured}>
       {/* Activated and switched show over the screen and move nothing;
           stood down turns the status card (closed, below). */}
       <NoticeStack
@@ -513,8 +582,8 @@ export function StewardView({
           status, the map and the one control), the station list under it. */}
       <View
         style={styles.content}
-        accessibilityElementsHidden={chatOpen}
-        importantForAccessibility={chatOpen ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={obscured}
+        importantForAccessibility={obscured ? "no-hide-descendants" : "auto"}
       >
         {view.status === "loading" && (
           <Text style={styles.message}>Henter aktiv hændelse…</Text>
@@ -587,13 +656,13 @@ export function StewardView({
               shown && (
                 <ScenarioMap
                   snapshot={counted ?? shown}
+                  model={mapModel}
                   network={network}
                   networkIsCached={usingCached}
                   networkStatus={networkStatus}
                   assignedStation={ownStation}
-                  checkedOutStation={
-                    own?.status === "CHECKED_OUT" ? own.station : undefined
-                  }
+                  checkedOutStation={checkedOutStation}
+                  onExpand={() => setMapOpen(true)}
                 />
               )
             }
@@ -640,14 +709,34 @@ export function StewardView({
           <Text style={styles.report}>{reportStatus}</Text>
         )}
       </View>
-      {/* Over the whole view, header included, so it is the last child. */}
+      {/* Full-line map sits over the view and under StationChat so the chat
+          tab and incoming control-room notices stay visible and reachable. */}
+      {mapOpen && shown !== null && mapModel !== null && (
+        <StewardMapOverlay
+          key={activationId}
+          snapshot={counted ?? shown}
+          model={mapModel}
+          networkIsCached={usingCached}
+          networkStatus={networkStatus}
+          onClose={closeMap}
+        />
+      )}
       <StationChat
         token={token}
         station={chatStation}
         activationId={activationId}
         closedReason={chatClosedReason}
         onClosedByServer={refreshScenario}
-        onOpenChange={setChatOpen}
+        onOpenChange={handleChatOpenChange}
+        onNoticeHeight={setStationNoticeHeight}
+      />
+      {/* Announcements to all stewards, with or without a scenario. Drawn
+          after the station chat, so open it covers the station chat's tab. */}
+      <GlobalChat
+        token={token}
+        hideTab={chatOpen}
+        onOpenChange={handleGlobalChatOpenChange}
+        noticeOffset={stationNoticeHeight}
       />
     </RoleView>
   );

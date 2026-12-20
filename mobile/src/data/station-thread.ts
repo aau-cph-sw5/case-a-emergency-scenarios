@@ -52,14 +52,25 @@ export type ThreadResult<T> =
 // Reads one station's thread from the server (MET-A-029, #335, #445). The
 // steward must be checked in (ARRIVED) at the station; otherwise the server
 // refuses with E1007.
-export async function readStationThread(
+export function readStationThread(
   token: string,
   station: string,
 ): Promise<ThreadResult<StationThreadWithMessages>> {
-  const path = `${apiBaseUrl}/api/v1/station-threads/${encodeURIComponent(station)}`;
+  return readJson(
+    `/api/v1/station-threads/${encodeURIComponent(station)}`,
+    token,
+    isStationThreadWithMessages,
+  );
+}
+
+export async function readJson<T>(
+  path: string,
+  token: string,
+  isValid: (body: unknown) => body is T,
+): Promise<ThreadResult<T>> {
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = await fetch(`${apiBaseUrl}${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -77,7 +88,7 @@ export async function readStationThread(
     } catch {
       return { ok: false, message: NO_CONNECTION };
     }
-    if (!isStationThreadWithMessages(body)) {
+    if (!isValid(body)) {
       return { ok: false, message: SERVER_FAILED };
     }
     return {

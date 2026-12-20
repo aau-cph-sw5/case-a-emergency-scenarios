@@ -3,15 +3,16 @@ import { StationSelect } from "./StationSelect";
 import { routeColors, routeColorNames } from "../admin-line-colors";
 
 type Props = {
+  editingScenario?: boolean;
   from: string;
   to: string;
   stations: string[];
   stationNames?: Readonly<Record<string, string>>;
   updateSelectedStops: (stops: string[]) => void;
   type: "PENDULUM" | "ROUNDTRIP";
-  setManualType: Dispatch<SetStateAction<"PENDULUM" | "ROUNDTRIP" | null>>;
+  setManualType: (operation: "PENDULUM" | "ROUNDTRIP") => void;
   track: 1 | 2;
-  setTrack: Dispatch<SetStateAction<1 | 2>>;
+  setTrack: (track: 1 | 2) => void;
   lineColor: string;
   setLineColor: Dispatch<SetStateAction<string>>;
   did: string;
@@ -22,13 +23,16 @@ type Props = {
   setPathIndex: Dispatch<SetStateAction<number>>;
   choices: string[][];
   path?: string[];
+  routeRepeatsStations: boolean;
   roundtripAllowed: boolean;
   turnbacks: { start: boolean; end: boolean };
   editingRouteId: number | null;
+  lineHasChanges: boolean;
   addLine: (event: FormEvent<HTMLFormElement>) => void;
   onCancel: () => void;
 };
 export function ScenarioLineForm({
+  editingScenario,
   from,
   to,
   stations,
@@ -48,24 +52,28 @@ export function ScenarioLineForm({
   setPathIndex,
   choices,
   path,
+  routeRepeatsStations,
   roundtripAllowed,
   turnbacks,
   editingRouteId,
+  lineHasChanges,
   addLine,
   onCancel,
 }: Props) {
   return (
     <form className="admin-line-form" onSubmit={addLine}>
       <StationSelect
+        disabled={editingScenario}
         label="Fra station"
         value={from}
-        stations={stations}
+        stations={stations.filter((station) => station !== to)}
         stationNames={stationNames}
         onChange={(station) => {
-          updateSelectedStops([station]);
+          updateSelectedStops(to ? [station, to] : [station]);
         }}
       />
       <StationSelect
+        disabled={editingScenario}
         label="Til station"
         value={to}
         stations={stations.filter((station) => station !== from)}
@@ -74,7 +82,7 @@ export function ScenarioLineForm({
           updateSelectedStops(from ? [from, station] : [station]);
         }}
       />
-      <fieldset className="admin-choice-field">
+      <fieldset disabled={editingScenario} className="admin-choice-field">
         <legend>Driftstype</legend>
         <div className="admin-choice">
           {(["PENDULUM", "ROUNDTRIP"] as const).map((operation) => (
@@ -93,7 +101,7 @@ export function ScenarioLineForm({
         </div>
       </fieldset>
       {type === "PENDULUM" && (
-        <fieldset className="admin-choice-field">
+        <fieldset disabled={editingScenario} className="admin-choice-field">
           <legend>Spor</legend>
           <div className="admin-choice">
             {([1, 2] as const).map((number) => (
@@ -169,33 +177,47 @@ export function ScenarioLineForm({
           </select>
         </label>
       )}
-      {type === "ROUNDTRIP" && path && !roundtripAllowed && (
+      {!editingScenario &&
+        type === "ROUNDTRIP" &&
+        path &&
+        !roundtripAllowed && (
+          <p className="admin-notice admin-line-wide" role="status">
+            Tosporsdrift kræver et sporskifte på strækningen lige ved begge
+            endestationer. Der mangler sporskifte ved{" "}
+            {[!turnbacks.start && from, !turnbacks.end && to]
+              .filter(Boolean)
+              .join(" og ")}
+            .
+          </p>
+        )}
+      {!editingScenario && routeRepeatsStations && (
         <p className="admin-notice admin-line-wide" role="status">
-          Tosporsdrift kræver et sporskifte på strækningen lige ved begge
-          endestationer. Der mangler sporskifte ved{" "}
-          {[!turnbacks.start && from, !turnbacks.end && to]
-            .filter(Boolean)
-            .join(" og ")}
-          .
+          Ruten passerer en station mere end én gang. Vælg en anden kombination
+          af stop.
         </p>
       )}
-      {from && to && choices.length === 0 && (
-        <p className="admin-notice admin-line-wide">
-          Vælg to forskellige stationer med en forbindelse.
-        </p>
-      )}
+      {!editingScenario &&
+        from &&
+        to &&
+        choices.length === 0 &&
+        !routeRepeatsStations && (
+          <p className="admin-notice admin-line-wide">
+            Vælg to forskellige stationer med en forbindelse.
+          </p>
+        )}
       <div className="admin-form-actions admin-line-wide">
         <button
           type="submit"
           className="admin-primary"
           disabled={
+            (editingRouteId !== null && !lineHasChanges) ||
             !path ||
             !did.trim() ||
             maximumTrains === "" ||
             !Number.isInteger(Number(maximumTrains)) ||
             Number(maximumTrains) < 0 ||
             Number(maximumTrains) > 2147483647 ||
-            (type === "ROUNDTRIP" && !roundtripAllowed)
+            (!editingScenario && type === "ROUNDTRIP" && !roundtripAllowed)
           }
         >
           {editingRouteId === null ? "Tilføj linje" : "Gem ændringer"}

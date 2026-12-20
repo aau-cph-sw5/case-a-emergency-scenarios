@@ -1,12 +1,16 @@
-import type { Route, LineGroup } from "../admin-routes";
+import type { Route } from "../admin-routes";
+import type { LineGroupLabel } from "../../../shared/auth/line-groups";
 type Props = {
-  lineGroup: LineGroup;
+  lineGroup: LineGroupLabel;
+  editingScenario?: boolean;
+  sourceVersion?: string;
   scenarioId: string;
   setScenarioId: (value: string) => void;
   scenarioName: string;
   setScenarioName: (value: string) => void;
   routes: Route[];
   editingLine: boolean;
+  lineHasChanges: boolean;
   onGroup: () => void;
   onCreate: () => void;
   onEdit: (route: Route) => void;
@@ -15,12 +19,15 @@ type Props = {
 };
 export function ScenarioLineSidebar({
   lineGroup,
+  editingScenario,
+  sourceVersion,
   scenarioId,
   setScenarioId,
   scenarioName,
   setScenarioName,
   routes,
   editingLine,
+  lineHasChanges,
   onGroup,
   onCreate,
   onEdit,
@@ -30,14 +37,18 @@ export function ScenarioLineSidebar({
   return (
     <aside className="admin-sidebar">
       <button className="admin-back" type="button" onClick={onGroup}>
-        ← Vælg linjegruppe
+        {editingScenario ? "← Tilbage" : "← Vælg linjegruppe"}
       </button>
-      <h1>Opret scenarie</h1>
+      <h1>{editingScenario ? "Rediger scenarie" : "Opret scenarie"}</h1>
+      {editingScenario && sourceVersion && (
+        <p className="admin-muted">Redigerer version {sourceVersion}</p>
+      )}
       <p className="admin-muted">Linjegruppe: {lineGroup}</p>
       <div className="admin-scenario-details">
         <label>
           Scenarie-ID
           <input
+            disabled={editingScenario}
             value={scenarioId}
             onChange={(event) => setScenarioId(event.target.value)}
           />
@@ -53,14 +64,16 @@ export function ScenarioLineSidebar({
       </div>
       <div className="admin-section-heading">
         <h2>Linjer</h2>
-        <button
-          className="admin-primary"
-          type="button"
-          onClick={onCreate}
-          disabled={editingLine}
-        >
-          Opret linje
-        </button>
+        {!editingScenario && (
+          <button
+            className="admin-primary"
+            type="button"
+            onClick={onCreate}
+            disabled={editingLine}
+          >
+            Opret linje
+          </button>
+        )}
       </div>
       {routes.length === 0 ? (
         <p className="admin-muted">Ingen linjer oprettet endnu.</p>
@@ -72,7 +85,7 @@ export function ScenarioLineSidebar({
                 type="button"
                 className="admin-route-edit"
                 onClick={() => onEdit(route)}
-                disabled={editingLine}
+                disabled={editingLine && lineHasChanges}
                 aria-label={`Rediger linje ${route.from} til ${route.to}`}
               >
                 <span
@@ -91,14 +104,16 @@ export function ScenarioLineSidebar({
                   </small>
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => onRemove(route.id)}
-                disabled={editingLine}
-                aria-label={`Fjern linje ${route.from} til ${route.to}`}
-              >
-                Fjern
-              </button>
+              {!editingScenario && (
+                <button
+                  type="button"
+                  onClick={() => onRemove(route.id)}
+                  disabled={editingLine}
+                  aria-label={`Fjern linje ${route.from} til ${route.to}`}
+                >
+                  Fjern
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -106,7 +121,11 @@ export function ScenarioLineSidebar({
       <button
         className="admin-primary"
         type="button"
-        disabled={routes.length === 0 || editingLine || !scenarioName.trim()}
+        disabled={
+          (!editingScenario && routes.length === 0) ||
+          editingLine ||
+          !scenarioName.trim()
+        }
         onClick={onNext}
       >
         Næste: bemanding

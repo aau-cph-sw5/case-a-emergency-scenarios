@@ -1,0 +1,15 @@
+{
+  "$id": "staffing-change-request.schema.json",
+  "title": "Staffing Change Request",
+  "type": "object",
+  "required": ["required"],
+  "additionalProperties": false,
+  "properties": {
+    "required": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 99,
+      "description": "How many stewards the station requires from now on in the activation (#541). 0 means the station needs nobody."
+    }
+  }
+}

@@ -1,19 +1,26 @@
+import type { ReactNode } from "react";
+import { AdminScenarioList } from "./components/AdminScenarioList";
 import MapRender from "../../shared/MapRenderer";
+import { ConfirmDialog } from "./components/ConfirmDialog";
 import { useScenarioBuilder } from "./useScenarioBuilder";
 import { ScenarioStaffing } from "./components/ScenarioStaffing";
 import { ScenarioLineSidebar } from "./components/ScenarioLineSidebar";
 import { ScenarioLineMap } from "./components/ScenarioLineMap";
 import { ScenarioLineForm } from "./components/ScenarioLineForm";
+import { TopBar } from "./components/TopBar";
+import { operatorCssVars } from "../../shared/Theme";
 import "./AdminDashboard.css";
 
 export function ScenarioBuilder({
   token,
   onLogout,
   onUsers,
+  homeActions,
 }: {
   token: string;
   onLogout: () => void;
   onUsers: () => void;
+  homeActions?: ReactNode;
 }) {
   const builder = useScenarioBuilder(token);
   const { network, networkError, retryNetwork, view, setView, lineGroup } =
@@ -30,10 +37,16 @@ export function ScenarioBuilder({
     saving,
     saveError,
     createdId,
+    createdVersion,
+    edit,
+    beginEdit,
+    editError,
+    loadingEdit,
   } = builder;
   const {
     editingLine,
     editingRouteId,
+    lineHasChanges,
     from,
     setFrom,
     to,
@@ -41,8 +54,9 @@ export function ScenarioBuilder({
     selectedStops,
     setSelectedStops,
     setManualType,
+    changeOperationType,
     track,
-    setTrack,
+    changeTrack,
     lineColor,
     setLineColor,
     did,
@@ -62,82 +76,125 @@ export function ScenarioBuilder({
     type,
     choices,
     path,
+    routeRepeatsStations,
     ringStations,
     roundtripAllowed,
     backgroundLines,
     backgroundColors,
     mapLines,
+    unshownRoutes,
     colors,
     mapCrossovers,
+    mapTurnbackExtensions,
     mapStops,
     turnbacks,
   } = builder;
   const {
     discardDraft,
     confirmDiscard,
+    pendingDiscard,
+    answerDiscard,
     navigate,
     selectGroup,
     resetLineDraft,
     startLine,
     editLine,
     updateSelectedStops,
+    clearSelectedStops,
     selectStation,
     addLine,
     saveScenario,
     createAnother,
   } = builder;
   return (
-    <main className="admin-dashboard">
-      <header className="admin-header">
-        <div className="admin-brand">
-          <span className="admin-brand-mark" aria-hidden="true">
-            M
-          </span>
-          <strong>Metro Service</strong>
-        </div>
-        <div className="admin-profile">
-          <strong>Admin</strong>
-          <button
-            className="admin-logout"
-            onClick={() => {
-              if (!confirmDiscard()) return;
-              discardDraft();
-              setView("home");
-              onLogout();
-            }}
-            type="button"
-          >
-            Log ud
-          </button>
-        </div>
-      </header>
+    <main className="admin-dashboard" style={operatorCssVars}>
+      <TopBar
+        name="Admin"
+        onLogout={() => {
+          confirmDiscard(() => {
+            discardDraft();
+            setView("home");
+            onLogout();
+          });
+        }}
+      />
+      {pendingDiscard && (
+        <ConfirmDialog
+          message="Vil du forlade scenariet? Dine ændringer bliver slettet."
+          confirmLabel="Forlad scenariet"
+          onConfirm={() => answerDiscard(true)}
+          onCancel={() => answerDiscard(false)}
+        />
+      )}
       {view === "home" && (
         <div className="admin-content">
           <section className="admin-home">
             <h1>Admin</h1>
+            <p className="admin-home-intro">Vælg, hvad du vil administrere.</p>
+            <div className="admin-home-actions">
+              <button
+                className="admin-home-card"
+                type="button"
+                onClick={() => navigate("scenarios")}
+              >
+                <strong>Scenarier</strong>
+                <span>Opret og administrer scenarier</span>
+              </button>
+              <button
+                className="admin-home-card"
+                type="button"
+                onClick={onUsers}
+              >
+                <strong>Brugere</strong>
+                <span>Administrer brugere og roller</span>
+              </button>
+              {homeActions}
+            </div>
+          </section>
+        </div>
+      )}
+      {view === "scenarios" && (
+        <div className="admin-content">
+          <section className="admin-scenarios">
             <button
-              className="admin-primary"
+              className="admin-back"
               type="button"
-              onClick={() => navigate("group")}
+              onClick={() => navigate("home")}
             >
-              Opret scenarie
+              ← Tilbage
             </button>
-            <button className="admin-secondary" type="button" onClick={onUsers}>
-              Brugere
-            </button>
+            {editError && <p role="alert">{editError}</p>}
+            {loadingEdit && <p role="status">Åbner scenarie…</p>}
+            <AdminScenarioList
+              token={token}
+              onEdit={(id, versionId) => void beginEdit(id, versionId)}
+              onCreate={() => navigate("group")}
+              loadingEdit={loadingEdit}
+              network={network}
+            />
           </section>
         </div>
       )}
       {view === "complete" && (
         <div className="admin-content" role="status">
-          <h1>Scenarie oprettet</h1>
-          <p>Scenarie {createdId} er gemt.</p>
+          <h1>{edit ? "Scenarie opdateret" : "Scenarie oprettet"}</h1>
+          <p>
+            Scenarie {createdId}
+            {createdVersion ? ` · version ${createdVersion}` : ""} er gemt.
+          </p>
           <button
             type="button"
             className="admin-primary"
             onClick={createAnother}
           >
             Opret et nyt scenarie
+          </button>
+          <button
+            type="button"
+            className="admin-secondary"
+            onClick={() => navigate("scenarios")}
+          >
+            Tilbage til scenarier
           </button>
         </div>
       )}
@@ -147,7 +204,7 @@ export function ScenarioBuilder({
             <button
               className="admin-back"
               type="button"
-              onClick={() => navigate("home")}
+              onClick={() => navigate("scenarios")}
             >
               ← Tilbage
             </button>
@@ -171,6 +228,7 @@ export function ScenarioBuilder({
       )}
       {view === "staffing" && (
         <ScenarioStaffing
+          unshownRoutes={unshownRoutes}
           stations={[
             ...new Set(baseLines.flatMap((line) => line.connections.flat())),
           ]}
@@ -206,6 +264,7 @@ export function ScenarioBuilder({
                   ringStations={ringStations}
                   availableSegments={network?.segments}
                   crossovers={mapCrossovers}
+                  turnbackExtensions={mapTurnbackExtensions}
                   markedStations={markedStations}
                   stopStations={mapStops}
                   highlightColor="#b42420"
@@ -219,6 +278,7 @@ export function ScenarioBuilder({
           onBack={() => setView("editor")}
           scenarioId={scenarioId}
           setScenarioId={setScenarioId}
+          editingScenario={Boolean(edit)}
           onSave={() => void saveScenario()}
           saving={saving}
           saveError={saveError}
@@ -235,7 +295,11 @@ export function ScenarioBuilder({
           </button>
           <p>{networkError ?? "Indlæser metronetværk…"}</p>
           {networkError && (
-            <button type="button" onClick={retryNetwork}>
+            <button
+              className="admin-secondary"
+              type="button"
+              onClick={retryNetwork}
+            >
               Prøv igen
             </button>
           )}
@@ -254,7 +318,11 @@ export function ScenarioBuilder({
             Metronetværket er ufuldstændigt. Kontrollér netværksdata og prøv
             igen.
           </p>
-          <button type="button" onClick={retryNetwork}>
+          <button
+            className="admin-secondary"
+            type="button"
+            onClick={retryNetwork}
+          >
             Prøv igen
           </button>
         </div>
@@ -263,13 +331,16 @@ export function ScenarioBuilder({
         <div className="admin-workspace">
           <ScenarioLineSidebar
             lineGroup={lineGroup}
+            editingScenario={Boolean(edit)}
+            sourceVersion={edit?.sourceVersion}
             scenarioId={scenarioId}
             setScenarioId={setScenarioId}
             scenarioName={scenarioName}
             setScenarioName={setScenarioName}
             routes={routes}
             editingLine={editingLine}
-            onGroup={() => navigate("group")}
+            lineHasChanges={lineHasChanges}
+            onGroup={() => navigate(edit ? "scenarios" : "group")}
             onCreate={() => startLine()}
             onEdit={editLine}
             onRemove={(id) =>
@@ -280,6 +351,8 @@ export function ScenarioBuilder({
             onNext={() => setView("staffing")}
           />
           <ScenarioLineMap
+            unshownRoutes={unshownRoutes}
+            editingScenario={Boolean(edit)}
             lineGroup={lineGroup}
             editingLine={editingLine}
             from={from}
@@ -297,12 +370,7 @@ export function ScenarioBuilder({
               setManualType("ROUNDTRIP");
               setPathIndex(0);
             }}
-            onClear={() => {
-              setSelectedStops([]);
-              setFrom("");
-              setTo("");
-              setPathIndex(0);
-            }}
+            onClear={clearSelectedStops}
             backgroundLines={backgroundLines}
             mapLines={mapLines}
             backgroundColors={backgroundColors}
@@ -312,6 +380,7 @@ export function ScenarioBuilder({
             ringStations={ringStations}
             availableSegments={network.segments}
             mapCrossovers={mapCrossovers}
+            mapTurnbackExtensions={mapTurnbackExtensions}
             mapStops={mapStops}
             selectStation={selectStation}
           />
@@ -325,15 +394,16 @@ export function ScenarioBuilder({
             </h2>
             {editingLine ? (
               <ScenarioLineForm
+                editingScenario={Boolean(edit)}
                 from={from}
                 to={to}
                 stations={stations}
                 stationNames={network.stationNames}
                 updateSelectedStops={updateSelectedStops}
                 type={type}
-                setManualType={setManualType}
+                setManualType={changeOperationType}
                 track={track}
-                setTrack={setTrack}
+                setTrack={changeTrack}
                 lineColor={lineColor}
                 setLineColor={setLineColor}
                 did={did}
@@ -342,11 +412,13 @@ export function ScenarioBuilder({
                 setMaximumTrains={setMaximumTrains}
                 pathIndex={pathIndex}
                 setPathIndex={setPathIndex}
-                choices={choices}
+                choices={edit && path ? [path] : choices}
                 path={path}
+                routeRepeatsStations={routeRepeatsStations}
                 roundtripAllowed={roundtripAllowed}
                 turnbacks={turnbacks}
                 editingRouteId={editingRouteId}
+                lineHasChanges={lineHasChanges}
                 addLine={addLine}
                 onCancel={() => {
                   resetLineDraft();

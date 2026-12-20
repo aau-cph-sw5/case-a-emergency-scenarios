@@ -703,6 +703,24 @@ test("GET /api/v1/scenarios/:scenarioId returns 404 for another line group's sce
   assert.equal(own.status, 200);
 });
 
+test("GET /api/v1/scenarios/:scenarioId gives a pattern's headway only when it has one", async () => {
+  const patternsOf = async (scenarioId: string, headers: HeadersInit) => {
+    const response = await fetch(`${baseUrl}/api/v1/scenarios/${scenarioId}`, {
+      headers,
+    });
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(validate(body, "scenario.schema.json"), []);
+    return body.versions[0].operatingPlan.patterns as Record<string, unknown>[];
+  };
+
+  // DEMO-001 is M1/M2, so its fixture has a headway; DEMO-002 is M3/M4.
+  const [m1m2] = await patternsOf("DEMO-001", await operatorHeaders());
+  assert.equal(m1m2.headwaySeconds, 600);
+  const [m3m4] = await patternsOf("DEMO-002", await m3m4OperatorHeaders());
+  assert.equal("headwaySeconds" in m3m4, false);
+});
+
 test("GET /api/v1/scenarios/:scenarioId returns 404 for an unknown id", async () => {
   const headers = await operatorHeaders();
   const unknown = await fetch(`${baseUrl}/api/v1/scenarios/wrongId`, {

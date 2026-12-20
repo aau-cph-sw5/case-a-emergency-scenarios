@@ -14,36 +14,20 @@ export interface CreateScenarioRequest {
   /**
    * @minItems 1
    */
-  patterns: [
-    {
-      operationType: "PENDULUM" | "ROUNDTRIP";
-      trackNumber: 1 | 2 | 12;
-      did: string;
-      maximumTrains: number;
-      /**
-       * @minItems 2
-       */
-      stops: [string, string, ...string[]];
-      /**
-       * Display color for this operating pattern.
-       */
-      color: string;
-    },
-    ...{
-      operationType: "PENDULUM" | "ROUNDTRIP";
-      trackNumber: 1 | 2 | 12;
-      did: string;
-      maximumTrains: number;
-      /**
-       * @minItems 2
-       */
-      stops: [string, string, ...string[]];
-      /**
-       * Display color for this operating pattern.
-       */
-      color: string;
-    }[],
-  ];
+  patterns: {
+    operationType: "PENDULUM" | "ROUNDTRIP";
+    trackNumber: 1 | 2 | 12;
+    did: string;
+    maximumTrains: number;
+    /**
+     * @minItems 2
+     */
+    stops: string[];
+    /**
+     * Display color for this operating pattern.
+     */
+    color: string;
+  }[];
   stationRequirements: {
     station: string;
     placement: string;

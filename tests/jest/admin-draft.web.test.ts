@@ -62,6 +62,15 @@ describe("scenario draft storage", () => {
     clearScenarioDraft(token);
     expect(readScenarioDraft(token)).toBeNull();
   });
+  it("restores edits of existing scenarios with zero minimum staffing", () => {
+    const editing = {
+      ...draft,
+      edit: { scenarioId: "TEST", expectedVersion: "1" },
+      staffing: [{ ...draft.staffing[0], minimumStaffing: 0 }],
+    };
+    expect(writeScenarioDraft(token, editing)).toBe(true);
+    expect(readScenarioDraft(token)).toEqual(editing);
+  });
   it("rejects invalid tokens, malformed drafts and corrupted storage", () => {
     expect(writeScenarioDraft("bad", draft)).toBe(false);
     expect(readScenarioDraft("bad")).toBeNull();
