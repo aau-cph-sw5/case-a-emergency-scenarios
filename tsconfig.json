@@ -3,13 +3,17 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "rootDir": ".",
-    "outDir": "./dist",
+    "rootDir": "src",
+    "outDir": "./build",
     "strict": true,
     "verbatimModuleSyntax": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "shared/error-codes.ts", "shared/types/v1/*.ts"],
-  "exclude": ["dist", "node_modules"]
+  "include": [
+    "src/api/**/*.ts",
+    "src/shared/error-codes.ts",
+    "src/shared/types/v1/*.ts"
+  ],
+  "exclude": ["build", "node_modules"]
 }

@@ -1,20 +1,21 @@
 module.exports = {
   collectCoverageFrom: [
-    "shared/**/*.{ts,tsx}",
-    "!shared/types/**",
-    "web/src/**/*.{ts,tsx}",
-    "mobile/src/**/*.{ts,tsx}",
-    "mobile/App.tsx",
+    "src/{shared,web,mobile}/**/*.{ts,tsx}",
+    "!src/shared/types/**",
     "!**/*.d.ts",
-    "!web/src/main.tsx",
+    "!src/web/main.tsx",
+    "!src/web/vite.config.ts",
+    "!src/mobile/index.ts",
+    "!src/mobile/app.config.ts",
+    "!src/mobile/{android,ios}/**",
   ],
-  coverageDirectory: "coverage/jest",
+  coverageDirectory: "build/coverage/jest",
   coverageReporters: ["json"],
   projects: [
     {
       displayName: "native",
       moduleNameMapper: {
-        "^\\./(network|crossovers)\\.js$": "<rootDir>/shared/network/$1",
+        "^\\./(network|crossovers)\\.js$": "<rootDir>/src/shared/network/$1",
       },
       preset: "jest-expo",
       testMatch: ["<rootDir>/tests/jest/**/*.test.[jt]s?(x)"],
@@ -25,7 +26,7 @@ module.exports = {
     {
       preset: "jest-expo/web",
       moduleNameMapper: {
-        "^\\./(network|crossovers)\\.js$": "<rootDir>/shared/network/$1",
+        "^\\./(network|crossovers)\\.js$": "<rootDir>/src/shared/network/$1",
       },
       testMatch: ["<rootDir>/tests/jest/**/*.web.test.[jt]s?(x)"],
       clearMocks: true,

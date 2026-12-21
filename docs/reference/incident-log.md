@@ -4,14 +4,14 @@ The incident log records every state-changing action as an event: what
 happened, who did it, what it was about, and when. It is used to analyse an
 incident afterwards. The application only ever adds events and it has no way to change or delete them.
 
-The log is the `incident_events` table (`src/db/migrations/V005__create_incident_events.sql`).
+The log is the `incident_events` table (`src/api/db/migrations/V005__create_incident_events.sql`).
 All code writes to it through one function, `appendEvent` in
-`src/services/incident-log-service.ts`.
+`src/api/services/incident-log-service.ts`.
 
 ## Append-only
 
 The database itself refuses to change the log. A trigger
-(`src/db/migrations/V007__incident_events_append_only.sql`) rejects `UPDATE`,
+(`src/api/db/migrations/V007__incident_events_append_only.sql`) rejects `UPDATE`,
 `DELETE` and `TRUNCATE` on `incident_events` with error `23001`
 (`restrict_violation`) and the message "incident_events is append-only". The
 application, a script and a direct SQL connection all hit it, whichever
@@ -77,7 +77,7 @@ revokes the rest in its own migration:
 REVOKE UPDATE, DELETE, TRUNCATE ON my_log FROM metro_app;
 ```
 
-and is listed in `expected` in `tests/integration/app-role-privileges.test.ts`.
+and is listed in `expected` in `tests/integration/auth/app-role-privileges.test.ts`.
 That test fails when a table has other privileges than the ones listed here
 (unlisted tables must have the default four), and when the default privileges
 stop working.
@@ -157,14 +157,14 @@ version.
 
 | Type | Version | Subject | Payload | Written by |
 |---|---|---|---|---|
-| `SCENARIO_ACTIVATED` | 1 | `activation` | `scenarioId` | `activateAndLog` and `switchAndLog` in `src/services/activation-service.ts`. The activation and event are written in the same transaction |
-| `SCENARIO_STOOD_DOWN` | 1 | `activation` | `scenarioId` | `standDownAndLog` and `switchAndLog` in `src/services/activation-service.ts`. The stand-down and its event are written in the same transaction. A switch also writes the new activation and its event in that transaction |
-| `POSITION_REPORTED` | 1 | `position-report` | `stationId` | `savePositionReport` in `src/services/position-report-service.ts`, the worked example of `appendEvent` inside a transaction |
-| `POSITION_REPORTED` | 2 | `position-report` | `stationId`, `taskDone` (true when the steward finished the task, MET-A-015) | `savePositionReport` in `src/services/position-report-service.ts` |
-| `POSITION_REPORTED` | 3 | `position-report` | `stationId`, `taskDone`, `event` (`EN_ROUTE`, `ARRIVED`, `CANCELLED` or `CHECKED_OUT`, as stored with the report, MET-A-015) | `savePositionReport` in `src/services/position-report-service.ts` |
-| `STATION_MESSAGE_WRITTEN` | 1 | `station-message` | `station`, `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/services/station-message-service.ts` via `appendSystemEvent` (`SYSTEM` actor `"station-thread"` so no steward identity is logged) |
-| `STATION_MESSAGE_WRITTEN` | 2 | `station-message` | `station`, `sender` (`STATION` or `CONTROL_ROOM`), `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/services/station-message-service.ts` via `appendSystemEvent` |
-| `ANNOUNCEMENT_SENT` | 1 | `announcement` | `text`, `writtenAt`, `receivedAt` (MET-A-032). No `activationId`: a global chat announcement belongs to the line group, which is in `line` | `createAnnouncement` in `src/services/announcement-service.ts` via `appendEvent` (the operator is the `USER` actor) |
+| `SCENARIO_ACTIVATED` | 1 | `activation` | `scenarioId` | `activateAndLog` and `switchAndLog` in `src/api/services/activation-service.ts`. The activation and event are written in the same transaction |
+| `SCENARIO_STOOD_DOWN` | 1 | `activation` | `scenarioId` | `standDownAndLog` and `switchAndLog` in `src/api/services/activation-service.ts`. The stand-down and its event are written in the same transaction. A switch also writes the new activation and its event in that transaction |
+| `POSITION_REPORTED` | 1 | `position-report` | `stationId` | `savePositionReport` in `src/api/services/position-report-service.ts`, the worked example of `appendEvent` inside a transaction |
+| `POSITION_REPORTED` | 2 | `position-report` | `stationId`, `taskDone` (true when the steward finished the task, MET-A-015) | `savePositionReport` in `src/api/services/position-report-service.ts` |
+| `POSITION_REPORTED` | 3 | `position-report` | `stationId`, `taskDone`, `event` (`EN_ROUTE`, `ARRIVED`, `CANCELLED` or `CHECKED_OUT`, as stored with the report, MET-A-015) | `savePositionReport` in `src/api/services/position-report-service.ts` |
+| `STATION_MESSAGE_WRITTEN` | 1 | `station-message` | `station`, `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/api/services/station-message-service.ts` via `appendSystemEvent` (`SYSTEM` actor `"station-thread"` so no steward identity is logged) |
+| `STATION_MESSAGE_WRITTEN` | 2 | `station-message` | `station`, `sender` (`STATION` or `CONTROL_ROOM`), `text`, `writtenAt`, `receivedAt` (MET-A-029) | `createStationMessage` in `src/api/services/station-message-service.ts` via `appendSystemEvent` |
+| `ANNOUNCEMENT_SENT` | 1 | `announcement` | `text`, `writtenAt`, `receivedAt` (MET-A-032). No `activationId`: a global chat announcement belongs to the line group, which is in `line` | `createAnnouncement` in `src/api/services/announcement-service.ts` via `appendEvent` (the operator is the `USER` actor) |
 
 ## Payload rules
 

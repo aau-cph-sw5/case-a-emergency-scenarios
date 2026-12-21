@@ -11,12 +11,13 @@ export default defineConfig([
   {
     ignores: [
       "coverage/",
-      "dist/",
+      "**/dist/",
       "build/",
-      "web/dist/",
-      "mobile/.expo/",
-      "mobile/dist/",
-      "mobile/expo-env.d.ts",
+      "src/mobile/.expo/",
+      "src/mobile/android/",
+      "src/mobile/ios/",
+      "src/shared/types/",
+      "src/mobile/expo-env.d.ts",
     ],
   },
   {
@@ -43,8 +44,8 @@ export default defineConfig([
     },
   },
   {
-    // TypeScript API server (src/).
-    files: ["src/**/*.ts"],
+    // TypeScript API server (src/api/).
+    files: ["src/api/**/*.ts"],
     extends: [
       eslint.configs.recommended,
       tseslint.configs.recommended,
@@ -59,18 +60,8 @@ export default defineConfig([
     },
   },
   {
-    // Frontends (web/, mobile/) and the shared UI and auth code they import.
-    files: [
-      "{web,mobile}/**/*.{ts,tsx}",
-      "shared/components/**/*.{ts,tsx}",
-      "shared/api/**/*.ts",
-      "shared/auth/**/*.ts",
-      "shared/offline/**/*.ts",
-      "shared/scenario/**/*.ts",
-      "shared/station-messages/**/*.ts",
-      "shared/LoginScreen.tsx",
-      "shared/Theme.tsx",
-    ],
+    // Both clients and the shared modules they import.
+    files: ["src/{web,mobile,shared}/**/*.{ts,tsx}"],
     extends: [
       eslint.configs.recommended,
       tseslint.configs.recommended,
@@ -87,13 +78,34 @@ export default defineConfig([
     },
   },
   {
-    files: ["web/vite.config.ts", "mobile/**/*.{ts,tsx}"],
+    files: ["src/web/vite.config.ts", "src/mobile/**/*.{ts,tsx}"],
     languageOptions: {
       globals: {
         ...globals.node,
       },
     },
   },
+  // Each application can use shared code. Shared code stays independent.
+  ...["api", "web", "mobile", "shared"].map((area) => {
+    const siblings = ["api", "web", "mobile"].filter((name) => name !== area);
+    return {
+      files: [`src/${area}/**/*.{ts,tsx}`],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: [
+              {
+                regex: `^(?:\\.\\.?/)+(${siblings.join("|")})(?:/|$)`,
+                message:
+                  "Use src/shared for code needed by more than one application.",
+              },
+            ],
+          },
+        ],
+      },
+    };
+  }),
   {
     files: ["scripts/**"],
     rules: {

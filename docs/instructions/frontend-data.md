@@ -1,6 +1,7 @@
 # Frontend data
 
-The control-room web app gets all its server data from `web/src/data/`. A UI
+The control-room web app loads common data in `src/web/data/`. Chat hooks live
+in `src/web/chat/` and use the same live connection. A UI
 component reads data through the hooks below and never calls `fetch`, a
 `fetch…` function or `socket.on` itself. What each field means is written as a
 comment on the hook in the code.
@@ -17,7 +18,7 @@ const { activations, scenarios, isConnected, isLoading, error } =
 ```
 
 `useLiveData()` works in every component inside `<LiveDataProvider>`, which
-`web/src/App.tsx` puts around the banner and the dashboard. Your component
+`src/web/App.tsx` puts around the banner and the dashboard. Your component
 needs no token and no socket.
 
 The scenario list is loaded once per login. When that load fails,
@@ -36,7 +37,7 @@ Pass `null` when nothing is selected.
 
 ### Read the metro network with `useNetwork(token)`
 
-The web map uses `useNetwork(token)` from `web/src/data/useNetwork.ts` to load
+The web map uses `useNetwork(token)` from `src/web/data/useNetwork.ts` to load
 stations, schematic positions, track segments and normal patterns from
 `GET /api/v1/network`. The hook returns `network`, `error` and `retry`. Scenario
 data still supplies the selected operating pattern and station requirements.
@@ -49,9 +50,9 @@ rejects incomplete network responses to preserve a usable offline map, while web
 displays the partial network with a warning. Crossovers are not loaded by this
 endpoint.
 
-### Derive scenario map lines with `shared/scenario/map-lines.ts`
+### Derive scenario map lines with `src/shared/map/map-lines.ts`
 
-Use `scenarioLines` from `shared/scenario/map-lines.ts` to turn a scenario
+Use `scenarioLines` from `src/shared/map/map-lines.ts` to turn a scenario
 into map lines for the selected line group. It returns the running routes,
 the closed stretch from `closedStretchLine`, and whether any route could not
 be resolved. Colour a route by its Metro line with `routeColor`. Both the web

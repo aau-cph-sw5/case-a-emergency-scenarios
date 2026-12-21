@@ -9,7 +9,8 @@
 The admin scenario editor needs to select a line group and stations, draw the
 covered track and create pendulum or roundtrip operating patterns. The shared
 map currently gets station positions, line connections and crossovers from
-`mockData/data.tsx`.
+`mockData/data.tsx` at the time of this decision. That file now lives at
+[`src/shared/map/default-geometry.ts`](../../src/shared/map/default-geometry.ts).
 
 The database stores stations, track segments and scenario patterns, but it does
 not contain a complete normal M1–M4 network. `scenario_covers` associates a

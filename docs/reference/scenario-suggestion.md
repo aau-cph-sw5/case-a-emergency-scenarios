@@ -7,7 +7,7 @@ group by how well they match the description.
 The ranking only suggests. The operator picks a scenario, and activating it
 still goes through the confirmation dialog.
 
-The code is in `src/services/scenario-suggestion/`:
+The code is in `src/api/services/scenario-suggestion/`:
 
 | File                 | What it does                                                     |
 | -------------------- | ---------------------------------------------------------------- |
@@ -53,9 +53,9 @@ answers 200 with `CONFIDENT` and up to five candidates, or
 
 | File                                            | What it does                                                   |
 | ----------------------------------------------- | -------------------------------------------------------------- |
-| `src/routes/scenario-suggestion-routes.ts`      | The route: token (401), `OPERATOR` role (403), body (400)      |
-| `src/controllers/scenario-suggestion-controller.ts` | Takes the line group from the signed-in user, not the body |
-| `src/services/scenario-suggestion-service.ts`   | Fetches the scenarios and stations and runs the ranking        |
+| `src/api/routes/scenario-suggestion-routes.ts`      | The route: token (401), `OPERATOR` role (403), body (400)      |
+| `src/api/controllers/scenario-suggestion-controller.ts` | Takes the line group from the signed-in user, not the body |
+| `src/api/services/scenario-suggestion-service.ts`   | Fetches the scenarios and stations and runs the ranking        |
 
 `suggestForOperator` fetches the operator's line group's scenarios
 (`getAllScenarios`) and the station list (`getStations`), builds one document
@@ -227,7 +227,7 @@ npm run eval:suggestion
 The command runs both rankers on the invented catalogue from the threshold
 calibration (one scenario per M1/M2 segment and track, 42 in all) and the 17
 descriptions it was chosen on. The code is in
-`scripts/lib/scenario-suggestion-evaluation.ts`.
+`scripts/evaluation/scenario-suggestion-evaluation.ts`.
 
 - Each description is labelled with the scenarios that are a right first
   suggestion, or with none when it is too vague. When it doesn't say the
@@ -284,7 +284,7 @@ What it shows:
   for "Spor 2 er lukket". Higher, it starts to give the full list for right
   descriptions. 0.25 gives the full list for one more vague description, but
   loses a right suggestion. These are the descriptions 0.15 was chosen on, so
-  this confirms it on this set only (ADR 0014).
+  this confirms it on this set only (ADR 0027).
 - **Neither tells the kind of incident apart.** Both suggest a track scenario
   for "Elevatoren på Nørreport er i stykker", and both miss lowercase codes.
   BM25 also suggests one of 21 tied scenarios for "Spor 1".

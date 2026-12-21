@@ -1,15 +1,15 @@
 # Developing the mobile frontend with expo and android studio
 
-The mobile app in `mobile/` is a native Expo (React Native) app, separate from
-the browser-based web client in `web/`. It can be packaged as an installable
+The mobile app in `src/mobile/` is a native Expo (React Native) app, separate from
+the browser-based web client in `src/web/`. It can be packaged as an installable
 Android APK; during development, you can run it in two ways:
 
 1. **On your own phone with Expo Go**, by scanning a QR code. This does
-   **not** work on the university Wi-Fi.
+   **not** work on the university Wi-Fi. Instead share phone internet to the pc if testing while on the university.
 2. **On a virtual phone in Android Studio.** This works on any network,
    including the university Wi-Fi.
 
-Both need the server running.
+Both need the server running. `npm run dev:web`
 
 ## Connecting the mobile app to a hosted environment
 
@@ -43,7 +43,7 @@ reconnecting if the session could not be verified while offline.
 
 1. Make sure your `.env` in the repository root contains:
 
-   ```f
+   ```env
    API_URL=http://localhost:3000
    ```
 
@@ -63,7 +63,7 @@ reconnecting if the session could not be verified while offline.
    ```
 
 4. Scan the QR code shown in the terminal.
-5. The app opens. Saving a file in `mobile/` updates the phone straight away.
+5. The app opens. Saving a file in `src/mobile/` updates the phone straight away.
 
 Your phone and your PC must be on the **same network**.
 
@@ -92,13 +92,13 @@ Your phone and your PC must be on the **same network**.
    source ~/.zshrc
    ```
 
-### 3. Download the Samsung skin (optional)
+### 2. Download the Samsung skin (optional)
 
 1. Download the Galaxy A56 skin from
    [Samsung Galaxy Emulator Skins (Galaxy A)](https://developer.samsung.com/galaxy-emulator-skin/galaxy-a.html).
 
 
-### 4. Create the virtual phone (1080 × 2340, 6.7")
+### 3. Create the virtual phone (1080 × 2340, 6.7")
 
 1. Open android studio **More Actions** -> **Virtual Device Manager** -> **+ → Create Virtual Device**.
 2. Click **New Hardware Profile** and fill in:
@@ -110,7 +110,7 @@ Your phone and your PC must be on the **same network**.
 
 4. for the API dropdown select `API 36.0 Baklava`
 
-### 5. Run the app on the emulator
+### 4. Run the app on the emulator
 
 1. Start the virtual phone from **Device Manager** and wait for the
    Android home screen.
@@ -124,7 +124,7 @@ Your phone and your PC must be on the **same network**.
 3. Press **`a`** in the Expo terminal. The first time, Expo installs Expo Go on
    the emulator, then opens the app.
 
-Saving a file in `mobile/` updates the emulator straight away.
+Saving a file in `src/mobile/` updates the emulator straight away.
 
 
 
@@ -169,7 +169,7 @@ The build needs about 10–15 GB of free disk space.
 2. In a second terminal, build and install the app:
 
    ```bash
-   cd mobile
+   cd src/mobile
    API_URL=http://10.0.2.2:3000 npx expo run:android
    ```
 10.0.2.2` is how the emulator reaches your computer. On a real phone, use
@@ -177,19 +177,16 @@ The build needs about 10–15 GB of free disk space.
    The first build takes several minutes. After that, code changes reload
    without a rebuild.
 
-3. The build rewrites the `android` and `ios` scripts in `mobile/package.json`.
-   Undo that before you commit:
-
-   ```bash
-   git checkout mobile/package.json
-   ```
+3. The build rewrites the `android` and `ios` scripts in `src/mobile/package.json`.
+   Review the changes with `git diff -- package.json` from `src/mobile/` and undo
+   only those generated edits.
 
 ### 4. Log in and test
 
 1. Log in as a steward **after** the build is installed. The app registers for
    notifications when you log in.
 2. Check that **Scenarie startet**, **Scenarie afsluttet** and
-   **Stationsbeskeder** are listed under Settings → Apps → (the app) →
+   **Stationsbeskeder** and **Global chat** are listed under Settings → Apps → (the app) →
    Notifications. Android keeps the sound a channel had when it was first
    created, so after a change to a scenario sound, uninstall the app and build
    it again.
@@ -197,3 +194,4 @@ The build needs about 10–15 GB of free disk space.
    - activate or stand down a scenario for a scenario notification
    - send a message to the station the steward is checked in at for a chat
      notification
+   - send a global announcement for a global-chat notification

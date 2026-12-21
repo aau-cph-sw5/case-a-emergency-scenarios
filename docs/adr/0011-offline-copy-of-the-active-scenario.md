@@ -63,7 +63,7 @@ A banner stays on screen over the copy: "Offline" or "Serverfejl", "gemt
 kopi" and "Sidst opdateret HH:MM", with the date when the copy is not from
 today. After 60 minutes the banner turns red and shows the age. The 60
 minutes is a placeholder until Metro answers how long a copy can be trusted;
-it lives in `STALE_AFTER_MS` in `shared/offline/scenario-snapshot.ts`.
+it lives in `STALE_AFTER_MS` in `src/mobile/offline/scenario-snapshot.ts`.
 A copy saved more than 2 minutes in the future means the phone's clock has
 been turned back; its age is unknown, so the banner is red and says so.
 Going on the way to a station can still be reported while the copy is shown.
@@ -75,7 +75,7 @@ controls are hidden while the copy is shown, since they need the server.
 The app follows the connection with `@react-native-community/netinfo` and
 shows an Android toast, "Du er offline" and "Du er online igen". The copy is
 stored with `@react-native-async-storage/async-storage`; secure storage is
-meant for small secrets, not a scenario. The logic is in `shared/offline/`
+meant for small secrets, not a scenario. The logic is in `src/mobile/offline/`
 with the storage passed in, so it is tested in Node and Jest with an in-memory
 fake.
 

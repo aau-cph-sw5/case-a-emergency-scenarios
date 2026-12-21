@@ -71,7 +71,7 @@ What becomes easier:
   while nothing changes.
 - Client changes keep using the existing HTTP endpoints.
 - Socket.IO reconnects automatically, which matters on a phone, because the app can be left running in the background
-- Event payloads are typed in `shared/socket/events.ts`, so the server, web and
+- Event payloads are typed in `src/shared/socket/events.ts`, so the server, web and
   mobile agree on what an event contains.
 
 

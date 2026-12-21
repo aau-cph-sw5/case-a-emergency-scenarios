@@ -3,8 +3,14 @@
 Several workflows run on pull requests. `pr-title-check.yml` and
 `pr-description-check.yml` validate the title and the body against
 `.github/PULL_REQUEST_TEMPLATE.md`; both print what they expect in their error
-message. `code-quality.yml` runs lint and formatting. Tests, coverage and
-labels are documented below.
+message. `code-quality.yml` runs lint, formatting, and type checking. Tests,
+coverage, migrations, labels, and Discord notifications are documented below.
+
+Workflows that run pull-request checks also acknowledge merge groups in a
+merge-group run. Merge queues do not change the underlying PR title, description,
+labels, tests, coverage, code-quality results, or migration-version result:
+GitHub has already validated or retained the pull request checks before the
+change enters the queue.
 
 ## Tests in CI
 
@@ -22,13 +28,12 @@ push to `dev`, `staging` and `main`, and on demand under
 Unit and integration tests collect coverage with c8; Jest collects its own
 coverage. Backend coverage waits for all three and checks the threshold only
 after they pass, and fails if any test job fails. The job keeps its existing
-name for required status checks; Jest should also be required directly for a
-clear, independent status.
+name for required status checks.
 
 ### Test database
 
 The Integration tests job starts a throwaway PostgreSQL 16 container, applies
-every migration in `src/db/migrations/` with Flyway, and sets
+every migration in `src/api/db/migrations/` with Flyway, and sets
 `TEST_DATABASE_URL` for the tests. The database holds only what the migrations and tests create,
 exists only while the job runs, and never touches the staging or production
 databases, so its users and passwords (`metro`/`metro` and `metro_app`/`metro_app`)
@@ -55,12 +60,13 @@ A folder with no tests reports 0 tests and passes. A green check therefore means
 
 ### Not set up yet
 
-End-to-end tests (`tests/e2e/`) wait until the control-room and steward apps exist.
+End-to-end browser and mobile tests do not currently have a dedicated workflow
+or `tests/e2e/` directory.
+
 ## Automatic pull request labels
 
-The `Pull request labels` workflow labels pull requests targeting `dev`,
-`staging`, or `main`. It runs when a pull request is opened, reopened, or
-updated with new commits.
+The `Pull request labels` workflow runs when a pull request is opened,
+reopened, or updated with new commits.
 
 The workflow only applies existing repository labels. Create the labels under
 **GitHub repository → Issues → Labels** before relying on the workflow.
@@ -84,10 +90,9 @@ The workflow only applies existing repository labels. Create the labels under
 PR size is calculated as additions plus deletions. Exactly one size label is
 kept on each pull request. A pull request can have multiple area labels.
 
-Area paths are configured in `.github/labeler.yml`. The current frontend,
-backend, database, and test paths are provisional because the application
-structure has not been created yet. Update `.github/labeler.yml` to match the
-actual file structure as soon as those parts of the application are set up.
+Area paths are configured in `.github/labeler.yml`. The labeler matches the
+current frontend, backend, database, documentation, test, and CI directories.
+Update it when the repository structure changes.
 
 The workflow uses `pull_request_target` without checking out or executing pull
 request code. Do not add checkout, install, build, or test steps to this
@@ -97,6 +102,9 @@ The workflow starts working after it has been merged into the target branch.
 It cannot label the pull request that introduces it because
 `pull_request_target` workflows use the workflow definition from the target
 branch.
+
+The workflow also registers a merge-group acknowledgment. It does not relabel
+changes while they are in the merge queue.
 
 ## Test coverage
 
@@ -109,10 +117,10 @@ On pull requests and merge queues, the combined coverage of changed application
 files must be at least 80%. It uses full files, including unchanged lines. Each
 file gets an informational ✅ or ❌; only the combined percentage is enforced
 per group. Overall application line coverage must also reach 80%. Generated shared types,
-declarations, startup entry points (`mobile/index.ts` and `web/src/main.tsx`),
+declarations, startup entry points (`src/mobile/index.ts` and `src/web/main.tsx`),
 scripts, configuration, assets and database migrations are excluded.
 
-Backend branch coverage is checked separately using the c8 results for `src/`;
+Backend branch coverage is checked separately using the c8 results for `src/api/`;
 the weighted total must reach 75% on pull requests and merge queues.
 
 The report appears in the workflow summary and in a pull request comment updated
@@ -125,8 +133,10 @@ these files match. SonarQube can apply its own quality-gate rules.
 Require the GitHub Actions `Sonar quality gate` check in the branch ruleset;
 it enforces the quality gate on pull requests and passes for merge queues.
 
-`npm run test:coverage` produces a local c8 HTML report, but does not combine
-Jest's coverage into the CI report.
+`npm run test:coverage` produces a local c8 report at `build/coverage/index.html`.
+CI combines Node and Jest results in `build/coverage/` using the tools in
+[`scripts/coverage/`](../../scripts/coverage/). The separate test summaries
+go in `build/test-results/`.
 
 SonarQube's GitHub integration publishes issue annotations when the project is
 bound to the repository and issue annotations are enabled in its settings.
@@ -143,3 +153,31 @@ versions and gaps in the sequence. The project convention is a three-digit
 prefix. The sequence starts at `V001`, so if the latest migration is `V004`,
 write the next one as `V005`. Leading zeroes are normalized, so `V005`, `V5`,
 and `V0000005` are version 5.
+
+## Code quality
+
+The **Code quality** workflow runs ESLint, Prettier, and TypeScript checks as
+separate pull-request and merge-group checks. It also runs on pushes to `dev`,
+`staging`, and `main`.
+
+## Hosted database migrations
+
+The **Database migrations** workflow runs when a commit reaches `staging` or
+`main`, or when it is started manually. It selects the `StagingEnv` or
+`ProductionEnv` GitHub environment and validates and applies the Flyway
+migrations as the database owner.
+
+The workflow requires `FLYWAY_URL`, `FLYWAY_USER`, and `FLYWAY_PASSWORD` in the
+selected environment.
+
+## Discord notifications
+
+The **Discord Review Notifications** workflow sends review and pull-request
+notifications for pull requests created in this repository. It runs for opened
+pull requests, review requests and submitted reviews, and merged pull requests.
+It never checks out or executes pull-request code.
+
+The **Discord contract version notifications** workflow runs on the repository's
+default branch when `contracts/v1/openapi.yaml` changes. It compares the OpenAPI
+`info.version` before and after the push and sends a notification when it
+changes.
